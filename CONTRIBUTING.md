@@ -12,6 +12,17 @@ Contributions are welcome. The project is early-stage, so architectural consiste
 6. Link CI artifacts for all performance or accuracy claims. Do not copy locally observed numbers into README claims.
 7. Update the changelog when behavior or public interfaces change.
 
+## Branch naming
+
+Read [the canonical branch naming policy](docs/governance/branch-naming.md). Before creating a new human-authored branch, create or reuse a relevant GitHub Issue and use exactly `<type>/issue-<number>-<lowercase-kebab-slug>`; the only exception is `main`. Allowed types are `feat`, `fix`, `test`, `docs`, `refactor`, `perf`, `ci`, `build`, `chore`, `audit`, and `quality`. Validate locally with:
+
+```bash
+python scripts/validate_branch_name.py "$(git branch --show-current)"
+python -m unittest discover -s tests -p 'test_branch_name.py' -v
+```
+
+Do not put agent, command, session, date, or automation identity in branch names. Preserve legacy branches and open PR heads; do not rename or delete them as cosmetic cleanup. CI validates the actual PR head after branch creation; it is not a ref-creation hook. See the [legacy branch audit](docs/governance/branch-naming-legacy-audit.md).
+
 ## Commands
 
 \`\`\`bash
