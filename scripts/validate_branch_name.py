@@ -8,7 +8,10 @@ import re
 import sys
 from collections.abc import Sequence
 
-BRANCH_PATTERN = re.compile(r"^(main|(feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality)/issue-[0-9]+-[a-z0-9]+(-[a-z0-9]+)*)$")
+BRANCH_PATTERN = re.compile(
+    r"^(main|(feat|fix|test|docs|refactor|perf|ci|build|"
+    r"chore|audit|quality)/issue-[0-9]+-[a-z0-9]+(-[a-z0-9]+)*)$"
+)
 
 
 def validate_branch_name(name: str) -> bool:
