@@ -82,8 +82,10 @@ class BranchNameTests(unittest.TestCase):
 
     def test_rejects_extra_segments_and_newlines(self) -> None:
         for name in (
-            "feat/issue-1-some-task/extra", "feat/issue-1-some-task\n",
-            "main\n", "main/extra",
+            "feat/issue-1-some-task/extra",
+            "feat/issue-1-some-task\n",
+            "main\n",
+            "main/extra",
         ):
             with self.subTest(name=repr(name)):
                 self.assertFalse(validate_branch_name(name))
@@ -104,7 +106,10 @@ class BranchNameTests(unittest.TestCase):
         self.assertIn("valid branch name", valid.stdout)
         invalid = subprocess.run(
             [sys.executable, str(VALIDATOR), "work/old-style"],
-            cwd=ROOT, check=False, capture_output=True, text=True,
+            cwd=ROOT,
+            check=False,
+            capture_output=True,
+            text=True,
         )
         self.assertEqual(invalid.returncode, 1)
         self.assertIn("invalid branch name", invalid.stderr)
@@ -112,7 +117,10 @@ class BranchNameTests(unittest.TestCase):
     def test_cli_help_exits_successfully(self) -> None:
         result = subprocess.run(
             [sys.executable, str(VALIDATOR), "--help"],
-            cwd=ROOT, check=False, capture_output=True, text=True,
+            cwd=ROOT,
+            check=False,
+            capture_output=True,
+            text=True,
         )
         self.assertEqual(result.returncode, 0)
         self.assertIn("Validate a branch name", result.stdout)
