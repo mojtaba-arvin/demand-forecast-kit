@@ -1,0 +1,19 @@
+# Repository agent instructions
+
+## Branch naming
+
+- Read [the canonical branch naming policy](docs/governance/branch-naming.md) before creating a branch.
+- Create or reuse a real, relevant GitHub Issue before creating a human-authored task branch.
+- Use exactly `<type>/issue-<number>-<lowercase-kebab-slug>`, where type is one of `feat`, `fix`, `test`, `docs`, `refactor`, `perf`, `ci`, `build`, `chore`, `audit`, or `quality`. The only exception is `main`.
+- Validate the proposed name before creating/pushing it: `python scripts/validate_branch_name.py "<branch-name>"`.
+- Never put agent, command, session, date, or automation identity in a public branch name.
+- Preserve legacy branches and open PR heads. Do not rename or delete them as cosmetic cleanup; follow the documented migration requirements.
+
+## Evidence and safety
+
+- Use GitHub Issues as execution specifications and link the governing Issue from the PR.
+- Never fabricate CI, benchmark, provenance, review, approval, or external acceptance evidence.
+- Self-review is not independent peer review.
+- Do not bypass branch protection/rulesets, rewrite history, force-push, or weaken required checks.
+- Preserve dataset licensing/provenance, immutable holdouts, and the rule that CI does not download raw datasets or model weights.
+- A merged PR is not proof of benchmark quality, independent retailer replication, ERPNext live validation, or production acceptance.
