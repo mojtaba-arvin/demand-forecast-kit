@@ -1,0 +1,31 @@
+# Legacy branch audit
+
+**Snapshot:** 2026-11-29 UTC  
+**Repository:** `mojtaba-arvin/demand-forecast-kit`  
+**Default branch:** `main`  
+**Default-branch HEAD at audit:** `48ea1f016a178a623792a8d24dac25e65b3ea7db`
+
+This is a point-in-time inventory of all 9 branch refs returned by GitHub at audit time. Every listed ref reported `protected: false`; the repository ruleset named `protect main` reported `enforcement: disabled`. The branch-protection endpoint itself returned HTTP 403 to the connected integration, so no additional protection settings are inferred from that endpoint. No bot-generated refs were present.
+
+| Branch | SHA | Default/protected | PR reference | Disposition |
+| --- | --- | --- | --- | --- |
+| `main` | `48ea1f016a178a623792a8d24dac25e65b3ea7db` | default; protected=false | — | Keep as sole exception |
+| `chore/issue-95-commit-identity-policy` | `31a51866c77e98fa24ba47ef4bc6d30e00605382` | protected=false | #96 open | Already canonical; preserve |
+| `docs/issue-73-erpnext-live-validation` | `d58f1793a07a337cf0641f80cb9508119b4a4940` | protected=false | #97 open | Already canonical; preserve |
+| `work/issue-74-startup-backup-verification` | `2135a42e9e260cd87a336c0893ca6b1c1a2b5455` | protected=false | #99 open | **Nonconforming active PR head**; preserve unchanged, migration blocker |
+| `work/retail-evidence-gate-75` | `4c568ddf2307b7cdfd8cdeaa37e887c4ce76099d` | protected=false | #98 open | **Nonconforming active PR head**; preserve unchanged, migration blocker |
+| `work/benchmark-ci-path-gating` | `bbc8549ad9dfec4a7fff2a60d4c63274fae684f9` | protected=false | #83 closed, merged | Historical legacy ref; preserve |
+| `work/benchmark-merge-base-detection` | `189c7ca023119b2f02eb5340abec83555c3b4157` | protected=false | #84 closed, merged | Historical legacy ref; preserve |
+| `work/erpnext-full-reconciliation` | `7327ea86ad948cb9dd7f949d16cdfba0b15a1f15` | protected=false | No matching PR head found in the complete PR inventory | Unclassified historical work; preserve SHA and investigate before any cleanup |
+| `work/sqlite-backup-restore` | `f38e4688194b67daa570efbb378086122792ce07` | protected=false | No matching PR head found in the complete PR inventory | Unclassified historical work; preserve SHA and investigate before any cleanup |
+
+## Open PR compatibility
+
+- PRs #96 and #97 already use the canonical pattern.
+- PRs #98 and #99 use the legacy `work/` prefix and will fail the new PR-time branch-name gate until migrated.
+- Their branches, PRs, review records, labels, and base branches were not modified. Renaming a PR head may close the PR or disturb review references; a lossless replacement requires a separately authorized migration plan and explicit verification.
+- No branch was deleted, renamed, force-pushed, or rewritten as part of this audit.
+
+## Scope and limitations
+
+The inventory covers the complete branch-ref collection and complete PR collection returned by GitHub during this audit. Closed PR history is retained. The audit does not claim that every orphaned ref has been proven redundant or that external operational acceptance gates are satisfied.
