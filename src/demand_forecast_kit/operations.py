@@ -916,12 +916,12 @@ class OperationalStore:
                 (tenant, warehouse_id),
             ).fetchone()
             order_lines = db.execute(
-                """SELECT COUNT(*) AS count FROM purchase_order_lines line
-                   JOIN purchase_orders orders
-                     ON orders.tenant_id=line.tenant_id AND orders.order_id=line.order_id
-                   WHERE orders.tenant_id=? AND orders.warehouse_id=?
-                     AND orders.order_id LIKE 'erpnext:%'
-                     AND orders.source_modified_at IS NOT NULL AND orders.status!='cancelled'""",
+                """SELECT COUNT(*) AS count FROM purchase_order_lines line_item
+                   JOIN purchase_orders po
+                     ON po.tenant_id=line_item.tenant_id AND po.order_id=line_item.order_id
+                   WHERE po.tenant_id=? AND po.warehouse_id=?
+                     AND po.order_id LIKE 'erpnext:%'
+                     AND po.source_modified_at IS NOT NULL AND po.status!='cancelled'""",
                 (tenant, warehouse_id),
             ).fetchone()
         return {
