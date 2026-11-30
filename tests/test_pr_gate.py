@@ -25,7 +25,8 @@ def test_pull_request_gate_rejects_failed_commit_message_check() -> None:
     results = successful_pr_results()
     results["commit-messages"] = "failure"
 
-    assert any("commit-messages must succeed" in error for error in gate_errors("pull_request", results))
+    errors = gate_errors("pull_request", results)
+    assert any("commit-messages must succeed" in error for error in errors)
 
 
 def test_pull_request_gate_rejects_skipped_required_job() -> None:
@@ -39,7 +40,8 @@ def test_pull_request_gate_rejects_cancelled_branch_validation() -> None:
     results = successful_pr_results()
     results["branch-name"] = "cancelled"
 
-    assert any("branch-name must succeed" in error for error in gate_errors("pull_request", results))
+    errors = gate_errors("pull_request", results)
+    assert any("branch-name must succeed" in error for error in errors)
 
 
 def test_push_gate_allows_pr_only_jobs_to_be_skipped() -> None:
