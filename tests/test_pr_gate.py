@@ -7,7 +7,7 @@ from __future__ import annotations
 import pytest
 
 from scripts.check_commit_message import validate_pull_request
-from scripts.check_pr_gate import gate_errors
+from scripts.check_pr_gate import gate_errors, main
 
 
 def successful_pr_results() -> dict[str, str]:
@@ -102,3 +102,19 @@ def test_valid_title_and_all_commits_pass_aggregate_gate() -> None:
 
     assert validate_pull_request(pr, commits) == []
     assert gate_errors("pull_request", successful_pr_results(), 111) == []
+
+
+@pytest.mark.parametrize("pr_number", ["", None])
+def test_push_gate_handles_empty_pr_number_environment(monkeypatch, pr_number) -> None:
+    monkeypatch.setenv("EVENT_NAME", "push")
+    if pr_number is None:
+        monkeypatch.delenv("PR_NUMBER", raising=False)
+    else:
+        monkeypatch.setenv("PR_NUMBER", pr_number)
+    monkeypatch.setenv("BRANCH_NAME_RESULT", "skipped")
+    monkeypatch.setenv("QUALITY_RESULT", "success")
+    monkeypatch.setenv("PACKAGING_RESULT", "success")
+    monkeypatch.setenv("RESTIC_RESULT", "success")
+    monkeypatch.setenv("COMMIT_MESSAGES_RESULT", "skipped")
+
+    assert main() == 0
