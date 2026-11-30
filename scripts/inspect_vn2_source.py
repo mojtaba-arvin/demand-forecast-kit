@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import argparse
+import importlib
 import hashlib
 import importlib.util
 import json
@@ -275,8 +276,7 @@ def run_official_replay(archive_path: Path) -> dict[str, Any]:
         simulator = _load_module("vn2_simulate", source_root / "vn2_simulate.py")
         player = _load_module("vn2_play", play_path)
         data = simulator.load(data_dir)
-        import pandas as pd
-
+        pd = importlib.import_module("pandas")
         history = pd.read_csv(history_path, index_col=["Store", "Product"])
         master = data["master"]
         source_shape = {
