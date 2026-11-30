@@ -33,9 +33,7 @@ def _interval(values: dict[str, float], seed: int) -> list[float]:
     if len(samples) < 2:
         return [samples[0], samples[0]]
     rng = random.Random(seed)
-    estimates = sorted(
-        mean(rng.choices(samples, k=len(samples))) for _ in range(REPLICATES)
-    )
+    estimates = sorted(mean(rng.choices(samples, k=len(samples))) for _ in range(REPLICATES))
     lower = estimates[int(0.025 * (REPLICATES - 1))]
     upper = estimates[int(0.975 * (REPLICATES - 1))]
     return [lower, upper]
