@@ -62,12 +62,19 @@ workflow do not substitute for ten independent runs:
         -f runner_class=reference-self-hosted
     done
 
-Inspect the ten runs and their uploaded artifacts:
+Inspect the manually dispatched runs and filter them by the frozen commit SHA.
+Do not filter by `integration/parallel-workstreams`: that historical integration
+branch is not the current benchmark target, and the benchmark workflow is now
+configured on `main`.
 
+    TAG_SHA="$(gh api repos/mojtaba-arvin/demand-forecast-kit/git/ref/tags/benchmark-reference-2026-11-25 --jq .object.sha)"
     gh run list \
       --repo mojtaba-arvin/demand-forecast-kit \
       --workflow performance-benchmarks.yml \
-      --limit 20
+      --event workflow_dispatch \
+      --limit 100 \
+      --json databaseId,headSha,headBranch,event,status,conclusion \
+      | jq --arg sha "$TAG_SHA" '.[] | select(.headSha == $sha) | [.databaseId, .headSha, .headBranch, .event, .status, .conclusion] | @tsv'
 
 Confirm all ten runs used the same tagged SHA and the dedicated reference
 runner. If any run used another runner class or a different SHA, it does not
