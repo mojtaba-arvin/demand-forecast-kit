@@ -57,3 +57,7 @@ Merge is not feature acceptance or release approval. Preserve independent datase
 ## GitHub Issue title convention
 
 Use `<type>(<scope>): <short, clear description>` for every Issue title. The type must be one of `feat`, `fix`, `docs`, `refactor`, `test`, `build`, `ci`, `chore`, `perf`, or `revert`; scope must be concise lowercase kebab-case. Keep priorities, milestones, feature identifiers, agent identity, and run metadata in labels or the Issue body. Do not use bracketed prefixes, standalone priority codes, `Recover:`, or supervisor identity prefixes. Preserve Issue metadata and relationships when renaming. This repository keeps the complete title convention here so contributors do not depend on external/private policy repositories.
+
+## Commit identity and attribution
+
+Read [COMMIT_IDENTITY.md](COMMIT_IDENTITY.md) for the canonical maintainer-directed AI assistance, external human attribution, and genuine automation identity policy. The `Commit identity` PR workflow validates author/committer metadata and co-author trailers; it is not a commit-message style policy.
