@@ -38,7 +38,9 @@ def _finite_positive_samples(value: Any, *, name: str, field: str) -> list[float
             raise ValueError(f"workload {name} contains an invalid sample in {field}")
         numeric = float(sample)
         if not math.isfinite(numeric) or numeric <= 0.0:
-            raise ValueError(f"workload {name} contains a non-positive or non-finite sample in {field}")
+            raise ValueError(
+                f"workload {name} contains a non-positive or non-finite sample in {field}"
+            )
         samples.append(numeric)
     return samples
 
@@ -132,7 +134,9 @@ def calibrate(
     if not isinstance(runner.get("RUNNER_NAME"), str) or not runner["RUNNER_NAME"]:
         raise ValueError("artifacts must identify the reference runner name")
     runner_image = environment.get("runner_image")
-    if not isinstance(runner_image, dict) or not isinstance(runner_image.get("kernel_release"), str):
+    if not isinstance(runner_image, dict) or not isinstance(
+        runner_image.get("kernel_release"), str
+    ):
         raise ValueError("artifacts must identify the runner image and kernel")
     os_release = runner_image.get("os_release")
     if not isinstance(os_release, dict) or not (
@@ -142,7 +146,10 @@ def calibrate(
     dependencies = environment.get("dependencies")
     if not isinstance(dependencies, dict) or not dependencies:
         raise ValueError("artifacts must include dependency versions")
-    if any(not isinstance(name, str) or not isinstance(value, str) for name, value in dependencies.items()):
+    if any(
+        not isinstance(name, str) or not isinstance(value, str)
+        for name, value in dependencies.items()
+    ):
         raise ValueError("dependency names and versions must be strings")
 
     for index, artifact in enumerate(artifacts):
@@ -176,7 +183,9 @@ def calibrate(
                 if workload[field] != reference[field]:
                     raise ValueError(f"workload {name} identity differs at {field}")
 
-            samples = _finite_positive_samples(workload.get(sample_field), name=name, field=sample_field)
+            samples = _finite_positive_samples(
+                workload.get(sample_field), name=name, field=sample_field
+            )
             within = _robust_summary(samples)
             measured = workload.get(metric)
             if isinstance(measured, bool) or not isinstance(measured, (int, float)):
@@ -185,7 +194,9 @@ def calibrate(
             if not math.isfinite(measured_value) or measured_value <= 0.0:
                 raise ValueError(f"artifact {index} has non-positive or non-finite {metric}")
             if not math.isclose(within["median"], measured_value, rel_tol=1e-9, abs_tol=1e-9):
-                raise ValueError(f"artifact {index} {metric} does not match its within-run sample median")
+                raise ValueError(
+                    f"artifact {index} {metric} does not match its within-run sample median"
+                )
             between_run_samples.append(measured_value)
             within_run_summaries.append(
                 {
