@@ -51,7 +51,9 @@ def prepare_zenodo_retail_daily(frame: pl.DataFrame) -> pl.DataFrame:
         pl.col("DISCOUNT_PCT").cast(pl.Float64, strict=False).alias("discount_pct"),
         pl.col("QTY_ON_HAND").cast(pl.Float64, strict=False).alias("on_hand"),
         pl.col("IS_AUDIT_ANOMALY").cast(pl.Boolean, strict=False).alias("is_audit_anomaly"),
-        pl.col("STOCK_UNIT_COST_PRICE").cast(pl.Float64, strict=False).alias("stock_unit_cost_price"),
+        pl.col("STOCK_UNIT_COST_PRICE")
+        .cast(pl.Float64, strict=False)
+        .alias("stock_unit_cost_price"),
         pl.col("STOCK_UNIT_SELLING_PRICE").cast(pl.Float64, strict=False)
         .alias("stock_unit_selling_price"),
         pl.col("LATEST_OH_QTY").cast(pl.Float64, strict=False).alias("latest_on_hand"),
