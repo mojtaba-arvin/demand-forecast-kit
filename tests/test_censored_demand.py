@@ -75,9 +75,10 @@ def test_freshretailnet_adapter_rejects_invalid_identity_or_date(
     column: str, value: object, message: str
 ) -> None:
     source = _source().with_columns(
-        pl.when(pl.int_range(pl.len()) == 0).then(pl.lit(value)).otherwise(pl.col(column)).alias(
-            column
-        )
+        pl.when(pl.int_range(pl.len()) == 0)
+        .then(pl.lit(value))
+        .otherwise(pl.col(column))
+        .alias(column)
     )
 
     with pytest.raises(ValueError, match=message):
@@ -93,9 +94,7 @@ def test_freshretailnet_adapter_rejects_invalid_identity_or_date(
         ("stock_hour6_22_cnt", None),
     ],
 )
-def test_freshretailnet_adapter_rejects_invalid_measurements(
-    column: str, value: object
-) -> None:
+def test_freshretailnet_adapter_rejects_invalid_measurements(column: str, value: object) -> None:
     source = _source().with_columns(
         pl.when(pl.int_range(pl.len()) == 0).then(pl.lit(value)).otherwise(pl.col(column)).alias(
             column
