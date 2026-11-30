@@ -72,9 +72,11 @@ def build_diagnostics(
         .dt.total_days()
         .alias("calendar_days_since_receipt")
     )
-    receipt_matches = int(
-        (receipt_checks["days_since_receipt"] == receipt_checks["calendar_days_since_receipt"]).sum()
+    receipt_day_delta_matches = (
+        receipt_checks["days_since_receipt"]
+        == receipt_checks["calendar_days_since_receipt"]
     )
+    receipt_matches = int(receipt_day_delta_matches.sum())
     receipt_comparable = receipt_checks.height
 
     return {
@@ -117,9 +119,18 @@ def build_diagnostics(
         "interpretation_limits": [
             "The source does not identify the retailer/operator or collection methodology.",
             "QTY_ON_HAND snapshot timing and STOCK_STATUS code meanings are undocumented.",
-            "IS_RETURN values are preserved as integer codes; their business meanings are undocumented.",
-            "Receipt dates and elapsed-day fields are not purchase-order events, receipt quantities, or realized supplier lead times.",
-            "No lost-sales truth, inventory cost/service result, or supplier performance is inferred.",
+            (
+                "IS_RETURN values are preserved as integer codes; "
+                "their business meanings are undocumented."
+            ),
+            (
+                "Receipt dates and elapsed-day fields are not purchase-order events, "
+                "receipt quantities, or realized supplier lead times."
+            ),
+            (
+                "No lost-sales truth, inventory cost/service result, or supplier "
+                "performance is inferred."
+            ),
             "No global calibration correction is enabled from this source.",
         ],
     }
