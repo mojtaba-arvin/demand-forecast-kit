@@ -17,3 +17,7 @@
 - Do not bypass branch protection/rulesets, rewrite history, force-push, or weaken required checks.
 - Preserve dataset licensing/provenance, immutable holdouts, and the rule that CI does not download raw datasets or model weights.
 - A merged PR is not proof of benchmark quality, independent retailer replication, ERPNext live validation, or production acceptance.
+
+## Commit identity
+
+Follow [COMMIT_IDENTITY.md](COMMIT_IDENTITY.md). Preserve external human authorship, use the verified maintainer identity only for maintainer-directed work, and never fabricate bot/AI identities or co-author trailers.
