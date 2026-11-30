@@ -93,9 +93,7 @@ def inspect_archive(
         missing_data = sorted(name for name in EXPECTED_DATA_FILES if name not in by_basename)
         if missing_data:
             raise ValueError(f"VN2 archive is missing expected data files: {missing_data}")
-        missing_review = sorted(
-            name for name in REQUIRED_REVIEW_FILES if name not in by_basename
-        )
+        missing_review = sorted(name for name in REQUIRED_REVIEW_FILES if name not in by_basename)
         if missing_review:
             raise ValueError(f"VN2 archive is missing official simulator files: {missing_review}")
 
@@ -115,9 +113,7 @@ def inspect_archive(
             )
 
         review_files = []
-        review_names = REQUIRED_REVIEW_FILES | (
-            OPTIONAL_REVIEW_FILES & set(by_basename)
-        )
+        review_names = REQUIRED_REVIEW_FILES | (OPTIONAL_REVIEW_FILES & set(by_basename))
         for name in sorted(review_names):
             candidates = by_basename.get(name, [])
             if len(candidates) != 1:
