@@ -53,7 +53,6 @@ def _distribution(frame: pl.DataFrame, column: str) -> list[dict[str, Any]]:
     return frame.group_by(column).len().sort("len", descending=True).to_dicts()
 
 
-
 def _receipt_recency_summary(frame: pl.DataFrame) -> dict[str, Any]:
     bucketed = frame.with_columns(
         pl.when(pl.col("days_since_receipt").is_null())
@@ -140,10 +139,7 @@ def _chronological_split_diagnostics(frame: pl.DataFrame) -> dict[str, Any]:
     train = frame.filter(pl.col("day") < first_evaluation_day)
     evaluation = frame.filter(pl.col("day") >= first_evaluation_day)
     coverage = frame.group_by("series_id").agg(
-        pl.col("day")
-        .filter(pl.col("day") < first_evaluation_day)
-        .n_unique()
-        .alias("train_days"),
+        pl.col("day").filter(pl.col("day") < first_evaluation_day).n_unique().alias("train_days"),
         pl.col("day")
         .filter(pl.col("day") >= first_evaluation_day)
         .n_unique()
@@ -213,10 +209,7 @@ def build_diagnostics(
                 "Preserved as source-reported days_since_receipt; calendar-day consistency "
                 "is measured separately, but the inclusive/exclusive convention is undocumented."
             ),
-            "IS_RETURN": (
-                "Preserved as the raw integer return_code (-1/0/1); "
-                "meanings are undocumented."
-            ),
+            "IS_RETURN": "Preserved as the raw integer return_code (-1/0/1); meanings are undocumented.",
             "STOCK_STATUS": "Preserved as raw stock_status_code; code meanings are undocumented.",
             "SALES_TYPE": "Preserved as raw sales_type_code; code meanings are undocumented.",
             "IS_AUDIT_ANOMALY": (
