@@ -56,9 +56,7 @@ def _download(url: str, target: Path, expected_size: int) -> tuple[str, str, int
             md5.update(chunk)
             output.write(chunk)
     if total != expected_size:
-        raise ValueError(
-            f"VN2 archive size mismatch: expected {expected_size}, received {total}"
-        )
+        raise ValueError(f"VN2 archive size mismatch: expected {expected_size}, received {total}")
     return sha256.hexdigest(), md5.hexdigest(), total
 
 
@@ -131,9 +129,7 @@ def inspect_archive(
                     "artifact_path": str(target),
                     "bytes": info.file_size,
                     "sha256": next(
-                        item["sha256"]
-                        for item in file_manifest
-                        if item["path"] == info.filename
+                        item["sha256"] for item in file_manifest if item["path"] == info.filename
                     ),
                 }
             )
@@ -165,7 +161,8 @@ def run(output_dir: Path) -> dict[str, Any]:
         raise ValueError(f"Unexpected VN2 data licence: {license_id!r}")
 
     archives = [
-        item for item in record.get("files", [])
+        item
+        for item in record.get("files", [])
         if str(item.get("key", "")).lower().endswith(".zip")
     ]
     if len(archives) != 1:
