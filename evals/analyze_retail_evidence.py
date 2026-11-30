@@ -235,7 +235,7 @@ def analyze(payload: dict[str, Any]) -> dict[str, Any]:
 
     gate_reasons: list[str] = []
     cohort_series: dict[str, set[str]] = {cohort: set() for cohort in COHORTS}
-    for cohort, model, lead, series in grouped:
+    for cohort, _model, _lead, series in grouped:
         cohort_series[cohort].add(series)
     for cohort in COHORTS:
         count = len(cohort_series[cohort])
