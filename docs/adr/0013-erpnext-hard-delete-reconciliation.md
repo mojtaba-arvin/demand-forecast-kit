@@ -49,9 +49,13 @@ another sync for the same tenant/warehouse.
   Modified timestamp.
 
 The command is exposed as demand-forecast-erpnext-reconcile and requires the
-explicit --confirm-full-snapshot flag. It also refuses an empty resource snapshot
-when local records exist unless the operator explicitly opts in after verifying
-complete ERPNext list/read permissions. Credentials are read only from environment
+explicit --confirm-full-snapshot flag plus an owner-verified five-resource
+expected-count manifest. It compares Bin, Sales Invoice, Sales Invoice Item,
+Purchase Order, and Purchase Order Item counts (raw child rows before
+aggregation) against an independent privileged read before local mutation.
+It refuses a mismatch or an empty resource snapshot when corresponding local
+records exist unless the operator explicitly opts in after verifying complete
+ERPNext list/read permissions. Credentials are read only from environment
 variables. The operation mutates local SQLite data only; it never writes to
 ERPNext. Incremental and full Bin imports preserve the latest manual/other-source
 inventory snapshot instead of silently replacing its source-of-truth value.
