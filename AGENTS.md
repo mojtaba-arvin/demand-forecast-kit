@@ -17,3 +17,7 @@
 - Do not bypass branch protection/rulesets, rewrite history, force-push, or weaken required checks.
 - Preserve dataset licensing/provenance, immutable holdouts, and the rule that CI does not download raw datasets or model weights.
 - A merged PR is not proof of benchmark quality, independent retailer replication, ERPNext live validation, or production acceptance.
+
+## Commit messages
+
+Follow [the canonical commit message policy](docs/governance/commit-message-policy.md). Do not rewrite existing public history; use the local validator and preserve the PR title and every commit subject contract.
