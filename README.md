@@ -290,3 +290,5 @@ The core test suite does not require the optional StatsForecast extra. Its model
 ## License
 
 The repository currently contains an MIT license. The project brief leaves MIT versus Apache-2.0 open; that decision is recorded as unresolved in ADR 0001. Do not assume this README settles a future license change.
+
+<!-- Temporary ruleset enforcement probe; remove with this branch. -->
