@@ -266,7 +266,9 @@ def run_official_replay(archive_path: Path) -> dict[str, Any]:
         play_path = source_root / "vn2_play.py"
         benchmark_path = source_root / "vn2_benchmark.py"
         history_path = data_dir / "Week 0 - 2024-04-08 - Sales.csv"
-        if not all(path.is_file() for path in (data_dir, play_path, benchmark_path, history_path)):
+        if not data_dir.is_dir() or not all(
+            path.is_file() for path in (play_path, benchmark_path, history_path)
+        ):
             raise ValueError("VN2 archive is missing a required simulator, policy, or data file")
 
         sys.path.insert(0, str(source_root))
