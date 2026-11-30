@@ -22,9 +22,11 @@ rather than treating a successful upload as proof of repository integrity.
 - The worker remains the sole scheduler poller for its configured tenant.
   Restarted or interrupted work is recovered by expiring leases and fencing;
   operators must not clear lease tokens manually.
-- After the Restic snapshot upload, the backup script restarts API and worker
-  before running `restic check` and retention pruning. A verification failure
-  is reported as a failed backup run without extending the service outage.
+- After the Restic snapshot upload, the backup script runs
+  `docker compose up -d api worker`, applying the API `service_healthy`
+  condition before the worker starts. It does this before `restic check` and
+  retention pruning. A verification failure is reported as a failed backup
+  run without extending the service outage.
 - Restore runs `restic check` before materializing the selected snapshot into a
   temporary directory, then extracts into a clean state directory while
   preserving the prior state. SQLite integrity and foreign-key checks run
@@ -34,7 +36,8 @@ rather than treating a successful upload as proof of repository integrity.
 
 ## Consequences and limits
 
-- Compose dependency ordering applies to Compose-managed starts/stops. Docker's
+- Compose dependency readiness is applied by `docker compose up`; use that
+  command for coordinated API/worker starts after backup or restore. Docker's
   container restart policy may restart API and worker independently after a
   daemon/host restart; the worker must tolerate API startup lag and recover
   through local SQLite leases rather than assuming API-first daemon startup.
