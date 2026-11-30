@@ -174,7 +174,16 @@ def _training_recovery_diagnostics(
     results = {}
 
     for method, offset in (("none", 0), ("heuristic_imr", 1)):
-        recovered = recovery_module.apply_recovery(raw_train.copy(), method)
+        if method == "none":
+            recovered = raw_train.copy()
+            recovered["cens"] = (
+                recovered["stock_hour6_22_cnt"] > 0
+            ).astype("int8")
+            recovered["dem_rec"] = recovered["sale_amount"].astype("float32")
+        elif method == "heuristic_imr":
+            recovered = recovery_module.heuristic_imr(raw_train.copy())
+        else:
+            raise ValueError(f"Unsupported recovery diagnostic method: {method}")
         stockout_hours = recovered["stock_hour6_22_cnt"].astype("int64")
         censored = stockout_hours > 0
         eligible = recovered["dem_rec"].notna()
@@ -209,12 +218,8 @@ def _training_recovery_diagnostics(
             "full_stockout_rows": int((stockout_hours >= 16).sum()),
             "partial_stockout_rows": int(((stockout_hours > 0) & (stockout_hours < 16)).sum()),
             "eligible_censored_rows": int(len(censored_frame)),
-            "observed_sales_on_censored_rows": float(
-                censored_frame["sale_amount"].sum()
-            ),
-            "estimated_demand_on_censored_rows": float(
-                censored_frame["dem_rec"].sum()
-            ),
+            "observed_sales_on_censored_rows": float(censored_frame["sale_amount"].sum()),
+            "estimated_demand_on_censored_rows": float(censored_frame["dem_rec"].sum()),
             "estimated_incremental_demand": float(censored_frame["uplift"].sum()),
             "mean_uplift_per_censored_row": (
                 float(censored_frame["uplift"].mean()) if len(censored_frame) else 0.0
@@ -416,8 +421,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                     "series_requested": args.n_sp,
                     "seed": args.seed,
                     "sampling": (
-                        "deterministic stockout-rate-stratified sample "
-                        "from pinned source code"
+                        "deterministic stockout-rate-stratified sample from pinned source code"
                     ),
                 },
                 "recovery_switch_patch": patch,
@@ -433,8 +437,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                     "refit through each fold origin"
                 ),
                 "evaluation": (
-                    "recursive 7-day forecast; stockout-history features held "
-                    "at forecast origin"
+                    "recursive 7-day forecast; stockout-history features held at forecast origin"
                 ),
                 "uncensored_cohort": "stock_hour6_22_cnt == 0",
                 "censored_cohort": "stock_hour6_22_cnt > 0",
