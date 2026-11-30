@@ -4,22 +4,20 @@
 
 from __future__ import annotations
 
-import numpy as np
-import pandas as pd
+import importlib
+from typing import Any
 
 
-def policy(
-    sales: pd.DataFrame,
-    in_stock: pd.DataFrame,
-    master: pd.DataFrame,
-    state: pd.DataFrame,
-) -> pd.Series:
+def policy(sales: Any, in_stock: Any, master: Any, state: Any) -> Any:
     """Order up to four weeks of the last 13 weeks' in-stock observed average.
 
     The official simulator supplies only data through week k-1. Unlike the organizer's
     reference policy, this baseline does not estimate or apply weekly seasonality.
     """
     del master
+    np = importlib.import_module("numpy")
+    pd = importlib.import_module("pandas")
+
     observed_sales = sales.copy()
     observed_sales.columns = pd.to_datetime(observed_sales.columns)
     availability = in_stock.copy()
