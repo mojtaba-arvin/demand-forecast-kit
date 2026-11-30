@@ -35,7 +35,10 @@ set -Eeuo pipefail
 case "${2:-}" in
   ps) cat "$FAKE_DOCKER_STATE" ;;
   stop) : > "$FAKE_DOCKER_STATE" ;;
-  up) [[ "${3:-}" == "-d" && "${4:-}" == "api" && "${5:-}" == "worker" ]] || exit 65; printf 'api\\nworker\\n' > "$FAKE_DOCKER_STATE" ;;
+  up)
+    [[ "${3:-}" == "-d" && "${4:-}" == "api" && "${5:-}" == "worker" ]] || exit 65
+    printf 'api\nworker\n' > "$FAKE_DOCKER_STATE"
+    ;;
   *) exit 64 ;;
 esac
 """,
@@ -73,7 +76,7 @@ def test_backup_verification_failure_is_not_reported_as_success(tmp_path: Path) 
     (deployment / "scripts").mkdir(parents=True)
     shutil.copy2(project / "scripts" / "backup-restic.sh", deployment / "scripts")
     (deployment / "state").mkdir()
-    env, service_state = _restic_environment(tmp_path, "api\\nworker\\n")
+    env, service_state = _restic_environment(tmp_path, "api\nworker\n")
     env["FAKE_RESTIC_FAIL_CHECK"] = "1"
 
     result = subprocess.run(
@@ -86,7 +89,7 @@ def test_backup_verification_failure_is_not_reported_as_success(tmp_path: Path) 
     )
 
     assert result.returncode == 43
-    assert Path(service_state).read_text(encoding="utf-8") == "api\\nworker\\n"
+    assert Path(service_state).read_text(encoding="utf-8") == "api\nworker\n"
     assert "backup completed" not in result.stdout.lower()
 
 
