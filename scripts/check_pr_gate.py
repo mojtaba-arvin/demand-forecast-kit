@@ -35,7 +35,7 @@ def main() -> int:
         "restic-recovery": os.getenv("RESTIC_RESULT", ""),
         "commit-messages": os.getenv("COMMIT_MESSAGES_RESULT", ""),
     }
-    pr_number = int(os.getenv("PR_NUMBER", "0"))
+    pr_number = int(os.getenv("PR_NUMBER") or "0")
     errors = gate_errors(event_name, results, pr_number)
     if errors:
         print("\n".join("ERROR: " + error for error in errors), file=sys.stderr)
