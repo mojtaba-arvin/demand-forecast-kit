@@ -70,7 +70,7 @@ def test_freshretailnet_adapter_preserves_hierarchy_hourly_vectors_and_sorts() -
 
 def test_freshretailnet_adapter_includes_all_hierarchy_fields_in_series_identity() -> None:
     first = _source().head(1)
-    second = first.with_columns(pl.lit(99).alias("management_group_id"))
+    second = first.with_columns(pl.lit(99, dtype=pl.Int64).alias("management_group_id"))
     result = prepare_freshretailnet_daily(pl.concat([first, second]))
 
     assert result.get_column("series_id").n_unique() == 2
