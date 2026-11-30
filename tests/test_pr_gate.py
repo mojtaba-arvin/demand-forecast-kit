@@ -17,6 +17,7 @@ def successful_pr_results() -> dict[str, str]:
         "packaging": "success",
         "restic-recovery": "success",
         "commit-messages": "success",
+        "commit-identity": "success",
     }
 
 
@@ -30,6 +31,22 @@ def test_pull_request_gate_rejects_failed_commit_message_check() -> None:
 
     errors = gate_errors("pull_request", results)
     assert any("commit-messages must succeed" in error for error in errors)
+
+
+def test_pull_request_gate_rejects_failed_identity_check() -> None:
+    results = successful_pr_results()
+    results["commit-identity"] = "failure"
+
+    errors = gate_errors("pull_request", results)
+    assert any("commit-identity must succeed" in error for error in errors)
+
+
+def test_pull_request_gate_rejects_skipped_identity_check() -> None:
+    results = successful_pr_results()
+    results["commit-identity"] = "skipped"
+
+    errors = gate_errors("pull_request", results)
+    assert any("commit-identity must succeed" in error for error in errors)
 
 
 def test_pull_request_gate_rejects_skipped_required_job() -> None:
@@ -65,6 +82,7 @@ def test_every_always_required_job_must_succeed_on_push() -> None:
 def test_policy_bootstrap_pr_allows_validator_job_to_be_skipped() -> None:
     results = successful_pr_results()
     results["commit-messages"] = "skipped"
+    results["commit-identity"] = "skipped"
 
     assert gate_errors("pull_request", results, 110) == []
 
