@@ -63,6 +63,4 @@ def test_policy_bootstrap_pr_allows_validator_job_to_be_skipped() -> None:
     results = successful_pr_results()
     results["commit-messages"] = "skipped"
 
-    assert gate_errors(
-        "pull_request", results, 110
-    ) == []
+    assert gate_errors("pull_request", results, 110) == []
