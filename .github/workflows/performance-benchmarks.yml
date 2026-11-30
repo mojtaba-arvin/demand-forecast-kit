@@ -56,6 +56,7 @@ jobs:
         env:
           PROFILE: ${{ github.event_name == 'workflow_dispatch' && inputs.profile || 'smoke' }}
           REPEATS: ${{ github.event_name == 'workflow_dispatch' && inputs.repeats || 5 }}
+          REFERENCE_RUNNER_LABEL: ${{ github.event_name == 'workflow_dispatch' && inputs.runner_class == 'reference-self-hosted' && 'demand-forecast-reference' || '' }}
         run: python bench/run_benchmarks.py --profile "$PROFILE" --repeats "$REPEATS" --output artifacts/performance-baseline.json
       - name: Upload benchmark evidence
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
