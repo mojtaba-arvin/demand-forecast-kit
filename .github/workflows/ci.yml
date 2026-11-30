@@ -197,7 +197,7 @@ jobs:
             /etc/systemd/system/demand-forecast-backup.timer
 
       - name: Exercise encrypted backup and restore scripts
-        run: python -m pytest -o addopts='' -q tests/test_restic_recovery.py
+        run: python -m pytest -o addopts='' -q tests/test_restic_recovery.py tests/test_restic_verification_failures.py
 
   commit-messages:
     name: Commit message policy
