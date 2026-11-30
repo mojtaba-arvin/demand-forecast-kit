@@ -209,7 +209,7 @@ def build_diagnostics(
                 "Preserved as source-reported days_since_receipt; calendar-day consistency "
                 "is measured separately, but the inclusive/exclusive convention is undocumented."
             ),
-            "IS_RETURN": "Preserved as the raw integer return_code (-1/0/1); meanings are undocumented.",
+            "IS_RETURN": "Preserved as raw return_code (-1/0/1); meanings undocumented.",
             "STOCK_STATUS": "Preserved as raw stock_status_code; code meanings are undocumented.",
             "SALES_TYPE": "Preserved as raw sales_type_code; code meanings are undocumented.",
             "IS_AUDIT_ANOMALY": (
