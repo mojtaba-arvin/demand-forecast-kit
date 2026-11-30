@@ -904,16 +904,32 @@ class OperationalStore:
                    WHERE tenant_id=? AND warehouse_id=? AND source_inactive=0""",
                 (tenant, warehouse_id),
             ).fetchone()
+            invoice_lines = db.execute(
+                """SELECT COUNT(*) AS count FROM erpnext_sales_invoice_items
+                   WHERE tenant_id=? AND warehouse_id=?""",
+                (tenant, warehouse_id),
+            ).fetchone()
             orders = db.execute(
                 """SELECT COUNT(*) AS count FROM purchase_orders
                    WHERE tenant_id=? AND warehouse_id=? AND order_id LIKE 'erpnext:%'
                      AND source_modified_at IS NOT NULL AND status!='cancelled'""",
                 (tenant, warehouse_id),
             ).fetchone()
+            order_lines = db.execute(
+                """SELECT COUNT(*) AS count FROM purchase_order_lines line
+                   JOIN purchase_orders orders
+                     ON orders.tenant_id=line.tenant_id AND orders.order_id=line.order_id
+                   WHERE orders.tenant_id=? AND orders.warehouse_id=?
+                     AND orders.order_id LIKE 'erpnext:%'
+                     AND orders.source_modified_at IS NOT NULL AND orders.status!='cancelled'""",
+                (tenant, warehouse_id),
+            ).fetchone()
         return {
             "Bin": int(bins["count"]),
             "Sales Invoice": int(invoices["count"]),
+            "Sales Invoice Item": int(invoice_lines["count"]),
             "Purchase Order": int(orders["count"]),
+            "Purchase Order Item": int(order_lines["count"]),
         }
 
     def list_erpnext_sales_invoice_ids(self, tenant_id: str, warehouse_id: str) -> set[str]:
