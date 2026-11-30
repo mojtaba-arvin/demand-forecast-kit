@@ -60,7 +60,11 @@ def _download(url: str, target: Path, expected_sha256: str) -> tuple[str, int]:
     return actual, total
 
 
-def _summarize(path: Path, split: str, expected_rows: int) -> tuple[dict[str, Any], pl.DataFrame]:
+def _summarize(
+    path: Path,
+    split: str,
+    expected_rows: int,
+) -> tuple[dict[str, Any], pl.DataFrame]:
     source = pl.read_parquet(path)
     if source.height != expected_rows:
         raise ValueError(
@@ -163,9 +167,18 @@ def run(output: Path) -> dict[str, Any]:
             },
             "interpretation_limits": [
                 "Sales values are globally normalized, not physical units.",
-                "This source has no purchase orders, receipts, on-hand balances, or realized supplier lead times.",
-                "The 90-day horizon cannot satisfy the 180-day initial training requirement in Issue #75.",
-                "Stockout annotations are evaluated as published; latent demand is not reconstructed.",
+                (
+                    "This source has no purchase orders, receipts, on-hand balances, "
+                    "or realized supplier lead times."
+                ),
+                (
+                    "The 90-day horizon cannot satisfy the 180-day initial training "
+                    "requirement in Issue #75."
+                ),
+                (
+                    "Stockout annotations are evaluated as published; latent demand "
+                    "is not reconstructed."
+                ),
                 "No inventory cost/service outcome or global calibration correction is inferred.",
             ],
         }
