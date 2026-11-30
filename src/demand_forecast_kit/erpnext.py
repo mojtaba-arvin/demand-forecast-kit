@@ -36,7 +36,7 @@ def validate_expected_counts(expected_counts: Any) -> dict[str, int]:
     missing: list[str] = sorted(expected_keys - actual_keys)
     extra: list[str] = sorted(actual_keys - expected_keys)
     if missing or extra:
-        details = []
+        details: list[str] = []
         if missing:
             details.append(f"missing keys: {', '.join(missing)}")
         if extra:
