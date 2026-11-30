@@ -158,7 +158,6 @@ def _summarize_variant(run_dir: Path, recovery: str) -> dict[str, Any]:
     }
 
 
-
 def _training_recovery_diagnostics(
     baseline_dir: Path, n_sp: int, bootstrap_b: int, seed: int
 ) -> dict[str, Any]:
