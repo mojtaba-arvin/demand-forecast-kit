@@ -113,6 +113,29 @@ The reproducible inspector is being added in PR #89.
    claims additionally require observed stock and defensible receipt/lead-time
    semantics.
 
+## Additional candidate screening (2026-11-30)
+
+**Screening outcome:** no newly screened source met the independent, open-access, observed-retail receipt/lead-time requirement. The source search remains open; rejected candidates below are retained to prevent synthetic or non-retail data from being promoted into empirical evidence.
+
+
+The following candidates were screened after the initial assessment. None
+satisfies the independent observed-retail receipt/lead-time requirement in
+Issue #120:
+
+| Candidate | Published evidence | Decision |
+| --- | --- | --- |
+| [Lokad 1-echelon 2017 sample](https://docs.lokad.com/gallery/dataset-one-echelon-2017/) | The publisher explicitly describes it as a **fictitious retailer**. It includes sales orders, purchase orders, delivery dates, supplier IDs, stock-on-hand/on-order and nominal supplier lead times. | Useful for deterministic integration fixtures or examples only. It is synthetic and cannot establish empirical retail lead-time or replenishment performance. |
+| [Reiners, Haubitz & Thonemann (2025)](https://doi.org/10.1177/10591478251328630) | The paper reports four years (2018–2021) of transactional purchase-order data, including request and delivery dates, for a global equipment manufacturer. Its source data were sanitized at the company's request. | Strong evidence that real PO-level lead-time datasets exist, but the article does not publish the row-level data or an open dataset licence/download. It is not an acquisition path for this repository and is not retail evidence. Do not reproduce its reported results as this project's benchmark. |
+| [Online retail orders, product stock and supplier lead times](https://databasesample.com/datasets/ecommerce-inventory-dynamics) | CC0 sample with six tables and 2,484 rows; the publisher explicitly labels it synthetic. | Reject for empirical calibration. It may be used only as a synthetic software fixture with an explicit label. |
+| [Supply-chain purchase orders, lead times and stockouts](https://databasesample.com/datasets/supply-chain-dataset-purchase-orders-lead-times-and-stockouts) | CC0 sample with 882 rows; the published description says supplier lateness is generated from a supplier factor and a drawn share. | Reject for empirical calibration. The lead-time outcomes are constructed, not observed supplier delivery performance. |
+
+These rejections do not imply that the sources are unusable for all purposes.
+They distinguish software fixtures and method illustrations from independent,
+observed retail evidence. Keep the #75 global-correction gate closed until an
+eligible source provides documented retailer/source provenance, SKU-location
+sales and stock chronology, and observed purchase-order/receipt timestamps with
+defensible semantics and lawful access terms.
+
 ## Mandatory source-validation gate
 
 Before writing a new adapter or publishing any benchmark result, acquire the
