@@ -184,6 +184,7 @@ def self_test():
     openai_human = item("External Engineer", "engineer@openai.com", "external-engineer", "User")
     expect(plain, [openai_human], False)
     expect(plain, [item("Copilot", "bot@example.org", "copilot[bot]", "Bot")], True)
+    expect(plain, [item("Release [bot]", "release@example.org", None, None)], True)
     expect(plain, [item("Build Agent", "agent@example.org", "build-agent", "User")], True)
     expect(plain, [item("Release Bot", "release@example.org", "release-bot", "User")], True)
     expect(plain, [item("GPT-4", "gpt@example.org", "model-runner", "User")], True)
@@ -233,7 +234,19 @@ def self_test():
     forged = item("github-actions[bot]", "forged@example.org", "github-actions[bot]", "Bot")
     genuine = item("github-actions[bot]", bot_email, "github-actions[bot]", "Bot")
     expect({"body": "", "labels": [{"name": AUTO_LABEL}]}, [forged], True)
-    expect({"body": "", "labels": [{"name": AUTO_LABEL}]}, [genuine], False)
+    actions_evidence = {
+        "body": "Originating run: https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/123",
+        "labels": [{"name": AUTO_LABEL}],
+    }
+    expect({"body": "", "labels": [{"name": AUTO_LABEL}]}, [genuine], True)
+    expect(actions_evidence, [genuine], False)
+    dependabot_email = AUTOMATION["dependabot[bot]"]
+    dependabot = item("dependabot[bot]", dependabot_email, "dependabot[bot]", "Bot")
+    dependabot_evidence = {
+        "body": "Originating PR: https://github.com/mojtaba-arvin/demand-forecast-kit/pull/124",
+        "labels": [{"name": AUTO_LABEL}],
+    }
+    expect(dependabot_evidence, [dependabot], False)
     expect(plain, [genuine], True)
 
     webflow = item(
