@@ -1,11 +1,19 @@
 import json
 import sqlite3
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from demand_forecast_kit.erpnext import ERPNextClient
+from demand_forecast_kit.erpnext import ERPNextClient, validate_expected_counts
 from demand_forecast_kit.operations import OperationalStore
+
+EMPTY_EXPECTED_COUNTS = {
+    "Bin": 0,
+    "Sales Invoice": 0,
+    "Sales Invoice Item": 0,
+    "Purchase Order": 0,
+    "Purchase Order Item": 0,
+}
 
 
 def test_erpnext_sync_imports_bin_stock_and_daily_sales(tmp_path) -> None:
@@ -488,7 +496,13 @@ def test_erpnext_full_reconciliation_removes_hard_deleted_source_records(tmp_pat
     assert store.get_purchase_order("tenant-a", "erpnext:PO-1")["status"] == "submitted"
     assert store.inventory_position("tenant-a", "WH-1", "SKU-2")["on_hand"] == 8
 
-    result = client.reconcile_warehouse(store, "tenant-a", "WH-1", allow_empty_snapshot=True)
+    result = client.reconcile_warehouse(
+        store,
+        "tenant-a",
+        "WH-1",
+        expected_counts=EMPTY_EXPECTED_COUNTS,
+        allow_empty_snapshot=True,
+    )
 
     assert result == {
         "inventory_items": 0,
@@ -497,6 +511,8 @@ def test_erpnext_full_reconciliation_removes_hard_deleted_source_records(tmp_pat
         "deleted_inventory_items": 1,
         "deleted_sales_invoices": 1,
         "deleted_purchase_orders": 1,
+        "expected_snapshot_counts": EMPTY_EXPECTED_COUNTS,
+        "source_snapshot_counts": EMPTY_EXPECTED_COUNTS,
         "snapshot_verified": True,
     }
     assert store.demand_history("tenant-a", "WH-1", "SKU-1")[0]["demand"] == 0
@@ -613,7 +629,7 @@ def test_erpnext_full_reconciliation_fetch_failure_does_not_apply_deletions(tmp_
     resources["Purchase Order Item"] = []
 
     with pytest.raises(RuntimeError, match="incomplete ERPNext snapshot"):
-        client.reconcile_warehouse(store, "tenant-a", "WH-1")
+        client.reconcile_warehouse(store, "tenant-a", "WH-1", expected_counts=EMPTY_EXPECTED_COUNTS)
 
     assert store.demand_history("tenant-a", "WH-1", "SKU-1")[0]["demand"] == 5
     assert store.inventory_position("tenant-a", "WH-1", "SKU-1")["on_hand"] == 20
@@ -659,7 +675,7 @@ def test_erpnext_full_reconciliation_rejects_unexpected_empty_snapshot(tmp_path)
     resources["Sales Invoice Item"] = []
 
     with pytest.raises(RuntimeError, match="unexpectedly empty"):
-        client.reconcile_warehouse(store, "tenant-a", "WH-1")
+        client.reconcile_warehouse(store, "tenant-a", "WH-1", expected_counts=EMPTY_EXPECTED_COUNTS)
 
     assert store.demand_history("tenant-a", "WH-1", "SKU-1")[0]["demand"] == 5
     assert store.inventory_position("tenant-a", "WH-1", "SKU-1")["on_hand"] == 20
@@ -700,7 +716,7 @@ def test_erpnext_full_reconciliation_aborts_if_snapshot_changes_between_reads(
     client.sync_warehouse(store, "tenant-a", "WH-1")
 
     with pytest.raises(RuntimeError, match="changed during full reconciliation"):
-        client.reconcile_warehouse(store, "tenant-a", "WH-1")
+        client.reconcile_warehouse(store, "tenant-a", "WH-1", expected_counts=EMPTY_EXPECTED_COUNTS)
 
     assert store.inventory_position("tenant-a", "WH-1", "SKU-1")["on_hand"] == 20
 
@@ -715,7 +731,9 @@ def test_erpnext_full_reconciliation_allows_empty_new_warehouse(tmp_path) -> Non
     store = OperationalStore(tmp_path / "empty-new-warehouse.sqlite")
     store.create_warehouse("tenant-a", "WH-1", "Main", "main")
 
-    result = client.reconcile_warehouse(store, "tenant-a", "WH-1")
+    result = client.reconcile_warehouse(
+        store, "tenant-a", "WH-1", expected_counts=EMPTY_EXPECTED_COUNTS
+    )
 
     assert result == {
         "inventory_items": 0,
@@ -724,6 +742,8 @@ def test_erpnext_full_reconciliation_allows_empty_new_warehouse(tmp_path) -> Non
         "deleted_inventory_items": 0,
         "deleted_sales_invoices": 0,
         "deleted_purchase_orders": 0,
+        "expected_snapshot_counts": EMPTY_EXPECTED_COUNTS,
+        "source_snapshot_counts": EMPTY_EXPECTED_COUNTS,
         "snapshot_verified": True,
     }
 
@@ -802,3 +822,349 @@ def test_existing_operational_store_migrates_invoice_inactive_tombstone_column(t
             row[1] for row in connection.execute("PRAGMA table_info(erpnext_sales_invoice_state)")
         }
     assert "source_inactive" in columns
+
+
+def test_validate_expected_counts_requires_exact_non_negative_integer_resources() -> None:
+    assert validate_expected_counts(EMPTY_EXPECTED_COUNTS) == EMPTY_EXPECTED_COUNTS
+    with pytest.raises(ValueError, match="missing keys"):
+        validate_expected_counts({"Bin": 0})
+    invalid = dict(EMPTY_EXPECTED_COUNTS)
+    invalid["Sales Invoice Item"] = True
+    with pytest.raises(ValueError, match="non-negative integer"):
+        validate_expected_counts(invalid)
+    invalid["Sales Invoice Item"] = -1
+    with pytest.raises(ValueError, match="non-negative integer"):
+        validate_expected_counts(invalid)
+
+
+def test_full_reconciliation_rejects_stable_permission_limited_counts_before_mutation(
+    tmp_path,
+) -> None:
+    resources = {
+        "Bin": [
+            {
+                "item_code": "SKU-1",
+                "warehouse": "WH-1",
+                "actual_qty": 20,
+                "reserved_qty": 0,
+                "modified": "2026-11-25 09:00:00",
+            }
+        ],
+        "Sales Invoice": [
+            {
+                "name": "SINV-1",
+                "posting_date": "2026-11-24",
+                "docstatus": 1,
+                "modified": "2026-11-25 10:00:00",
+            }
+        ],
+        "Sales Invoice Item": [
+            {"item_code": "SKU-1", "qty": 2, "parent": "SINV-1", "warehouse": "WH-1"},
+            {"item_code": "SKU-1", "qty": 3, "parent": "SINV-1", "warehouse": "WH-1"},
+        ],
+        "Purchase Order": [
+            {
+                "name": "PO-1",
+                "supplier": "SUP-1",
+                "schedule_date": "2026-11-30",
+                "docstatus": 1,
+                "modified": "2026-11-25 11:00:00",
+            }
+        ],
+        "Purchase Order Item": [
+            {
+                "item_code": "SKU-1",
+                "qty": 4,
+                "received_qty": 0,
+                "rate": 4,
+                "parent": "PO-1",
+                "warehouse": "WH-1",
+            },
+            {
+                "item_code": "SKU-1",
+                "qty": 6,
+                "received_qty": 0,
+                "rate": 4,
+                "parent": "PO-1",
+                "warehouse": "WH-1",
+            },
+        ],
+    }
+
+    def transport(url, method, headers, body, timeout):
+        doctype = urlsplit(url).path.rsplit("/", 1)[-1]
+        return json.dumps({"data": resources[doctype]}).encode()
+
+    store = OperationalStore(tmp_path / "permission-limited-snapshot.sqlite")
+    store.create_warehouse("tenant-a", "WH-1", "Main", "main")
+    client = ERPNextClient("https://erp.example", "key", "secret", transport=transport)
+    client.sync_warehouse(store, "tenant-a", "WH-1")
+
+    # The API's stable partial view is internally consistent, but owner counts differ.
+    expected_counts = {
+        "Bin": 2,
+        "Sales Invoice": 1,
+        "Sales Invoice Item": 3,
+        "Purchase Order": 1,
+        "Purchase Order Item": 2,
+    }
+    watermarks_before = {
+        resource: store.get_erpnext_watermark("tenant-a", "WH-1", resource)
+        for resource in ("Bin", "Sales Invoice", "Purchase Order")
+    }
+    with pytest.raises(RuntimeError, match="count mismatch against owner-verified manifest"):
+        client.reconcile_warehouse(store, "tenant-a", "WH-1", expected_counts=expected_counts)
+
+    assert store.demand_history("tenant-a", "WH-1", "SKU-1")[0]["demand"] == 5
+    assert store.inventory_position("tenant-a", "WH-1", "SKU-1")["on_hand"] == 20
+    assert store.get_purchase_order("tenant-a", "erpnext:PO-1")["status"] == "submitted"
+    assert {
+        resource: store.get_erpnext_watermark("tenant-a", "WH-1", resource)
+        for resource in ("Bin", "Sales Invoice", "Purchase Order")
+    } == watermarks_before
+
+
+@pytest.mark.parametrize(
+    ("empty_resource", "empty_count_key"),
+    [
+        ("Sales Invoice Item", "Sales Invoice Item"),
+        ("Purchase Order Item", "Purchase Order Item"),
+    ],
+)
+def test_full_reconciliation_requires_ack_for_empty_child_resource_with_local_lines(
+    tmp_path, empty_resource: str, empty_count_key: str
+) -> None:
+    resources = {
+        "Bin": [
+            {
+                "item_code": "SKU-1",
+                "warehouse": "WH-1",
+                "actual_qty": 20,
+                "reserved_qty": 0,
+                "modified": "2026-11-25 09:00:00",
+            }
+        ],
+        "Sales Invoice": [
+            {
+                "name": "SINV-1",
+                "posting_date": "2026-11-24",
+                "docstatus": 1,
+                "modified": "2026-11-25 10:00:00",
+            }
+        ],
+        "Sales Invoice Item": [
+            {"item_code": "SKU-1", "qty": 5, "parent": "SINV-1", "warehouse": "WH-1"}
+        ],
+        "Purchase Order": [
+            {
+                "name": "PO-1",
+                "supplier": "SUP-1",
+                "schedule_date": "2026-11-30",
+                "docstatus": 1,
+                "modified": "2026-11-25 11:00:00",
+            }
+        ],
+        "Purchase Order Item": [
+            {
+                "item_code": "SKU-1",
+                "qty": 10,
+                "received_qty": 0,
+                "rate": 4,
+                "parent": "PO-1",
+                "warehouse": "WH-1",
+            }
+        ],
+    }
+
+    def transport(url, method, headers, body, timeout):
+        doctype = urlsplit(url).path.rsplit("/", 1)[-1]
+        return json.dumps({"data": resources[doctype]}).encode()
+
+    store = OperationalStore(tmp_path / f"empty-{empty_resource.replace(' ', '-')}.sqlite")
+    store.create_warehouse("tenant-a", "WH-1", "Main", "main")
+    client = ERPNextClient("https://erp.example", "key", "secret", transport=transport)
+    client.sync_warehouse(store, "tenant-a", "WH-1")
+    resources[empty_resource] = []
+    expected_counts = {
+        "Bin": 1,
+        "Sales Invoice": 1,
+        "Sales Invoice Item": 1,
+        "Purchase Order": 1,
+        "Purchase Order Item": 1,
+    }
+    expected_counts[empty_count_key] = 0
+
+    with pytest.raises(RuntimeError, match="unexpectedly empty") as error:
+        client.reconcile_warehouse(store, "tenant-a", "WH-1", expected_counts=expected_counts)
+
+    assert empty_resource in str(error.value)
+    assert store.demand_history("tenant-a", "WH-1", "SKU-1")[0]["demand"] == 5
+    assert store.get_purchase_order("tenant-a", "erpnext:PO-1")["status"] == "submitted"
+    assert store.inventory_position("tenant-a", "WH-1", "SKU-1")["on_hand"] == 20
+
+
+def test_full_reconciliation_counts_raw_duplicate_child_rows_before_aggregation(tmp_path) -> None:
+    resources = {
+        "Bin": [
+            {
+                "item_code": "SKU-1",
+                "warehouse": "WH-1",
+                "actual_qty": 10,
+                "reserved_qty": 0,
+                "modified": "2026-11-25 09:00:00",
+            }
+        ],
+        "Sales Invoice": [
+            {
+                "name": "SINV-1",
+                "posting_date": "2026-11-24",
+                "docstatus": 1,
+                "modified": "2026-11-25 10:00:00",
+            }
+        ],
+        "Sales Invoice Item": [
+            {"item_code": "SKU-1", "qty": 2, "parent": "SINV-1", "warehouse": "WH-1"},
+            {"item_code": "SKU-1", "qty": 3, "parent": "SINV-1", "warehouse": "WH-1"},
+        ],
+        "Purchase Order": [
+            {
+                "name": "PO-1",
+                "supplier": "SUP-1",
+                "schedule_date": "2026-11-30",
+                "docstatus": 1,
+                "modified": "2026-11-25 11:00:00",
+            }
+        ],
+        "Purchase Order Item": [
+            {
+                "item_code": "SKU-1",
+                "qty": 4,
+                "received_qty": 0,
+                "rate": 4,
+                "parent": "PO-1",
+                "warehouse": "WH-1",
+            },
+            {
+                "item_code": "SKU-1",
+                "qty": 6,
+                "received_qty": 0,
+                "rate": 4,
+                "parent": "PO-1",
+                "warehouse": "WH-1",
+            },
+        ],
+    }
+
+    def transport(url, method, headers, body, timeout):
+        doctype = urlsplit(url).path.rsplit("/", 1)[-1]
+        return json.dumps({"data": resources[doctype]}).encode()
+
+    store = OperationalStore(tmp_path / "duplicate-child-rows.sqlite")
+    store.create_warehouse("tenant-a", "WH-1", "Main", "main")
+    client = ERPNextClient("https://erp.example", "key", "secret", transport=transport)
+
+    result = client.reconcile_warehouse(
+        store,
+        "tenant-a",
+        "WH-1",
+        expected_counts={
+            "Bin": 1,
+            "Sales Invoice": 1,
+            "Sales Invoice Item": 2,
+            "Purchase Order": 1,
+            "Purchase Order Item": 2,
+        },
+    )
+
+    assert result["source_snapshot_counts"] == {
+        "Bin": 1,
+        "Sales Invoice": 1,
+        "Sales Invoice Item": 2,
+        "Purchase Order": 1,
+        "Purchase Order Item": 2,
+    }
+    assert store.demand_history("tenant-a", "WH-1", "SKU-1")[0]["demand"] == 5
+    assert store.inventory_position("tenant-a", "WH-1", "SKU-1")["confirmed_inbound"] == 10
+
+
+def test_erpnext_full_snapshot_paginates_all_five_resources() -> None:
+    resources = {
+        "Bin": [
+            {
+                "item_code": f"SKU-{index}",
+                "warehouse": "WH-1",
+                "actual_qty": index,
+                "reserved_qty": 0,
+                "modified": f"2026-11-25 09:00:0{index}",
+            }
+            for index in range(1, 4)
+        ],
+        "Sales Invoice": [
+            {
+                "name": f"INV-{index}",
+                "posting_date": "2026-11-24",
+                "docstatus": 1,
+                "modified": f"2026-11-25 10:00:0{index}",
+            }
+            for index in range(1, 4)
+        ],
+        "Sales Invoice Item": [
+            {
+                "item_code": f"SKU-{index}",
+                "qty": index,
+                "parent": f"INV-{index}",
+                "warehouse": "WH-1",
+            }
+            for index in range(1, 4)
+        ],
+        "Purchase Order": [
+            {
+                "name": f"PO-{index}",
+                "supplier": "synthetic-supplier",
+                "schedule_date": "2026-11-30",
+                "docstatus": 1,
+                "modified": f"2026-11-25 11:00:0{index}",
+            }
+            for index in range(1, 4)
+        ],
+        "Purchase Order Item": [
+            {
+                "item_code": f"SKU-{index}",
+                "qty": index + 1,
+                "received_qty": 0,
+                "rate": 4,
+                "parent": f"PO-{index}",
+                "warehouse": "WH-1",
+            }
+            for index in range(1, 4)
+        ],
+    }
+    requested_offsets: dict[str, list[int]] = {}
+
+    def transport(url, method, headers, body, timeout):
+        assert method == "GET"
+        assert body is None
+        parsed_url = urlsplit(url)
+        doctype = parsed_url.path.rsplit("/", 1)[-1]
+        offset = int(parse_qs(parsed_url.query)["limit_start"][0])
+        requested_offsets.setdefault(doctype, []).append(offset)
+        return json.dumps({"data": resources[doctype][offset : offset + 2]}).encode()
+
+    client = ERPNextClient(
+        "https://erp.example",
+        "key",
+        "secret",
+        transport=transport,
+        page_size=2,
+    )
+
+    bins = client.fetch_bin_changes("WH-1")
+    invoices = client.fetch_sales_invoice_changes("WH-1", include_source_counts=True)
+    orders = client.fetch_purchase_order_changes("WH-1", include_source_counts=True)
+
+    assert len(bins) == 3
+    assert len(invoices) == 3
+    assert len(orders) == 3
+    assert [invoice["_source_line_count"] for invoice in invoices] == [1, 1, 1]
+    assert [order["_source_line_count"] for order in orders] == [1, 1, 1]
+    assert requested_offsets == {doctype: [0, 2] for doctype in resources}
