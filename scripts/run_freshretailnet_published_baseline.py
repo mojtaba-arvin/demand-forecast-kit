@@ -158,6 +158,81 @@ def _summarize_variant(run_dir: Path, recovery: str) -> dict[str, Any]:
     }
 
 
+
+def _training_recovery_diagnostics(
+    baseline_dir: Path, n_sp: int, bootstrap_b: int, seed: int
+) -> dict[str, Any]:
+    import importlib
+
+    np = importlib.import_module("numpy")
+    sys.path.insert(0, str(baseline_dir))
+    pipeline = importlib.import_module("pipeline_leakfree")
+    recovery_module = importlib.import_module("src.recovery")
+    raw_train, _ = pipeline.load_data(n_sp=n_sp)
+    raw_train = raw_train.copy()
+    raw_train["store_id"] = raw_train["sp"].astype("int64") // 10_000
+    results = {}
+
+    for method, offset in (("none", 0), ("heuristic_imr", 1)):
+        recovered = recovery_module.apply_recovery(raw_train.copy(), method)
+        stockout_hours = recovered["stock_hour6_22_cnt"].astype("int64")
+        censored = stockout_hours > 0
+        eligible = recovered["dem_rec"].notna()
+        uplift = recovered["dem_rec"] - recovered["sale_amount"]
+        censored_frame = recovered.loc[censored & eligible].copy()
+        censored_frame["uplift"] = uplift.loc[censored & eligible]
+        censored_frame["store_id"] = censored_frame["sp"].astype("int64") // 10_000
+
+        grouped = censored_frame.groupby("store_id").agg(
+            uplift_sum=("uplift", "sum"),
+            row_count=("uplift", "size"),
+        )
+        ci = None
+        if len(grouped) >= 2 and bootstrap_b > 0:
+            uplift_sums = grouped["uplift_sum"].to_numpy(dtype=float)
+            row_counts = grouped["row_count"].to_numpy(dtype=float)
+            rng = np.random.default_rng(seed + offset)
+            draws = rng.integers(0, len(grouped), size=(bootstrap_b, len(grouped)))
+            denominators = row_counts[draws].sum(axis=1)
+            means = uplift_sums[draws].sum(axis=1) / denominators
+            ci = [
+                float(np.percentile(means, 2.5)),
+                float(np.percentile(means, 97.5)),
+            ]
+
+        censored_uplift = censored_frame["uplift"].to_numpy(dtype=float)
+        results[method] = {
+            "eligible_train_rows": int(eligible.sum()),
+            "train_series": int(recovered["sp"].nunique()),
+            "train_stores": int(recovered["store_id"].nunique()),
+            "censored_rows": int(censored.sum()),
+            "full_stockout_rows": int((stockout_hours >= 16).sum()),
+            "partial_stockout_rows": int(((stockout_hours > 0) & (stockout_hours < 16)).sum()),
+            "eligible_censored_rows": int(len(censored_frame)),
+            "observed_sales_on_censored_rows": float(
+                censored_frame["sale_amount"].sum()
+            ),
+            "estimated_demand_on_censored_rows": float(
+                censored_frame["dem_rec"].sum()
+            ),
+            "estimated_incremental_demand": float(censored_frame["uplift"].sum()),
+            "mean_uplift_per_censored_row": (
+                float(censored_frame["uplift"].mean()) if len(censored_frame) else 0.0
+            ),
+            "uplift_p05_p50_p95": (
+                [float(value) for value in np.percentile(censored_uplift, [5, 50, 95])]
+                if len(censored_uplift)
+                else [0.0, 0.0, 0.0]
+            ),
+            "mean_uplift_95ci_store_cluster": ci,
+            "uncertainty_note": (
+                "Store-cluster bootstrap interval for mean estimated uplift; "
+                "not a confidence interval for unobserved true latent demand."
+            ),
+        }
+    return results
+
+
 def _write_markdown(summary: dict[str, Any], path: Path) -> None:
     variants = summary["variants"]
     lines = [
@@ -185,6 +260,19 @@ def _write_markdown(summary: dict[str, Any], path: Path) -> None:
             f"| {counts.get('total', 'unknown')} |"
         )
 
+    lines.extend(["", "## Training reconstruction diagnostics", ""])
+    for name in ("none", "heuristic_imr"):
+        diagnostic = summary["training_recovery_diagnostics"][name]
+        ci = diagnostic["mean_uplift_95ci_store_cluster"]
+        lines.append(
+            f"- {name}: {diagnostic['eligible_train_rows']:,} eligible rows; "
+            f"{diagnostic['censored_rows']:,} censored "
+            f"({diagnostic['partial_stockout_rows']:,} partial, "
+            f"{diagnostic['full_stockout_rows']:,} full); "
+            f"estimated incremental demand {diagnostic['estimated_incremental_demand']:.2f} "
+            f"units; mean uplift {diagnostic['mean_uplift_per_censored_row']:.4f} "
+            f"per censored row; store-cluster 95% CI {ci}"
+        )
     lines.extend(["", "## Inventory policy uncertainty", ""])
     for name in ("none", "heuristic_imr"):
         variant = variants[name]
@@ -294,6 +382,9 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         if none_counts != imr_counts:
             raise ValueError("Recovery variants did not evaluate identical eligible cohorts")
 
+        train_recovery_diagnostics = _training_recovery_diagnostics(
+            baseline_dir, args.n_sp, args.bootstrap_b, args.seed
+        )
         summary = {
             "schema_version": 1,
             "status": "published_fold_causal_baseline_completed",
@@ -334,6 +425,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 ),
             },
             "variants": variants,
+            "training_recovery_diagnostics": train_recovery_diagnostics,
             "limitations": [
                 "This is a deterministic 1,500-series stratified sample, not a full 50,000-series run.",
                 "The evaluation target is observed sale_amount; rows with stockouts are censored.",
