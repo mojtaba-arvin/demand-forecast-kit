@@ -4,6 +4,12 @@ name: Zenodo retail source diagnostics
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "docs/benchmarks/source-diagnostics-trigger.md"
+      - ".github/workflows/zenodo-retail-diagnostics.yml"
+      - "scripts/inspect_vn2_source.py"
   push:
     branches: ["main"]
     paths:
@@ -13,6 +19,7 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 concurrency:
   group: zenodo-retail-diagnostics-${{ github.ref }}
@@ -45,9 +52,21 @@ jobs:
             --output artifacts/zenodo-retail-diagnostics.json
 
       - name: Upload diagnostics only
+        id: upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: zenodo-retail-stock-diagnostics
           path: artifacts/zenodo-retail-diagnostics.json
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish diagnostics artifact reference to Issue 140
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          SHA256="$(python -c 'import json; from pathlib import Path; print(json.loads(Path("artifacts/zenodo-retail-diagnostics.json").read_text())["file_integrity"]["sha256"])')"
+          ROWS="$(python -c 'import json; from pathlib import Path; print(json.loads(Path("artifacts/zenodo-retail-diagnostics.json").read_text())["observations"]["rows"])')"
+          SERIES="$(python -c 'import json; from pathlib import Path; print(json.loads(Path("artifacts/zenodo-retail-diagnostics.json").read_text())["observations"]["unique_store_product_series"])')"
+          gh issue comment 140 --repo "$GITHUB_REPOSITORY" --body "Zenodo retail source diagnostics succeeded. Run: $RUN_URL. Artifact ID: $ARTIFACT_ID. Rows: $ROWS. Store-product series: $SERIES. Source SHA-256: $SHA256. This is descriptive source evidence only; no supplier lead times or inventory economics are inferred."
