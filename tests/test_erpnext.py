@@ -1,6 +1,6 @@
 import json
 import sqlite3
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -1096,3 +1096,88 @@ def test_full_reconciliation_counts_raw_duplicate_child_rows_before_aggregation(
     }
     assert store.demand_history("tenant-a", "WH-1", "SKU-1")[0]["demand"] == 5
     assert store.inventory_position("tenant-a", "WH-1", "SKU-1")["confirmed_inbound"] == 10
+
+def test_erpnext_full_snapshot_paginates_all_five_resources() -> None:
+    resources = {
+        "Bin": [
+            {
+                "item_code": f"SKU-{index}",
+                "warehouse": "WH-1",
+                "actual_qty": index,
+                "reserved_qty": 0,
+                "modified": f"2026-11-25 09:00:0{index}",
+            }
+            for index in range(1, 4)
+        ],
+        "Sales Invoice": [
+            {
+                "name": f"INV-{index}",
+                "posting_date": "2026-11-24",
+                "docstatus": 1,
+                "modified": f"2026-11-25 10:00:0{index}",
+            }
+            for index in range(1, 4)
+        ],
+        "Sales Invoice Item": [
+            {
+                "item_code": f"SKU-{index}",
+                "qty": index,
+                "parent": f"INV-{index}",
+                "warehouse": "WH-1",
+            }
+            for index in range(1, 4)
+        ],
+        "Purchase Order": [
+            {
+                "name": f"PO-{index}",
+                "supplier": "synthetic-supplier",
+                "schedule_date": "2026-11-30",
+                "docstatus": 1,
+                "modified": f"2026-11-25 11:00:0{index}",
+            }
+            for index in range(1, 4)
+        ],
+        "Purchase Order Item": [
+            {
+                "item_code": f"SKU-{index}",
+                "qty": index + 1,
+                "received_qty": 0,
+                "rate": 4,
+                "parent": f"PO-{index}",
+                "warehouse": "WH-1",
+            }
+            for index in range(1, 4)
+        ],
+    }
+    requested_offsets: dict[str, list[int]] = {}
+
+    def transport(url, method, headers, body, timeout):
+        assert method == "GET"
+        assert body is None
+        parsed_url = urlsplit(url)
+        doctype = parsed_url.path.rsplit("/", 1)[-1]
+        offset = int(parse_qs(parsed_url.query)["limit_start"][0])
+        requested_offsets.setdefault(doctype, []).append(offset)
+        return json.dumps({"data": resources[doctype][offset : offset + 2]}).encode()
+
+    client = ERPNextClient(
+        "https://erp.example",
+        "key",
+        "secret",
+        transport=transport,
+        page_size=2,
+    )
+
+    bins = client.fetch_bin_changes("WH-1")
+    invoices = client.fetch_sales_invoice_changes("WH-1", include_source_counts=True)
+    orders = client.fetch_purchase_order_changes("WH-1", include_source_counts=True)
+
+    assert len(bins) == 3
+    assert len(invoices) == 3
+    assert len(orders) == 3
+    assert [invoice["_source_line_count"] for invoice in invoices] == [1, 1, 1]
+    assert [order["_source_line_count"] for order in orders] == [1, 1, 1]
+    assert requested_offsets == {
+        doctype: [0, 2] for doctype in resources
+    }
+
