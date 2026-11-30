@@ -57,3 +57,7 @@ Merge is not feature acceptance or release approval. Preserve independent datase
 ## GitHub Issue title convention
 
 Use `<type>(<scope>): <short, clear description>` for every Issue title. The type must be one of `feat`, `fix`, `docs`, `refactor`, `test`, `build`, `ci`, `chore`, `perf`, or `revert`; scope must be concise lowercase kebab-case. Keep priorities, milestones, feature identifiers, agent identity, and run metadata in labels or the Issue body. Do not use bracketed prefixes, standalone priority codes, `Recover:`, or supervisor identity prefixes. Preserve Issue metadata and relationships when renaming. This repository keeps the complete title convention here so contributors do not depend on external/private policy repositories.
+
+## Commit messages
+
+Follow the [commit message policy](docs/governance/commit-message-policy.md). Install the advisory local hook with `python scripts/install_commit_msg_hook.py`; the required PR workflow validates the PR title and every commit subject when the aggregate gate is required by GitHub branch protection.
