@@ -913,6 +913,10 @@ def test_full_reconciliation_rejects_stable_permission_limited_counts_before_mut
         "Purchase Order": 1,
         "Purchase Order Item": 2,
     }
+    watermarks_before = {
+        resource: store.get_erpnext_watermark("tenant-a", "WH-1", resource)
+        for resource in ("Bin", "Sales Invoice", "Purchase Order")
+    }
     with pytest.raises(RuntimeError, match="count mismatch against owner-verified manifest"):
         client.reconcile_warehouse(
             store, "tenant-a", "WH-1", expected_counts=expected_counts
@@ -921,6 +925,10 @@ def test_full_reconciliation_rejects_stable_permission_limited_counts_before_mut
     assert store.demand_history("tenant-a", "WH-1", "SKU-1")[0]["demand"] == 5
     assert store.inventory_position("tenant-a", "WH-1", "SKU-1")["on_hand"] == 20
     assert store.get_purchase_order("tenant-a", "erpnext:PO-1")["status"] == "submitted"
+    assert {
+        resource: store.get_erpnext_watermark("tenant-a", "WH-1", resource)
+        for resource in ("Bin", "Sales Invoice", "Purchase Order")
+    } == watermarks_before
 
 
 @pytest.mark.parametrize(
@@ -1002,3 +1010,88 @@ def test_full_reconciliation_requires_ack_for_empty_child_resource_with_local_li
     assert store.demand_history("tenant-a", "WH-1", "SKU-1")[0]["demand"] == 5
     assert store.get_purchase_order("tenant-a", "erpnext:PO-1")["status"] == "submitted"
     assert store.inventory_position("tenant-a", "WH-1", "SKU-1")["on_hand"] == 20
+
+
+
+def test_full_reconciliation_counts_raw_duplicate_child_rows_before_aggregation(tmp_path) -> None:
+    resources = {
+        "Bin": [
+            {
+                "item_code": "SKU-1",
+                "warehouse": "WH-1",
+                "actual_qty": 10,
+                "reserved_qty": 0,
+                "modified": "2026-11-25 09:00:00",
+            }
+        ],
+        "Sales Invoice": [
+            {
+                "name": "SINV-1",
+                "posting_date": "2026-11-24",
+                "docstatus": 1,
+                "modified": "2026-11-25 10:00:00",
+            }
+        ],
+        "Sales Invoice Item": [
+            {"item_code": "SKU-1", "qty": 2, "parent": "SINV-1", "warehouse": "WH-1"},
+            {"item_code": "SKU-1", "qty": 3, "parent": "SINV-1", "warehouse": "WH-1"},
+        ],
+        "Purchase Order": [
+            {
+                "name": "PO-1",
+                "supplier": "SUP-1",
+                "schedule_date": "2026-11-30",
+                "docstatus": 1,
+                "modified": "2026-11-25 11:00:00",
+            }
+        ],
+        "Purchase Order Item": [
+            {
+                "item_code": "SKU-1",
+                "qty": 4,
+                "received_qty": 0,
+                "rate": 4,
+                "parent": "PO-1",
+                "warehouse": "WH-1",
+            },
+            {
+                "item_code": "SKU-1",
+                "qty": 6,
+                "received_qty": 0,
+                "rate": 4,
+                "parent": "PO-1",
+                "warehouse": "WH-1",
+            },
+        ],
+    }
+
+    def transport(url, method, headers, body, timeout):
+        doctype = urlsplit(url).path.rsplit("/", 1)[-1]
+        return json.dumps({"data": resources[doctype]}).encode()
+
+    store = OperationalStore(tmp_path / "duplicate-child-rows.sqlite")
+    store.create_warehouse("tenant-a", "WH-1", "Main", "main")
+    client = ERPNextClient("https://erp.example", "key", "secret", transport=transport)
+
+    result = client.reconcile_warehouse(
+        store,
+        "tenant-a",
+        "WH-1",
+        expected_counts={
+            "Bin": 1,
+            "Sales Invoice": 1,
+            "Sales Invoice Item": 2,
+            "Purchase Order": 1,
+            "Purchase Order Item": 2,
+        },
+    )
+
+    assert result["source_snapshot_counts"] == {
+        "Bin": 1,
+        "Sales Invoice": 1,
+        "Sales Invoice Item": 2,
+        "Purchase Order": 1,
+        "Purchase Order Item": 2,
+    }
+    assert store.demand_history("tenant-a", "WH-1", "SKU-1")[0]["demand"] == 5
+    assert store.inventory_position("tenant-a", "WH-1", "SKU-1")["confirmed_inbound"] == 10
