@@ -194,7 +194,7 @@ def self_test():
         [item(NAME, EMAIL, MAINTAINER, "User", cname="Wrong Name", cemail=EMAIL)],
         True,
     )
-    bot_trailer = "feat: test\\n  Co-Authored-By: Copilot <copilot[bot]@users.noreply.github.com>"
+    bot_trailer = "feat: test\n  Co-Authored-By: Copilot <copilot[bot]@users.noreply.github.com>"
     expect(plain, [item("Human", "h@example.org", "human", "User", bot_trailer)], True)
     actions_trailer = "feat: test\nCo-authored-by: GitHub Actions <actions@example.org>"
     expect(plain, [item("Human", "h@example.org", "human", "User", actions_trailer)], True)
@@ -206,7 +206,7 @@ def self_test():
                 "h@example.org",
                 "human",
                 "User",
-                "feat: test\\nCo-authored-by: Another Human <other@example.org>",
+                "feat: test\nCo-authored-by: Another Human <other@example.org>",
             )
         ],
         False,
