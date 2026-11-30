@@ -14,7 +14,7 @@ import tempfile
 import time
 import uuid
 from datetime import UTC, datetime
-from importlib.metadata import PackageNotFoundError, version
+from importlib.metadata import PackageNotFoundError, distributions, version
 from pathlib import Path
 from typing import Any
 
@@ -66,7 +66,8 @@ def _write_parquet(path: Path, rows: int, series_count: int, seed: int) -> str:
     return _sha256(path)
 
 
-def _streaming_memory(path: Path) -> dict[str, int]:
+def _streaming_memory(path: Path, repeats: int) -> dict[str, Any]:
+    """Measure peak RSS in independent child processes within this workflow run."""
     child = """
 import json
 import platform
@@ -85,13 +86,29 @@ print(
     )
 )
 """
-    completed = subprocess.run(
-        [sys.executable, "-c", child, str(path)],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    return json.loads(completed.stdout)
+    samples: list[int] = []
+    row_count: int | None = None
+    for _ in range(repeats):
+        completed = subprocess.run(
+            [sys.executable, "-c", child, str(path)],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        result = json.loads(completed.stdout)
+        observed_rows = int(result["row_count"])
+        if row_count is not None and observed_rows != row_count:
+            raise RuntimeError("streaming memory repetitions observed inconsistent row counts")
+        row_count = observed_rows
+        samples.append(int(result["peak_rss_bytes"]))
+    if row_count is None:
+        raise RuntimeError("streaming memory benchmark produced no samples")
+    return {
+        "row_count": row_count,
+        "peak_rss_bytes": int(statistics.median(samples)),
+        "samples_peak_rss_bytes": samples,
+        "repeats": repeats,
+    }
 
 
 def _benchmark_series(series_count: int, history_size: int, horizon: int) -> None:
@@ -129,12 +146,12 @@ def _api_forecast(requests: int, state_dir: Path) -> dict[str, Any]:
             if response.status_code != 200:
                 raise RuntimeError(f"forecast endpoint returned {response.status_code}")
     ordered = sorted(latencies)
-    p95 = ordered[min(len(ordered) - 1, int(0.95 * len(ordered)))]
     return {
         "requests": requests,
+        "samples_seconds": latencies,
         "median_seconds": statistics.median(latencies),
         "p50_seconds": statistics.median(latencies),
-        "p95_seconds": p95,
+        "p95_seconds": ordered[min(len(ordered) - 1, int(0.95 * len(ordered)))],
         "p99_seconds": ordered[min(len(ordered) - 1, int(0.99 * len(ordered)))],
     }
 
@@ -155,6 +172,29 @@ def _cpu_model() -> str | None:
     return platform.processor() or None
 
 
+def _dependency_versions() -> dict[str, str]:
+    found: dict[str, str] = {}
+    for distribution in distributions():
+        name = distribution.metadata.get("Name")
+        if name:
+            found[name.casefold()] = distribution.version
+    return dict(sorted(found.items()))
+
+
+def _runner_image_metadata() -> dict[str, Any]:
+    try:
+        os_release = platform.freedesktop_os_release()
+    except OSError:
+        os_release = {}
+    return {
+        "os_release": {
+            name: os_release.get(name)
+            for name in ("ID", "VERSION_ID", "PRETTY_NAME", "BUILD_ID")
+        },
+        "kernel_release": platform.release(),
+    }
+
+
 def _environment_metadata() -> dict[str, Any]:
     return {
         "python": platform.python_version(),
@@ -165,10 +205,9 @@ def _environment_metadata() -> dict[str, Any]:
         "cpu_model": _cpu_model(),
         "cpu_count": os.cpu_count(),
         "polars": pl.__version__,
-        "packages": {
-            name: _package_version(name)
-            for name in ("demand-forecast-kit", "fastapi", "httpx", "uvicorn", "pyarrow")
-        },
+        "dependencies": _dependency_versions(),
+        "runner_image": _runner_image_metadata(),
+        "reference_runner_label": os.environ.get("REFERENCE_RUNNER_LABEL"),
         "runner": {
             name: os.environ.get(name)
             for name in ("RUNNER_OS", "RUNNER_ARCH", "RUNNER_NAME", "ImageOS", "ImageVersion")
@@ -208,7 +247,7 @@ def run(profile: str, output: Path, repeats: int) -> dict[str, Any]:
             lambda: validate_history(scan_history(parquet_path)),
             repeats,
         )
-        memory_result = _streaming_memory(parquet_path)
+        memory_result = _streaming_memory(parquet_path, repeats)
         quality = validate_history(scan_history(parquet_path))
         if not quality.is_valid or quality.row_count != rows or memory_result["row_count"] != rows:
             raise RuntimeError("generated Parquet benchmark workload failed validation")
@@ -272,8 +311,7 @@ def run(profile: str, output: Path, repeats: int) -> dict[str, Any]:
                 },
                 "api_forecast_latency": api_result,
                 "streaming_scan_memory": {
-                    "peak_rss_bytes": memory_result["peak_rss_bytes"],
-                    "row_count": memory_result["row_count"],
+                    **memory_result,
                     "rows": rows,
                 },
             },
