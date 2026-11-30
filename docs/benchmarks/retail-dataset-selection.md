@@ -115,6 +115,9 @@ The reproducible inspector is being added in PR #89.
 
 ## Additional candidate screening (2026-11-30)
 
+**Screening outcome:** no newly screened source met the independent, open-access, observed-retail receipt/lead-time requirement. The source search remains open; rejected candidates below are retained to prevent synthetic or non-retail data from being promoted into empirical evidence.
+
+
 The following candidates were screened after the initial assessment. None
 satisfies the independent observed-retail receipt/lead-time requirement in
 Issue #120:
