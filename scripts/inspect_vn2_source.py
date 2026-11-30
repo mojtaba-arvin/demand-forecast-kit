@@ -16,7 +16,6 @@ import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
 from typing import Any
-
 from urllib.request import Request, urlopen
 
 ZENODO_RECORD_ID = 23265416
