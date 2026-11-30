@@ -20,6 +20,40 @@ _WORKLOAD_METRICS = {
     "streaming_scan_memory": "peak_rss_bytes",
 }
 
+_WORKLOAD_SAMPLE_FIELDS = {
+    "cli_cold_start": "samples_seconds",
+    "parquet_scan_validation": "samples_seconds",
+    "statistical_series_throughput": "samples_seconds",
+    "api_forecast_latency": "samples_seconds",
+    "streaming_scan_memory": "samples_peak_rss_bytes",
+}
+
+
+def _finite_positive_samples(value: Any, *, name: str, field: str) -> list[float]:
+    if not isinstance(value, list) or len(value) < 3:
+        raise ValueError(f"workload {name} requires at least 3 within-run samples in {field}")
+    samples: list[float] = []
+    for sample in value:
+        if isinstance(sample, bool) or not isinstance(sample, (int, float)):
+            raise ValueError(f"workload {name} contains an invalid sample in {field}")
+        numeric = float(sample)
+        if not math.isfinite(numeric) or numeric <= 0.0:
+            raise ValueError(f"workload {name} contains a non-positive or non-finite sample in {field}")
+        samples.append(numeric)
+    return samples
+
+
+def _robust_summary(samples: list[float]) -> dict[str, float]:
+    center = statistics.median(samples)
+    mad = statistics.median(abs(value - center) for value in samples)
+    robust_sigma = 1.4826 * mad
+    return {
+        "median": center,
+        "median_absolute_deviation": mad,
+        "robust_sigma": robust_sigma,
+        "relative_noise": robust_sigma / center,
+    }
+
 
 def calibrate(
     artifacts: list[dict[str, Any]],
@@ -32,8 +66,8 @@ def calibrate(
         raise ValueError("minimum_runs must be >= 10")
     if len(artifacts) < minimum_runs:
         raise ValueError(f"at least {minimum_runs} independent artifacts are required")
-    if not 0.0 <= minimum_tolerance < 1.0:
-        raise ValueError("minimum_tolerance must be in [0, 1)")
+    if not math.isfinite(minimum_tolerance) or not 0.0 <= minimum_tolerance < 1.0:
+        raise ValueError("minimum_tolerance must be finite and in [0, 1)")
     if not math.isfinite(sigma_multiplier) or sigma_multiplier <= 0.0:
         raise ValueError("sigma_multiplier must be finite and > 0")
 
@@ -86,6 +120,31 @@ def calibrate(
     if not isinstance(workload_sha256, str) or not workload_sha256:
         raise ValueError("artifacts must include workload_sha256")
 
+    if environment.get("reference_runner_label") != "demand-forecast-reference":
+        raise ValueError("calibration requires the demand-forecast-reference runner label")
+    runner = environment.get("runner")
+    if not isinstance(runner, dict):
+        raise ValueError("artifacts must include runner identity metadata")
+    if str(runner.get("RUNNER_OS", "")).lower() != "linux":
+        raise ValueError("calibration requires a Linux reference runner")
+    if str(runner.get("RUNNER_ARCH", "")).lower() not in {"x64", "x86_64"}:
+        raise ValueError("calibration requires an x64 reference runner")
+    if not isinstance(runner.get("RUNNER_NAME"), str) or not runner["RUNNER_NAME"]:
+        raise ValueError("artifacts must identify the reference runner name")
+    runner_image = environment.get("runner_image")
+    if not isinstance(runner_image, dict) or not isinstance(runner_image.get("kernel_release"), str):
+        raise ValueError("artifacts must identify the runner image and kernel")
+    os_release = runner_image.get("os_release")
+    if not isinstance(os_release, dict) or not (
+        os_release.get("PRETTY_NAME") or os_release.get("ID")
+    ):
+        raise ValueError("artifacts must identify the runner operating-system image")
+    dependencies = environment.get("dependencies")
+    if not isinstance(dependencies, dict) or not dependencies:
+        raise ValueError("artifacts must include dependency versions")
+    if any(not isinstance(name, str) or not isinstance(value, str) for name, value in dependencies.items()):
+        raise ValueError("dependency names and versions must be strings")
+
     for index, artifact in enumerate(artifacts):
         if artifact.get("schema_version") != 2 or artifact.get("profile") != "full":
             raise ValueError(f"artifact {index} is not a schema version 2 full-profile run")
@@ -105,7 +164,9 @@ def calibrate(
         if name not in workloads:
             raise ValueError(f"required benchmark workload is missing: {name}")
         identity_fields = _WORKLOAD_IDENTITY_FIELDS[name]
-        samples: list[float] = []
+        sample_field = _WORKLOAD_SAMPLE_FIELDS[name]
+        between_run_samples: list[float] = []
+        within_run_summaries: list[dict[str, float | int]] = []
         for index, artifact in enumerate(artifacts):
             workload = artifact["workloads"][name]
             reference = workloads[name]
@@ -114,27 +175,56 @@ def calibrate(
                     raise ValueError(f"workload {name} is missing identity field {field}")
                 if workload[field] != reference[field]:
                     raise ValueError(f"workload {name} identity differs at {field}")
-            value = workload.get(metric)
-            if isinstance(value, bool) or not isinstance(value, (int, float)):
-                raise ValueError(f"artifact {index} has invalid {metric} for {name}")
-            numeric = float(value)
-            if not math.isfinite(numeric) or numeric <= 0.0:
-                raise ValueError(f"artifact {index} has non-positive or non-finite {metric}")
-            samples.append(numeric)
 
-        center = statistics.median(samples)
-        mad = statistics.median(abs(value - center) for value in samples)
-        robust_sigma = 1.4826 * mad
-        relative_noise = robust_sigma / center
-        calibrated_tolerance = max(minimum_tolerance, sigma_multiplier * relative_noise)
+            samples = _finite_positive_samples(workload.get(sample_field), name=name, field=sample_field)
+            within = _robust_summary(samples)
+            measured = workload.get(metric)
+            if isinstance(measured, bool) or not isinstance(measured, (int, float)):
+                raise ValueError(f"artifact {index} has invalid {metric} for {name}")
+            measured_value = float(measured)
+            if not math.isfinite(measured_value) or measured_value <= 0.0:
+                raise ValueError(f"artifact {index} has non-positive or non-finite {metric}")
+            if not math.isclose(within["median"], measured_value, rel_tol=1e-9, abs_tol=1e-9):
+                raise ValueError(f"artifact {index} {metric} does not match its within-run sample median")
+            between_run_samples.append(measured_value)
+            within_run_summaries.append(
+                {
+                    "sample_count": len(samples),
+                    "median": within["median"],
+                    "median_absolute_deviation": within["median_absolute_deviation"],
+                    "robust_sigma": within["robust_sigma"],
+                    "relative_noise": within["relative_noise"],
+                }
+            )
+
+        between = _robust_summary(between_run_samples)
+        calibrated_tolerance = max(
+            minimum_tolerance,
+            sigma_multiplier * between["relative_noise"],
+        )
+        within_mads = [float(item["median_absolute_deviation"]) for item in within_run_summaries]
+        within_sigmas = [float(item["robust_sigma"]) for item in within_run_summaries]
+        within_relative_noise = [float(item["relative_noise"]) for item in within_run_summaries]
         calibrated_workloads[name] = {
             **{field: workloads[name][field] for field in identity_fields},
-            metric: center,
-            "sample_count": len(samples),
-            "samples": samples,
-            "median_absolute_deviation": mad,
-            "robust_sigma": robust_sigma,
-            "relative_noise": relative_noise,
+            metric: between["median"],
+            "sample_count": len(between_run_samples),
+            "samples": between_run_samples,
+            "between_run": {
+                "median_absolute_deviation": between["median_absolute_deviation"],
+                "robust_sigma": between["robust_sigma"],
+                "relative_noise": between["relative_noise"],
+            },
+            "within_run": {
+                "sample_counts": [int(item["sample_count"]) for item in within_run_summaries],
+                "median_sample_count": statistics.median(
+                    int(item["sample_count"]) for item in within_run_summaries
+                ),
+                "median_absolute_deviation": statistics.median(within_mads),
+                "median_robust_sigma": statistics.median(within_sigmas),
+                "median_relative_noise": statistics.median(within_relative_noise),
+                "runs": within_run_summaries,
+            },
             "calibrated_tolerance": calibrated_tolerance,
         }
 
@@ -185,7 +275,10 @@ def main() -> None:
     print(f"calibrated_baseline={args.output}")
     print(f"independent_runs={baseline['sample_count']}")
     for name, workload in baseline["workloads"].items():
-        print(f"{name}: tolerance={workload['calibrated_tolerance']:.4%}")
+        print(
+            f"{name}: between_run_tolerance={workload['calibrated_tolerance']:.4%} "
+            f"within_run_noise={workload['within_run']['median_relative_noise']:.4%}"
+        )
 
 
 if __name__ == "__main__":
