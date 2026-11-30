@@ -131,6 +131,19 @@ def calibrate(
         raise ValueError("calibration requires an x64 reference runner")
     if not isinstance(runner.get("RUNNER_NAME"), str) or not runner["RUNNER_NAME"]:
         raise ValueError("artifacts must identify the reference runner name")
+    runner_image = environment.get("runner_image")
+    if not isinstance(runner_image, dict) or not isinstance(runner_image.get("kernel_release"), str):
+        raise ValueError("artifacts must identify the runner image and kernel")
+    os_release = runner_image.get("os_release")
+    if not isinstance(os_release, dict) or not (
+        os_release.get("PRETTY_NAME") or os_release.get("ID")
+    ):
+        raise ValueError("artifacts must identify the runner operating-system image")
+    dependencies = environment.get("dependencies")
+    if not isinstance(dependencies, dict) or not dependencies:
+        raise ValueError("artifacts must include dependency versions")
+    if any(not isinstance(name, str) or not isinstance(value, str) for name, value in dependencies.items()):
+        raise ValueError("dependency names and versions must be strings")
 
     for index, artifact in enumerate(artifacts):
         if artifact.get("schema_version") != 2 or artifact.get("profile") != "full":
