@@ -244,9 +244,9 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
-          BRANCH_NAME_RESULT: ${{ needs.branch-name.result }}
+          BRANCH_NAME_RESULT: ${{ needs['branch-name'].result }}
           QUALITY_RESULT: ${{ needs.quality.result }}
           PACKAGING_RESULT: ${{ needs.packaging.result }}
-          RESTIC_RESULT: ${{ needs.restic-recovery.result }}
-          COMMIT_MESSAGES_RESULT: ${{ needs.commit-messages.result }}
+          RESTIC_RESULT: ${{ needs['restic-recovery'].result }}
+          COMMIT_MESSAGES_RESULT: ${{ needs['commit-messages'].result }}
         run: python scripts/check_pr_gate.py
