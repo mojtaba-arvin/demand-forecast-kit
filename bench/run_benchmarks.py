@@ -188,8 +188,7 @@ def _runner_image_metadata() -> dict[str, Any]:
         os_release = {}
     return {
         "os_release": {
-            name: os_release.get(name)
-            for name in ("ID", "VERSION_ID", "PRETTY_NAME", "BUILD_ID")
+            name: os_release.get(name) for name in ("ID", "VERSION_ID", "PRETTY_NAME", "BUILD_ID")
         },
         "kernel_release": platform.release(),
     }
