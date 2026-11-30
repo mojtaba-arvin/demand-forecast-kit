@@ -1003,7 +1003,6 @@ def test_full_reconciliation_requires_ack_for_empty_child_resource_with_local_li
     assert store.inventory_position("tenant-a", "WH-1", "SKU-1")["on_hand"] == 20
 
 
-
 def test_full_reconciliation_counts_raw_duplicate_child_rows_before_aggregation(tmp_path) -> None:
     resources = {
         "Bin": [
@@ -1087,6 +1086,7 @@ def test_full_reconciliation_counts_raw_duplicate_child_rows_before_aggregation(
     assert store.demand_history("tenant-a", "WH-1", "SKU-1")[0]["demand"] == 5
     assert store.inventory_position("tenant-a", "WH-1", "SKU-1")["confirmed_inbound"] == 10
 
+
 def test_erpnext_full_snapshot_paginates_all_five_resources() -> None:
     resources = {
         "Bin": [
@@ -1167,7 +1167,5 @@ def test_erpnext_full_snapshot_paginates_all_five_resources() -> None:
     assert len(orders) == 3
     assert [invoice["_source_line_count"] for invoice in invoices] == [1, 1, 1]
     assert [order["_source_line_count"] for order in orders] == [1, 1, 1]
-    assert requested_offsets == {
-        doctype: [0, 2] for doctype in resources
-    }
+    assert requested_offsets == {doctype: [0, 2] for doctype in resources}
 
