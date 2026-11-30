@@ -59,7 +59,7 @@ def test_invalid_subjects_are_rejected(subject: str, expected: str) -> None:
 
 def test_merge_commit_subject_has_a_narrow_exception() -> None:
     subject = "Merge pull request #103 from mojtaba-arvin/ci/optimize-execution"
-    assert validate_message(subject) == []
+    assert validate_message(subject)
     assert validate_message(subject, allow_merge=True) == []
 
 
