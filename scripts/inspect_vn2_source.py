@@ -70,7 +70,11 @@ def _member_sha256(archive: zipfile.ZipFile, info: zipfile.ZipInfo) -> str:
     return digest.hexdigest()
 
 
-def inspect_archive(archive_path: Path, output_dir: Path, source: dict[str, Any]) -> dict[str, Any]:
+def inspect_archive(
+    archive_path: Path,
+    output_dir: Path,
+    source: dict[str, Any],
+) -> dict[str, Any]:
     output_dir.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(archive_path) as archive:
         infos = [info for info in archive.infolist() if not info.is_dir()]
@@ -143,7 +147,10 @@ def inspect_archive(archive_path: Path, output_dir: Path, source: dict[str, Any]
         "review_files": review_files,
         "limits": [
             "Raw CSV/Parquet competition data is not copied to the artifact or repository.",
-            "The official simulator source is exported for review but is not executed by this inspection step.",
+            (
+                "The official simulator source is exported for review but is not "
+                "executed by this inspection step."
+            ),
             "No benchmark replay, policy score, or supplier lead-time evidence is claimed.",
         ],
     }
