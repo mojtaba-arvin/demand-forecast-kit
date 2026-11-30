@@ -119,9 +119,7 @@ def test_freshretailnet_adapter_rejects_invalid_hierarchy_or_date(
         ("precpt", float("inf")),
     ],
 )
-def test_freshretailnet_adapter_rejects_invalid_measurements(
-    column: str, value: object
-) -> None:
+def test_freshretailnet_adapter_rejects_invalid_measurements(column: str, value: object) -> None:
     source = _source().with_columns(
         pl.when(pl.int_range(pl.len()) == 0)
         .then(pl.lit(value))
@@ -141,9 +139,7 @@ def test_freshretailnet_adapter_rejects_invalid_measurements(
         ("hours_sale", [float("nan")] + [0.0] * 23),
     ],
 )
-def test_freshretailnet_adapter_rejects_invalid_hourly_vectors(
-    column: str, value: object
-) -> None:
+def test_freshretailnet_adapter_rejects_invalid_hourly_vectors(column: str, value: object) -> None:
     source = _source().with_columns(
         pl.when(pl.int_range(pl.len()) == 0)
         .then(pl.lit(value))
