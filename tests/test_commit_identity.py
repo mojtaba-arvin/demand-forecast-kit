@@ -128,9 +128,7 @@ def test_bot_coauthor_trailers_are_rejected_but_human_coauthors_are_allowed() ->
 def test_genuine_github_actions_requires_label_and_originating_run_link() -> None:
     email = AUTOMATION["github-actions[bot]"]
     automation_commit = commit("github-actions[bot]", email, "github-actions[bot]", "Bot")
-    evidence = (
-        "https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/12345"
-    )
+    evidence = "https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/12345"
     assert validate(pr(automation=True), [automation_commit])
     assert validate(pr(f"Run: {evidence}", automation=True), [automation_commit]) == []
 
