@@ -61,3 +61,7 @@ Use `<type>(<scope>): <short, clear description>` for every Issue title. The typ
 ## Commit messages
 
 Follow the [commit message policy](docs/governance/commit-message-policy.md). Install the advisory local hook with `python scripts/install_commit_msg_hook.py`; the PR workflow validates the PR title and every commit subject; required-at-merge enforcement depends on enabling the `protect main` ruleset with the exact `PR gate` check.
+
+## Commit identity and attribution
+
+Read [COMMIT_IDENTITY.md](COMMIT_IDENTITY.md) for the canonical maintainer-directed AI assistance, external human attribution, and genuine automation identity policy. The `Commit identity` job in the existing CI workflow validates author/committer metadata and co-author trailers and is required by the aggregate `PR gate`; it is separate from the commit-message style policy.

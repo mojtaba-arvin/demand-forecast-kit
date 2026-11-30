@@ -21,3 +21,7 @@
 ## Commit messages
 
 Follow [the canonical commit message policy](docs/governance/commit-message-policy.md). Do not rewrite existing public history; use the local validator and preserve the PR title and every commit subject contract.
+
+## Commit identity
+
+Follow [COMMIT_IDENTITY.md](COMMIT_IDENTITY.md). Preserve external human authorship, use the verified maintainer identity only for maintainer-directed work, and never fabricate bot/AI identities or co-author trailers.
