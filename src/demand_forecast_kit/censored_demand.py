@@ -50,7 +50,10 @@ def prepare_freshretailnet_daily(frame: pl.DataFrame) -> pl.DataFrame:
         raise ValueError("FreshRetailNet split must not be empty")
 
     normalized = frame.select(
-        *[pl.col(column).cast(pl.String, strict=False).alias(column) for column in HIERARCHY_COLUMNS],
+        *[
+            pl.col(column).cast(pl.String, strict=False).alias(column)
+            for column in HIERARCHY_COLUMNS
+        ],
         pl.col("dt")
         .cast(pl.String, strict=False)
         .str.strptime(pl.Date, format="%Y-%m-%d", strict=False)
@@ -109,7 +112,9 @@ def prepare_freshretailnet_daily(frame: pl.DataFrame) -> pl.DataFrame:
         )
 
     invalid_hourly_vectors = normalized.filter(
-        (pl.col("hours_sale").list.len() != 24)
+        pl.col("hours_sale").is_null()
+        | pl.col("hours_stock_status").is_null()
+        | (pl.col("hours_sale").list.len() != 24)
         | (pl.col("hours_stock_status").list.len() != 24)
         | pl.col("hours_sale")
         .list.eval(
