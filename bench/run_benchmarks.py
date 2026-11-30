@@ -186,6 +186,7 @@ def _environment_metadata() -> dict[str, Any]:
             name: _package_version(name)
             for name in ("demand-forecast-kit", "fastapi", "httpx", "uvicorn", "pyarrow")
         },
+        "reference_runner_label": os.environ.get("REFERENCE_RUNNER_LABEL"),
         "runner": {
             name: os.environ.get(name)
             for name in ("RUNNER_OS", "RUNNER_ARCH", "RUNNER_NAME", "ImageOS", "ImageVersion")
