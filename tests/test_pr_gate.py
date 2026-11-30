@@ -4,7 +4,10 @@
 
 from __future__ import annotations
 
+from scripts.check_commit_message import validate_pull_request
 from scripts.check_pr_gate import gate_errors
+
+import pytest
 
 
 def successful_pr_results() -> dict[str, str]:
@@ -64,3 +67,38 @@ def test_policy_bootstrap_pr_allows_validator_job_to_be_skipped() -> None:
     results["commit-messages"] = "skipped"
 
     assert gate_errors("pull_request", results, 110) == []
+
+
+@pytest.mark.parametrize(
+    ("pr", "commits"),
+    [
+        (
+            {"title": "Add endpoint", "body": ""},
+            [{"sha": "a" * 40, "commit": {"message": "feat(api): add endpoint"}}],
+        ),
+        (
+            {"title": "feat(api): add endpoint", "body": ""},
+            [
+                {"sha": "a" * 40, "commit": {"message": "feat(api): add endpoint"}},
+                {"sha": "b" * 40, "commit": {"message": "WIP"}},
+            ],
+        ),
+    ],
+)
+def test_invalid_title_or_non_head_commit_fails_aggregate_gate(pr: dict, commits: list) -> None:
+    assert validate_pull_request(pr, commits)
+    results = successful_pr_results()
+    results["commit-messages"] = "failure"
+
+    assert any(
+        "commit-messages must succeed" in error
+        for error in gate_errors("pull_request", results, 111)
+    )
+
+
+def test_valid_title_and_all_commits_pass_aggregate_gate() -> None:
+    pr = {"title": "feat(api): add endpoint", "body": ""}
+    commits = [{"sha": "a" * 40, "commit": {"message": "feat(api): add endpoint"}}]
+
+    assert validate_pull_request(pr, commits) == []
+    assert gate_errors("pull_request", successful_pr_results(), 111) == []
