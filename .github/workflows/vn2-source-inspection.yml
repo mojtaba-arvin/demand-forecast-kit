@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 concurrency:
   group: vn2-source-inspection-${{ github.ref }}
@@ -19,9 +20,9 @@ concurrency:
 
 jobs:
   inspect-source:
-    name: Verify original Zenodo archive and export simulator for review
+    name: Verify organizer archive and export simulator for review
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Check out source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -31,15 +32,25 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Download immutable Zenodo record and inspect archive
+      - name: Download organizer archive and verify source files
         run: |
           python scripts/inspect_vn2_source.py \
             --output-dir artifacts/vn2-source-review
 
       - name: Upload source manifest and review-only code
+        id: upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: vn2-source-review
           path: artifacts/vn2-source-review/
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish review artifact reference to Issue 132
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          ARCHIVE_SHA256="$(python -c 'import json; from pathlib import Path; print(json.loads(Path("artifacts/vn2-source-review/vn2-source-manifest.json").read_text())["source"]["archive_sha256"])')"
+          gh issue comment 132 --repo "$GITHUB_REPOSITORY" --body "VN2 source archive inspection succeeded. Run: $RUN_URL. Artifact ID: $ARTIFACT_ID. Organizer archive SHA-256: $ARCHIVE_SHA256. The artifact contains the source manifest and review-only simulator code; raw CSV data is excluded and the simulator has not been executed."
