@@ -55,7 +55,11 @@ def test_erpnext_reconcile_cli_uses_environment_credentials_and_reports_result(
             self, store, tenant_id, warehouse_id, *, expected_counts, allow_empty_snapshot
         ):
             calls["reconcile"] = (
-                store, tenant_id, warehouse_id, expected_counts, allow_empty_snapshot
+                store,
+                tenant_id,
+                warehouse_id,
+                expected_counts,
+                allow_empty_snapshot,
             )
             return {"snapshot_verified": True, "deleted_sales_invoices": 2}
 
@@ -95,7 +99,11 @@ def test_erpnext_reconcile_cli_uses_environment_credentials_and_reports_result(
         100,
     )
     assert calls["reconcile"] == (
-        (Path("state.sqlite"), marker_store), "tenant-a", "WH-1", EXPECTED_COUNTS, False
+        (Path("state.sqlite"), marker_store),
+        "tenant-a",
+        "WH-1",
+        EXPECTED_COUNTS,
+        False,
     )
     assert json.loads(capsys.readouterr().out) == {
         "snapshot_verified": True,
