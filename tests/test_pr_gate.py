@@ -4,10 +4,10 @@
 
 from __future__ import annotations
 
+import pytest
+
 from scripts.check_commit_message import validate_pull_request
 from scripts.check_pr_gate import gate_errors
-
-import pytest
 
 
 def successful_pr_results() -> dict[str, str]:
