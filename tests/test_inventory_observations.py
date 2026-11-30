@@ -93,9 +93,7 @@ def test_zenodo_apparel_adapter_rejects_invalid_identity_or_date(
         ("on_hand", None),
     ],
 )
-def test_zenodo_apparel_adapter_rejects_invalid_measurements(
-    column: str, value: object
-) -> None:
+def test_zenodo_apparel_adapter_rejects_invalid_measurements(column: str, value: object) -> None:
     source = _source().with_columns(
         pl.when(pl.int_range(pl.len()) == 0)
         .then(pl.lit(value))
