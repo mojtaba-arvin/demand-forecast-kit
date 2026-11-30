@@ -27,6 +27,11 @@ def make_artifact(index: int, *, seconds: float = 1.0) -> dict[str, object]:
             "python": "3.13.1",
             "machine": "x86_64",
             "cpu_model": "reference-cpu",
+            "dependencies": {"polars": "1.0.0", "fastapi": "0.115.0"},
+            "runner_image": {
+                "os_release": {"ID": "ubuntu", "PRETTY_NAME": "Ubuntu 24.04"},
+                "kernel_release": "6.8.0",
+            },
             "reference_runner_label": "demand-forecast-reference",
             "runner": {
                 "RUNNER_OS": "Linux",
@@ -75,7 +80,7 @@ def test_calibration_requires_ten_independent_full_runs() -> None:
         calibrate([make_artifact(index) for index in range(9)])
 
 
-def test_calibration_rejects_duplicate_run_ids_and_mismatched_provenance() -> None:
+def test_calibration_rejects_duplicate_execution_ids_and_environment_mismatch() -> None:
     reports = [make_artifact(index) for index in range(10)]
     duplicate = deepcopy(reports)
     duplicate[1]["execution_id"] = duplicate[0]["execution_id"]  # type: ignore[index]
@@ -115,6 +120,12 @@ def test_calibration_summarizes_within_run_and_between_run_variance() -> None:
     assert len(workload["within_run"]["runs"]) == 10
 
 
+def test_stable_between_run_variance_retains_five_percent_floor() -> None:
+    baseline = calibrate([make_artifact(index) for index in range(10)])
+    for workload in baseline["workloads"].values():
+        assert workload["calibrated_tolerance"] == 0.05
+
+
 def test_calibration_captures_api_request_and_repeated_rss_samples() -> None:
     baseline = calibrate([make_artifact(index) for index in range(10)])
     api = baseline["workloads"]["api_forecast_latency"]
@@ -138,12 +149,11 @@ def test_calibration_rejects_non_reference_runner() -> None:
         calibrate(reports)
 
 
-def test_calibration_rejects_duplicate_run_ids_and_mismatched_provenance() -> None:
+def test_calibration_rejects_duplicate_run_ids() -> None:
     reports = [make_artifact(index) for index in range(10)]
-    duplicate = deepcopy(reports)
-    duplicate[1]["execution"]["workflow_run_id"] = duplicate[0]["execution"]["workflow_run_id"]  # type: ignore[index]
+    reports[1]["execution"]["workflow_run_id"] = reports[0]["execution"]["workflow_run_id"]  # type: ignore[index]
     with pytest.raises(ValueError, match="distinct GitHub Actions workflow runs"):
-        calibrate(duplicate)
+        calibrate(reports)
 
 
 def test_calibration_rejects_artifacts_without_workflow_run_provenance() -> None:
