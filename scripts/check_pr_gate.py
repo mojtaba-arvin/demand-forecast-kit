@@ -12,9 +12,7 @@ REQUIRED_PULL_REQUEST = ("branch-name",)
 BOOTSTRAP_POLICY_PR = 110
 
 
-def gate_errors(
-    event_name: str, results: Mapping[str, str], pr_number: int = 0
-) -> list[str]:
+def gate_errors(event_name: str, results: Mapping[str, str], pr_number: int = 0) -> list[str]:
     required = list(REQUIRED_ALWAYS)
     if event_name == "pull_request":
         required.extend(REQUIRED_PULL_REQUEST)
