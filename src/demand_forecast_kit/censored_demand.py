@@ -51,7 +51,9 @@ def prepare_freshretailnet_daily(frame: pl.DataFrame) -> pl.DataFrame:
 
     normalized = frame.select(
         *[
-            pl.col(column).cast(pl.String, strict=False).alias(column)
+            pl.col(column)
+            .cast(pl.String, strict=False)
+            .alias(column)
             for column in HIERARCHY_COLUMNS
         ],
         pl.col("dt")
