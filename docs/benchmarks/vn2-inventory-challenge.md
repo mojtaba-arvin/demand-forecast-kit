@@ -38,6 +38,31 @@ Master, Submission Template, and weekly Sales for Weeks 1–8. Each listed file
 has 599 rows. The card reports weekly dates from 2021-04-12 through
 2024-06-03, with Week 0 dated 2024-04-08.
 
+The mirror's published file inventory gives the following exact filenames
+and shapes (each has 599 rows):
+
+| Parquet file | Columns |
+|---|---:|
+| `Week_0_-2024-04-08-_Initial_State.parquet` | 12 |
+| `Week_0_-2024-04-08-_Sales.parquet` | 159 |
+| `Week_0_-_In_Stock.parquet` | 167 |
+| `Week_0_-_Master.parquet` | 8 |
+| `Week_0_-_Submission_Template.parquet` | 3 |
+| `Week_1_-2024-04-15-_Sales.parquet` | 160 |
+| `Week_2_-2024-04-22-_Sales.parquet` | 161 |
+| `Week_3_-2024-04-29-_Sales.parquet` | 162 |
+| `Week_4_-2024-05-06-_Sales.parquet` | 163 |
+| `Week_5_-2024-05-13-_Sales.parquet` | 164 |
+| `Week_6_-2024-05-20-_Sales.parquet` | 165 |
+| `Week_7_-2024-05-27-_Sales.parquet` | 166 |
+| `Week_8_-2024-06-03-_Sales.parquet` | 167 |
+
+These are **dataset-card-advertised** row/column counts, not counts
+independently recomputed in this repository. The varying sales column counts
+are consistent with one additional weekly field per competition round; they
+must not be treated as proof of schema equivalence to the original CSVs
+without comparing the original files and simulator.
+
 The mirror states that its source CSVs were converted 1:1 to Parquet, with
 numbers and dates unchanged. This provides a practical alternative acquisition
 route when the organizer ZIP cannot be fetched, but it is not the original
