@@ -113,7 +113,9 @@ def build_diagnostics(
                 "comparable_rows": receipt_comparable,
                 "exact_calendar_day_matches": receipt_matches,
                 "different_from_calendar_day_delta": receipt_comparable - receipt_matches,
-                "interpretation": "Diagnostic only; source inclusive/exclusive day convention is undocumented.",
+                "interpretation": (
+                    "Diagnostic only; source inclusive/exclusive day convention is undocumented."
+                ),
             },
         },
         "interpretation_limits": [
