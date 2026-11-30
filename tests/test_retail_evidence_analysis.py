@@ -124,7 +124,6 @@ def test_boolean_and_non_finite_demand_values_are_rejected() -> None:
         analyze(payload)
 
 
-
 def test_unknown_cohort_is_rejected() -> None:
     payload = artifact()
     payload["holdout_inventory_scenarios"][0]["cohort"] = "unknown"
