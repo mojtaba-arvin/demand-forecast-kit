@@ -3,7 +3,6 @@ import sqlite3
 from urllib.parse import urlsplit
 
 import pytest
-
 from demand_forecast_kit.erpnext import ERPNextClient, validate_expected_counts
 from demand_forecast_kit.operations import OperationalStore
 
