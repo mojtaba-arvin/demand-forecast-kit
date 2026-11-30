@@ -1168,4 +1168,3 @@ def test_erpnext_full_snapshot_paginates_all_five_resources() -> None:
     assert [invoice["_source_line_count"] for invoice in invoices] == [1, 1, 1]
     assert [order["_source_line_count"] for order in orders] == [1, 1, 1]
     assert requested_offsets == {doctype: [0, 2] for doctype in resources}
-
