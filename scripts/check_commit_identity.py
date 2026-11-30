@@ -156,6 +156,7 @@ def self_test():
             "author": {"login": login, "type": typ} if login else None,
             "committer": {"login": clogin, "type": ctype} if clogin else None,
         }
+
     plain = {"body": "", "labels": []}
 
     def expect(pr, commits, fail):
