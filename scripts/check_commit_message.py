@@ -11,8 +11,9 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 ALLOWED_TYPES = {
     "feat",
@@ -198,7 +199,7 @@ if __name__ == "__main__":
         raise SystemExit(main())
     except urllib.error.HTTPError as error:
         print(f"ERROR: GitHub API HTTP {error.code}: {error.reason}", file=sys.stderr)
-        raise SystemExit(2)
+        raise SystemExit(2) from error
     except (urllib.error.URLError, TimeoutError, ValueError, RuntimeError) as error:
         print(f"ERROR: commit-message audit incomplete: {error}", file=sys.stderr)
         raise SystemExit(2)
