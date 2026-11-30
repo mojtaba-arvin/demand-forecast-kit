@@ -63,6 +63,25 @@ def test_merge_commit_subject_has_a_narrow_exception() -> None:
     assert validate_message(subject, allow_merge=True) == []
 
 
+def test_main_sync_merge_commit_subject_has_a_narrow_exception() -> None:
+    subject = "Merge main into perf/issue-31-within-run-variance-clean"
+    assert validate_message(subject)
+    assert validate_message(subject, allow_merge=True) == []
+
+
+@pytest.mark.parametrize(
+    "subject",
+    [
+        "Merge main into",
+        "Merge main into feature branch",
+        "Merge origin/main into feature-branch",
+        "merge main into feature-branch",
+    ],
+)
+def test_malformed_main_sync_merge_subject_is_rejected(subject: str) -> None:
+    assert validate_message(subject, allow_merge=True)
+
+
 def test_pr_title_and_every_commit_are_checked() -> None:
     pr = {"title": "feat(api): add endpoint", "body": ""}
     commits = [
