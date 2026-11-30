@@ -14,7 +14,7 @@ import tempfile
 import time
 import uuid
 from datetime import UTC, datetime
-from importlib.metadata import PackageNotFoundError, version
+from importlib.metadata import PackageNotFoundError, distributions, version
 from pathlib import Path
 from typing import Any
 
@@ -172,6 +172,29 @@ def _cpu_model() -> str | None:
     return platform.processor() or None
 
 
+def _dependency_versions() -> dict[str, str]:
+    found: dict[str, str] = {}
+    for distribution in distributions():
+        name = distribution.metadata.get("Name")
+        if name:
+            found[name.casefold()] = distribution.version
+    return dict(sorted(found.items()))
+
+
+def _runner_image_metadata() -> dict[str, Any]:
+    try:
+        os_release = platform.freedesktop_os_release()
+    except OSError:
+        os_release = {}
+    return {
+        "os_release": {
+            name: os_release.get(name)
+            for name in ("ID", "VERSION_ID", "PRETTY_NAME", "BUILD_ID")
+        },
+        "kernel_release": platform.release(),
+    }
+
+
 def _environment_metadata() -> dict[str, Any]:
     return {
         "python": platform.python_version(),
@@ -182,10 +205,8 @@ def _environment_metadata() -> dict[str, Any]:
         "cpu_model": _cpu_model(),
         "cpu_count": os.cpu_count(),
         "polars": pl.__version__,
-        "packages": {
-            name: _package_version(name)
-            for name in ("demand-forecast-kit", "fastapi", "httpx", "uvicorn", "pyarrow")
-        },
+        "dependencies": _dependency_versions(),
+        "runner_image": _runner_image_metadata(),
         "reference_runner_label": os.environ.get("REFERENCE_RUNNER_LABEL"),
         "runner": {
             name: os.environ.get(name)
