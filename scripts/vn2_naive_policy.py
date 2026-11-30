@@ -26,7 +26,5 @@ def policy(sales: Any, in_stock: Any, master: Any, state: Any) -> Any:
 
     average_weekly_sales = observed_sales.iloc[:, -13:].mean(axis=1).fillna(0)
     order_up_to = average_weekly_sales * 4
-    net_inventory = state[
-        ["End Inventory", "In Transit W+1", "In Transit W+2"]
-    ].sum(axis=1)
+    net_inventory = state[["End Inventory", "In Transit W+1", "In Transit W+2"]].sum(axis=1)
     return (order_up_to - net_inventory).clip(lower=0).round(0).astype(int).rename("Orders")
