@@ -108,9 +108,7 @@ def test_empty_or_malformed_commit_list_fails_closed() -> None:
     )
     assert any(
         "malformed" in error
-        for error in validate_pull_request(
-            {"title": "feat(api): add endpoint"}, ["not-a-commit"]
-        )
+        for error in validate_pull_request({"title": "feat(api): add endpoint"}, ["not-a-commit"])
     )
 
 
