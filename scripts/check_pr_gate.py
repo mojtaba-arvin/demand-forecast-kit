@@ -17,7 +17,7 @@ def gate_errors(event_name: str, results: Mapping[str, str], pr_number: int = 0)
     if event_name == "pull_request":
         required.extend(REQUIRED_PULL_REQUEST)
         if pr_number != BOOTSTRAP_POLICY_PR:
-            required.append("commit-messages")
+            required.extend(("commit-messages", "commit-identity"))
     errors = []
     for job in required:
         result = results.get(job)
@@ -34,6 +34,7 @@ def main() -> int:
         "packaging": os.getenv("PACKAGING_RESULT", ""),
         "restic-recovery": os.getenv("RESTIC_RESULT", ""),
         "commit-messages": os.getenv("COMMIT_MESSAGES_RESULT", ""),
+        "commit-identity": os.getenv("IDENTITY_RESULT", ""),
     }
     pr_number = int(os.getenv("PR_NUMBER", "0"))
     errors = gate_errors(event_name, results, pr_number)
