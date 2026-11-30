@@ -539,3 +539,6 @@ parameter tuning and policy activation remain outside this release.
 - Forecast outcomes must be matched to the exact forecast origin, target time,
   model ID, and model version.
 - A model-health alert is a monitoring signal, not proof of business impact.
+
+
+The owner-operated full ERPNext snapshot validation procedure, including read-only permission preflight and redacted evidence template, is documented in [docs/erpnext-reconciliation-validation.md](erpnext-reconciliation-validation.md). It remains blocked until a disposable site and dedicated read-only credentials are supplied.
