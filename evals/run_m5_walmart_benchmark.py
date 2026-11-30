@@ -30,6 +30,7 @@ from demand_forecast_kit.retail_benchmark import (
 
 QUANTILE_LEVELS = (0.1, 0.5, 0.9)
 LEAD_TIMES = (7, 14)
+PURGE_DAYS = max(LEAD_TIMES)
 BOOTSTRAP_SAMPLES = 250
 MIN_CALIBRATION_PATHS = 5
 SEED = 42
@@ -108,14 +109,24 @@ def run_m5_walmart_benchmark(
     if first_day is None or last_day is None:
         raise ValueError("M5 panel has no calendar dates")
     holdout_start = last_day - timedelta(days=holdout_days - 1)
-    training_end = holdout_start - timedelta(days=1)
-    train_panel = panel.filter(pl.col("timestamp") < holdout_start)
+    purge_end = holdout_start - timedelta(days=1)
+    purge_start = holdout_start - timedelta(days=PURGE_DAYS)
+    training_end = purge_start - timedelta(days=1)
+    calibration_start = first_day + timedelta(days=180)
+    train_panel = panel.filter(pl.col("timestamp") <= training_end)
+    purge_panel = panel.filter(
+        (pl.col("timestamp") >= purge_start) & (pl.col("timestamp") <= purge_end)
+    )
     holdout_panel = panel.filter(pl.col("timestamp") >= holdout_start)
     series_count = panel.get_column("series_id").n_unique()
     if holdout_panel.height != series_count * holdout_days:
         raise ValueError("M5 panel does not contain a complete final holdout for every series")
+    if purge_panel.height != series_count * PURGE_DAYS:
+        raise ValueError("M5 panel does not contain a complete lead-time purge for every series")
     if train_panel.get_column("timestamp").max() != training_end:
-        raise ValueError("M5 training history does not end immediately before the holdout")
+        raise ValueError("M5 calibration history does not end before the purge window")
+    if calibration_start > training_end:
+        raise ValueError("M5 history is too short for the predeclared calibration window")
 
     if adapters is None:
         from demand_forecast_kit.models.statistical import CrostonAdapter, TSBAdapter
@@ -353,7 +364,12 @@ def run_m5_walmart_benchmark(
         "dataset_fingerprints": fingerprints,
         "windows": {
             "history_start": first_day.isoformat(),
+            "calibration_start": calibration_start.isoformat(),
+            "calibration_end": training_end.isoformat(),
             "training_end": training_end.isoformat(),
+            "purge_start": purge_start.isoformat(),
+            "purge_end": purge_end.isoformat(),
+            "purge_days": PURGE_DAYS,
             "holdout_start": holdout_start.isoformat(),
             "holdout_end": last_day.isoformat(),
             "holdout_days": holdout_days,
