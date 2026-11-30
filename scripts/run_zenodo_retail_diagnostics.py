@@ -73,8 +73,7 @@ def build_diagnostics(
         .alias("calendar_days_since_receipt")
     )
     receipt_day_delta_matches = (
-        receipt_checks["days_since_receipt"]
-        == receipt_checks["calendar_days_since_receipt"]
+        receipt_checks["days_since_receipt"] == receipt_checks["calendar_days_since_receipt"]
     )
     receipt_matches = int(receipt_day_delta_matches.sum())
     receipt_comparable = receipt_checks.height
