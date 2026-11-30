@@ -153,9 +153,14 @@ def run(record_id: int, output: Path) -> dict[str, Any]:
     checksum = str(entry.get("checksum") or "")
     if not checksum.startswith("md5:"):
         raise ValueError("Zenodo source did not publish the expected MD5 checksum")
-    download_url = (entry.get("links") or {}).get("content")
+    links = entry.get("links") or {}
+    download_url = links.get("download") or links.get("content")
     if not download_url:
-        raise ValueError("Zenodo source did not provide a public content URL")
+        from urllib.parse import quote
+
+        download_url = (
+            f"https://zenodo.org/records/{record_id}/files/{quote(entry['key'])}?download=1"
+        )
 
     with tempfile.TemporaryDirectory(prefix="zenodo-retail-") as directory:
         local_file = Path(directory) / "sales_txn.parquet"
