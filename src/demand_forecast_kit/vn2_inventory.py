@@ -24,6 +24,16 @@ def prepare_vn2_weekly(frame: pl.DataFrame) -> pl.DataFrame:
     if frame.is_empty():
         raise ValueError("VN2 weekly split must not be empty")
 
+    invalid_stock_flags = frame.filter(
+        pl.col("in_stock").is_not_null()
+        & ~pl.col("in_stock")
+        .cast(pl.String, strict=False)
+        .str.to_lowercase()
+        .is_in(["true", "false", "0", "1"])
+    )
+    if invalid_stock_flags.height:
+        raise ValueError("VN2 in_stock values must be boolean or 0/1")
+
     normalized = frame.select(
         pl.col("store_id").cast(pl.String, strict=False).alias("store_id"),
         pl.col("article_id").cast(pl.String, strict=False).alias("article_id"),
