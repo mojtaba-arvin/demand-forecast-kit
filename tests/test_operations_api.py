@@ -353,6 +353,10 @@ def test_api_keys_enforce_scopes_and_tenant_isolation(tmp_path, monkeypatch) -> 
 
     shared_legacy = client.get("/v1/runs/1", headers={"Authorization": f"Bearer {read_token}"})
     assert shared_legacy.status_code == 403
+    shared_artifact = client.get(
+        f"/v1/artifacts/{'0' * 64}", headers={"Authorization": f"Bearer {read_token}"}
+    )
+    assert shared_artifact.status_code == 403
 
 
 def test_production_mode_fails_closed_without_api_keys(tmp_path, monkeypatch) -> None:
