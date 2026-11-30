@@ -59,7 +59,7 @@ docker compose ps
 docker compose logs --tail=200 api worker
 docker compose restart worker
 docker compose stop api worker
-docker compose start api worker
+docker compose up -d api worker
 ```
 
 API readiness does not prove worker liveness or scheduled-job throughput.
@@ -147,7 +147,7 @@ restored SQLite database with integrity and foreign-key checks, and leaves
 services stopped. Start the services only after verification:
 
 ```bash
-docker compose start api worker
+docker compose up -d api worker
 export DEMAND_FORECAST_API_TOKEN='<raw token with ops:read scope>'
 ./scripts/smoke-restored-deployment.sh
 docker compose ps
