@@ -49,13 +49,9 @@ def prepare_zenodo_apparel_daily(frame: pl.DataFrame) -> pl.DataFrame:
         .cast(pl.String, strict=False)
         .str.strptime(pl.Date, format="%Y-%m-%d", strict=False)
         .alias("last_receipt_day"),
-        pl.col("days_since_receipt")
-        .cast(pl.Int64, strict=False)
-        .alias("days_since_receipt"),
+        pl.col("days_since_receipt").cast(pl.Int64, strict=False).alias("days_since_receipt"),
         pl.col("is_return").cast(pl.Boolean, strict=False).alias("is_return"),
-        pl.col("is_audit_anomaly")
-        .cast(pl.Boolean, strict=False)
-        .alias("is_audit_anomaly"),
+        pl.col("is_audit_anomaly").cast(pl.Boolean, strict=False).alias("is_audit_anomaly"),
     )
 
     invalid_identity_or_date = normalized.filter(
