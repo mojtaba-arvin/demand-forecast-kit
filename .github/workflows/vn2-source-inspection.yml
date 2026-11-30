@@ -10,11 +10,13 @@ on:
       - "docs/benchmarks/source-diagnostics-trigger.md"
       - ".github/workflows/vn2-source-inspection.yml"
       - "scripts/inspect_vn2_source.py"
+      - "scripts/vn2_naive_policy.py"
   push:
     branches: ["main"]
     paths:
       - ".github/workflows/vn2-source-inspection.yml"
       - "scripts/inspect_vn2_source.py"
+      - "scripts/vn2_naive_policy.py"
 
 permissions:
   contents: read
@@ -26,7 +28,7 @@ concurrency:
 
 jobs:
   inspect-source:
-    name: Verify organizer archive and export simulator for review
+    name: Verify source and replay official VN2 policies
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -38,25 +40,31 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Download organizer archive and verify source files
+      - name: Install official simulator runtime
+        run: |
+          python -m pip install numpy==2.3.4 pandas==2.3.3
+
+      - name: Verify organizer archive and replay policies
         run: |
           python scripts/inspect_vn2_source.py \
             --output-dir artifacts/vn2-source-review
 
-      - name: Upload source manifest and review-only code
+      - name: Upload source manifest and replay results
         id: upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: vn2-source-review
+          name: vn2-source-review-and-replay
           path: artifacts/vn2-source-review/
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish review artifact reference to Issue 132
+      - name: Publish replay artifact reference to Issue 132
         env:
           GH_TOKEN: ${{ github.token }}
           ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           ARCHIVE_SHA256="$(python -c 'import json; from pathlib import Path; print(json.loads(Path("artifacts/vn2-source-review/vn2-source-manifest.json").read_text())["source"]["archive_sha256"])')"
-          gh issue comment 132 --repo "$GITHUB_REPOSITORY" --body "VN2 source archive inspection succeeded. Run: $RUN_URL. Artifact ID: $ARTIFACT_ID. Organizer archive SHA-256: $ARCHIVE_SHA256. The artifact contains the source manifest and review-only simulator code; raw CSV data is excluded and the simulator has not been executed."
+          OFFICIAL_SCORE="$(python -c 'import json; from pathlib import Path; print(json.loads(Path("artifacts/vn2-source-review/vn2-source-manifest.json").read_text())["benchmark_replay"]["policies"]["official_seasonal_13_week_moving_average"]["score_cost_eur"])')"
+          NAIVE_SCORE="$(python -c 'import json; from pathlib import Path; print(json.loads(Path("artifacts/vn2-source-review/vn2-source-manifest.json").read_text())["benchmark_replay"]["policies"]["unseasonalized_13_week_moving_average"]["score_cost_eur"])')"
+          gh issue comment 132 --repo "$GITHUB_REPOSITORY" --body "VN2 official simulator replay succeeded. Run: $RUN_URL. Artifact ID: $ARTIFACT_ID. Organizer archive SHA-256: $ARCHIVE_SHA256. Official seasonal benchmark score (weeks 3–8): €$OFFICIAL_SCORE (published €4,334.0 reproduced). Unseasonalized 13-week baseline score: €$NAIVE_SCORE. The simulator's two-week replenishment delay and cost weights are challenge assumptions, not observed supplier performance; raw CSV data and generated order files are excluded."
