@@ -52,7 +52,7 @@ set -Eeuo pipefail
 case "${2:-}" in
   ps) cat "$FAKE_DOCKER_STATE" ;;
   stop) : > "$FAKE_DOCKER_STATE" ;;
-  start) printf 'api\\nworker\\n' > "$FAKE_DOCKER_STATE" ;;
+  up) [[ "${3:-}" == "-d" && "${4:-}" == "api" && "${5:-}" == "worker" ]] || exit 65; printf 'api\\nworker\\n' > "$FAKE_DOCKER_STATE" ;;
   *) exit 64 ;;
 esac
 """,
@@ -161,7 +161,7 @@ set -Eeuo pipefail
 case "${2:-}" in
   ps) cat "$FAKE_DOCKER_STATE" ;;
   stop) : > "$FAKE_DOCKER_STATE" ;;
-  start) printf 'api\\nworker\\n' > "$FAKE_DOCKER_STATE" ;;
+  up) [[ "${3:-}" == "-d" && "${4:-}" == "api" && "${5:-}" == "worker" ]] || exit 65; printf 'api\\nworker\\n' > "$FAKE_DOCKER_STATE" ;;
   *) exit 64 ;;
 esac
 """,
