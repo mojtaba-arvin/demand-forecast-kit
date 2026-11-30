@@ -139,13 +139,15 @@ def run(output: Path) -> dict[str, Any]:
         train = normalized_splits["train"]
         evaluation = normalized_splits["eval"]
         if train["day"].max() >= evaluation["day"].min():
-            raise ValueError(
-                "FreshRetailNet train/eval dates overlap or are not chronological"
+            raise ValueError("FreshRetailNet train/eval dates overlap or are not chronological")
+        shared_series = (
+            train.select("series_id")
+            .unique()
+            .join(
+                evaluation.select("series_id").unique(),
+                on="series_id",
+                how="inner",
             )
-        shared_series = train.select("series_id").unique().join(
-            evaluation.select("series_id").unique(),
-            on="series_id",
-            how="inner",
         )
 
         report = {
