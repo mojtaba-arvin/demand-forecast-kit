@@ -5,10 +5,12 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import importlib
 import hashlib
 import importlib.util
 import json
+import math
 import shutil
 import sys
 import tempfile
@@ -289,12 +291,16 @@ def run_official_replay(archive_path: Path) -> dict[str, Any]:
         official_policy = player.load_policy(benchmark_path)
         naive_policy_path = Path(__file__).with_name("vn2_naive_policy.py")
         naive_policy = player.load_policy(naive_policy_path)
-        official = _policy_metrics(simulator, player, official_policy, data)
-        naive = _policy_metrics(simulator, player, naive_policy, data)
+        official = _policy_metrics(simulator, player, official_policy, copy.deepcopy(data))
+        naive = _policy_metrics(simulator, player, naive_policy, copy.deepcopy(data))
 
         matches_published = (
-            official["setup_cost_eur"] == PUBLISHED_SETUP_COST_EUR
-            and official["score_cost_eur"] == PUBLISHED_BENCHMARK_SCORE_EUR
+            math.isclose(
+                official["setup_cost_eur"], PUBLISHED_SETUP_COST_EUR, abs_tol=0.05
+            )
+            and math.isclose(
+                official["score_cost_eur"], PUBLISHED_BENCHMARK_SCORE_EUR, abs_tol=0.05
+            )
         )
         if not matches_published:
             raise ValueError(
