@@ -55,3 +55,12 @@ def test_every_always_required_job_must_succeed_on_push() -> None:
     results["packaging"] = "failure"
 
     assert any("packaging must succeed" in error for error in gate_errors("push", results))
+
+
+def test_policy_bootstrap_pr_allows_validator_job_to_be_skipped() -> None:
+    results = successful_pr_results()
+    results["commit-messages"] = "skipped"
+
+    assert gate_errors(
+        "pull_request", results, "chore/issue-109-commit-message-policy"
+    ) == []
