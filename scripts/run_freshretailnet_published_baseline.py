@@ -240,7 +240,8 @@ def _write_markdown(summary: dict[str, Any], path: Path) -> None:
         "",
         f"- Dataset revision: {summary['dataset']['revision']}",
         f"- Published baseline commit: {summary['published_baseline']['commit']}",
-        f"- Recovery patch SHA-256: {summary['published_baseline']['recovery_switch_patch']['sha256']}",
+        "- Recovery patch SHA-256: "
+        f"{summary['published_baseline']['recovery_switch_patch']['sha256']}",
         f"- Sample: {summary['published_baseline']['sample']['series_requested']:,} "
         f"series; seed {summary['published_baseline']['sample']['seed']}",
         "- Training/evaluation horizon: 90 days / 7 days",
@@ -292,10 +293,19 @@ def _write_markdown(summary: dict[str, Any], path: Path) -> None:
             "",
             "## Interpretation limits",
             "",
-            "- Both variants use the same pinned fold-causal pipeline, sample, model family, and evaluation rows; only recovery differs.",
+            (
+                "- Both variants use the same pinned fold-causal pipeline, sample, model family, "
+                "and evaluation rows; only recovery differs."
+            ),
             "- Censored-subset metrics still target observed sales, not unobserved latent demand.",
-            "- Inventory profit is an observed-sales proxy under censoring, not latent-demand profit.",
-            "- This 1,500-series sample and 90-day history do not establish full-population or 180-day readiness.",
+            (
+                "- Inventory profit is an observed-sales proxy under censoring, "
+                "not latent-demand profit."
+            ),
+            (
+                "- This 1,500-series sample and 90-day history do not establish "
+                "full-population or 180-day readiness."
+            ),
         ]
     )
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -405,7 +415,10 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 "sample": {
                     "series_requested": args.n_sp,
                     "seed": args.seed,
-                    "sampling": "deterministic stockout-rate-stratified sample from pinned source code",
+                    "sampling": (
+                        "deterministic stockout-rate-stratified sample "
+                        "from pinned source code"
+                    ),
                 },
                 "recovery_switch_patch": patch,
             },
@@ -415,8 +428,14 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                     "heuristic_imr": "published inverse-Mills-ratio heuristic recovery",
                 },
                 "calibration": "fold-causal CV scale calibration",
-                "cv": "four expanding chronological folds; recovery and feature builder refit through each fold origin",
-                "evaluation": "recursive 7-day forecast; stockout-history features held at forecast origin",
+                "cv": (
+                    "four expanding chronological folds; recovery and feature builder "
+                    "refit through each fold origin"
+                ),
+                "evaluation": (
+                    "recursive 7-day forecast; stockout-history features held "
+                    "at forecast origin"
+                ),
                 "uncensored_cohort": "stock_hour6_22_cnt == 0",
                 "censored_cohort": "stock_hour6_22_cnt > 0",
                 "profit_uncertainty": (
@@ -427,12 +446,27 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             "variants": variants,
             "training_recovery_diagnostics": train_recovery_diagnostics,
             "limitations": [
-                "This is a deterministic 1,500-series stratified sample, not a full 50,000-series run.",
+                (
+                    "This is a deterministic 1,500-series stratified sample, "
+                    "not a full 50,000-series run."
+                ),
                 "The evaluation target is observed sale_amount; rows with stockouts are censored.",
-                "No true latent demand is observed during stockouts, so forecast metrics do not validate latent-demand truth.",
-                "The reported inventory profit is an observed-sales proxy under censoring, not latent-demand profit.",
-                "The dataset has 90 training days and 7 evaluation days; it cannot satisfy a 180-day daily-history gate.",
-                "The original Dingdong deep-imputation model is not reproduced; the published comparator is the pinned fold-causal IMR pipeline.",
+                (
+                    "No true latent demand is observed during stockouts, so forecast metrics "
+                    "do not validate latent-demand truth."
+                ),
+                (
+                    "The reported inventory profit is an observed-sales proxy under censoring, "
+                    "not latent-demand profit."
+                ),
+                (
+                    "The dataset has 90 training days and 7 evaluation days; it cannot satisfy "
+                    "a 180-day daily-history gate."
+                ),
+                (
+                    "The original Dingdong deep-imputation model is not reproduced; "
+                    "the published comparator is the pinned fold-causal IMR pipeline."
+                ),
             ],
         }
     finally:
