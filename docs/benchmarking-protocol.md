@@ -65,7 +65,7 @@ python -m bench.calibrate_baseline artifacts/run-*.json \
   --output artifacts/calibrated-baseline.json
 ```
 
-Inspect the within-run and between-run samples, runner provenance, and per-workload tolerances in the generated baseline before considering enforcement.
+Inspect the within-run and between-run samples, runner provenance, and per-workload tolerances in the generated baseline before considering enforcement. Missing reference-runner labels or required environment metadata must fail calibration closed.
 
 Compare a new compatible full-profile artifact with the calibrated baseline:
 
