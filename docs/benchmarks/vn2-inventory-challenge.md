@@ -1,140 +1,92 @@
-# VN2 inventory challenge: source and evaluation protocol
+# VN2 inventory challenge: verified source and replay protocol
 
 **Related issue:** [#132](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/132)
-**Source:** [VN2 Inventory Planning Challenge](https://supchains.com/vn2-inventory-competition/)
-**Citation:** Vandeput, N. (2025), *VN2 Inventory Planning Challenge*.
+**Organizer:** [VN2 Inventory Planning Challenge](https://supchains.com/vn2-inventory-competition/)
+**Citation:** Vandeput, N. (2025), *VN2 Inventory Planning Challenge*, SupChains.
 **Data DOI:** [10.5281/zenodo.23265416](https://doi.org/10.5281/zenodo.23265416)
+**Data licence:** CC BY 4.0
 **Assessment date:** 2026-11-30
 
-## What the source actually contains
+## Original organizer archive
 
-The organizer describes an anonymous retailer with 297 products across 67 stores
-(599 store-product combinations). The historical weekly sales series spans 157
-weeks, April 2021–April 2024. This must not be confused with the challenge
-simulation horizon: the downloadable package also contains Week 0 source
-files, weekly updates for Weeks 1–8, and a six-decision competition replay.
+The reproducible acquisition workflow downloads the organizer's published archive:
 
-The published package inventory is:
+`https://supchains.com/downloads/vn2-inventory-competition.zip`
 
-- `Week 0 - Sales.csv`: weekly units sold over the 157-week history.
-- `Week 0 - In Stock.csv`: weekly end-of-week stock flags.
-- `Week 0 - Master.csv`: product/store hierarchy.
-- `Week 0 - Initial State.csv`: stock and orders already in transit before Week 1.
-- `Week 1 to 8 - Sales.csv`: one new week of sales per competition round.
-- `vn2_play.py`, `vn2_simulate.py`, `vn2_benchmark.py`: official replay,
-  simulator and baseline implementation.
+The downloaded archive is pinned by byte size and SHA-256:
 
-The organizer explicitly warns that some historical stock flags may be wrong.
-The data is described as real retail data, but the retailer is anonymous.
+- Bytes: `471352`
+- SHA-256: `582fb9a3849ae3a9250c2108a65562ef9d45abd653cc3e79d28f8b8f9cfdba81`
 
-## Public Parquet mirror — acquisition lead, not yet verified
+The Zenodo record supplies the CC BY 4.0 licence/provenance metadata. Its published file-level MD5s did not match the organizer ZIP's member basenames, so this repository does **not** claim that the organizer ZIP is byte-for-byte identical to a Zenodo record file. The organizer archive is independently pinned by its computed SHA-256, and the manifest records SHA-256 and computed MD5 for every member.
+
+The verified archive contains 13 CSV files:
+
+- `Week 0 - 2024-04-08 - Initial State.csv`
+- `Week 0 - 2024-04-08 - Sales.csv`
+- `Week 0 - In Stock.csv`
+- `Week 0 - Master.csv`
+- `Week 0 - Submission Template.csv`
+- `Week 1 - 2024-04-15 - Sales.csv` through `Week 8 - 2024-06-03 - Sales.csv`
+
+It also contains `README.md`, `vn2_play.py`, `vn2_simulate.py`, and `vn2_benchmark.py`. The archive README and independently loaded source tables agree on 157 historical weekly periods, 599 Store×Product series, 67 stores, and 297 products. The source retailer is anonymous; the organizer warns that some historical stock flags may be wrong.
+
+Raw CSV files are downloaded and extracted only in a temporary directory. The workflow artifact contains the provenance manifest, aggregate replay results, and small review-only source files; it excludes raw CSVs and generated order files.
+
+## Official simulator assumptions — not observed supplier performance
+
+The official challenge code defines the following rules:
+
+- Six weekly order decisions are made before Weeks 1–6. Order (k) arrives at the start of Week (k+2); orders 7 and 8 are zero.
+- The policy receives only sales and in-stock data through Week (k-1), plus the master hierarchy and inventory state at the end of Week (k-1).
+- Weekly sales are the realized demand input. Sales served are (min(	ext{start inventory}, 	ext{weekly sales})); unmet demand is lost, with no backorders.
+- Holding cost is €0.20 per unit left at week end. Shortage cost is €1.00 per lost unit. Goods in transit are not charged.
+- Weeks 1–2 are setup; the scored period is Weeks 3–8.
+
+These are challenge rules and scoring weights. The two-week delay is an assumed competition lead time, not an observed supplier-specific lead time. The score is not general retailer replenishment economics.
+
+## Deterministic replay and policy comparison
+
+The `VN2 source archive inspection` workflow verifies the pinned archive, checks the complete member inventory, loads the official simulator in a temporary directory, and runs two policies on the same realized weekly sales, stock flags, initial inventory, and simulator:
+
+1. **Official reference:** organizer's seasonal 13-week moving-average policy, ordering up to four weeks of forecast.
+2. **Unseasonalized baseline:** a 13-week mean of in-stock observed sales, ordering up to four weeks of forecast, with no seasonal adjustment.
+
+Both policies are called by the official `vn2_play.py` interface. At each decision, the official player supplies only information available through the previous week, so future challenge sales and stock flags are not passed to the policy. The manifest records setup cost, Weeks 3–8 score, lost-sales units, holding and shortage costs, orders placed, ending inventory, ending in-transit units, and weekly aggregates.
+
+The official policy must reproduce the published setup cost (€913.8) and benchmark score (€4,334.0); the workflow fails if it does not. The unseasonalized policy is a controlled comparison that changes seasonal adjustment only. Results are descriptive challenge replay evidence, not proof of realized supplier performance.
+
+To reproduce locally, install the pinned runtime and run:
+
+```bash
+python -m pip install numpy==2.3.4 pandas==2.3.3
+python scripts/inspect_vn2_source.py --output-dir artifacts/vn2-source-review
+```
+
+The script downloads the organizer archive, verifies its pinned byte size/SHA-256 and Zenodo licence metadata, computes member hashes, extracts into a temporary directory, runs both policies, and writes `vn2-source-manifest.json`. Temporary raw data and order files are deleted when the run finishes.
+
+## Public Parquet mirror — separate, not used as replay input
 
 A third-party public mirror is documented at
 [LemeBase/retail-forecasting-hackathon](https://huggingface.co/datasets/LemeBase/retail-forecasting-hackathon),
 configuration `vn2`. Its dataset card attributes the data to Vandeput's
-original Zenodo record (DOI 10.5281/zenodo.23265416), states CC BY 4.0 for
-the data, and lists 13 Parquet files: Week 0 Initial State, Sales, In Stock,
-Master, Submission Template, and weekly Sales for Weeks 1–8. Each listed file
-has 599 rows. The card reports weekly dates from 2021-04-12 through
-2024-06-03, with Week 0 dated 2024-04-08.
+original Zenodo record and states CC BY 4.0 for the data. It lists 13 Parquet
+files with 599 rows each and weekly dates from 2021-04-12 through 2024-06-03.
 
-The mirror's published file inventory gives the following exact filenames
-and shapes (each has 599 rows):
-
-| Parquet file | Columns |
-|---|---:|
-| `Week_0_-2024-04-08-_Initial_State.parquet` | 12 |
-| `Week_0_-2024-04-08-_Sales.parquet` | 159 |
-| `Week_0_-_In_Stock.parquet` | 167 |
-| `Week_0_-_Master.parquet` | 8 |
-| `Week_0_-_Submission_Template.parquet` | 3 |
-| `Week_1_-2024-04-15-_Sales.parquet` | 160 |
-| `Week_2_-2024-04-22-_Sales.parquet` | 161 |
-| `Week_3_-2024-04-29-_Sales.parquet` | 162 |
-| `Week_4_-2024-05-06-_Sales.parquet` | 163 |
-| `Week_5_-2024-05-13-_Sales.parquet` | 164 |
-| `Week_6_-2024-05-20-_Sales.parquet` | 165 |
-| `Week_7_-2024-05-27-_Sales.parquet` | 166 |
-| `Week_8_-2024-06-03-_Sales.parquet` | 167 |
-
-These are **dataset-card-advertised** row/column counts, not counts
-independently recomputed in this repository. The varying sales column counts
-are consistent with one additional weekly field per competition round; they
-must not be treated as proof of schema equivalence to the original CSVs
-without comparing the original files and simulator.
-
-The mirror states that its source CSVs were converted 1:1 to Parquet, with
-numbers and dates unchanged. This provides a practical alternative acquisition
-route when the organizer ZIP cannot be fetched, but it is not the original
-Zenodo artifact. Before using it for a reproducible result:
-
-1. Pin an immutable Hugging Face dataset commit (do not use the moving
-   `main` reference).
-2. Download each required file outside Git and record its byte size and
-   independently computed SHA-256.
-3. Compare every Parquet schema, row count, key ordering, date and numeric
-   value against the original source metadata and official simulator
-   expectations. Record the mirror's column/file renaming and any divergence.
-4. Retain the mirror's attribution and conversion disclosure alongside the
-   original Vandeput/SupChains citation.
-
-As of this assessment, no mirror file has been downloaded or hashed here, and
-no file-level equivalence or simulator replay has been established. The mirror
-is an acquisition lead, not evidence that the benchmark has been reproduced.
-
-## Challenge assumptions — not observed supplier performance
-
-The competition assumes that each weekly order arrives after two weeks and
-that the supplier has no capacity limit. Missed sales are lost. These are
-challenge rules, not measured supplier-specific realized lead times or a
-general replenishment contract.
-
-The competition score is also challenge-specific: weeks 3–8 only, with
-€0.20 per unit left at week end, €1.00 per lost sale, and no charge for goods
-in transit. Weeks 1–2 are unscored because participant orders cannot affect
-them. Do not present these weights as observed retailer costs or generally
-valid economics.
-
-## Reproducible validation protocol
-
-Before implementing or reporting a benchmark:
-
-1. Acquire the original archive from the organizer's download link. Keep it
-   outside Git and CI logs; retain the exact source URL, retrieval timestamp,
-   archive byte size, SHA-256, and file inventory in the report.
-2. Record the original licence/attribution metadata. Cite the organizer's
-   challenge and the Zenodo DOI. Do not redistribute raw files unless the
-   applicable licence explicitly permits it.
-3. Validate the 599 store-product key set, 297 products, 67 stores, and 157
-   weekly history columns/periods against the original README and source files.
-   Record any deviations; do not silently repair them.
-4. Inspect the exact meaning, missingness and chronology of each stock flag,
-   sales column, initial on-hand quantity and in-transit order. Preserve
-   uncertainty in the published stock flags; do not claim perfect inventory
-   ground truth.
-5. Reproduce the official simulator and benchmark first, including its
-   two-week arrival assumption, six order decisions, lost-sales rule and
-   weeks 3–8 scoring. Use official outputs as a compatibility oracle.
-6. Compare alternative policies on identical realized weekly demand, stock
-   flags and initial state. Report challenge-score components separately
-   (ending units, lost units, and challenge cost) and include sensitivity
-   analyses for uncertain stock flags and the assumed arrival delay.
-7. Keep the 157-week history, Week 0 initial-state files, and future challenge
-   rounds separated exactly as information available at each decision point.
-   Prohibit use of a future sales/stock file when generating an earlier order.
-8. Add deterministic tests for inventory balance, receipts in transit,
-   lost-sales accounting, score window, and information availability.
+The mirror's file inventory and column renaming are not used by the official
+CSV replay. No mirror file has been independently downloaded and hashed here,
+and no file-level equivalence or schema/value parity with the organizer ZIP is
+claimed. The mirror remains a separate acquisition lead, not a substitute for
+the pinned original archive.
 
 ## Evidence boundary
 
-This is a supplementary **inventory-policy stress test**, not a substitute for
-Issue #75's independent retail replication or observed supplier lead-time gate.
-It can evaluate policies under the challenge's historical demand/availability
+This is a supplementary **weekly inventory-policy stress test** for Issue #75.
+It evaluates policies under the challenge's historical weekly demand/availability
 sequence and stated simulator assumptions. It cannot establish supplier
-lead-time distributions, purchase-order service performance, universal retail
-cost weights, or generalized replenishment economics.
+lead-time distributions, purchase-order service performance, actual receipt
+quantities, universal retail cost weights, or generalized replenishment
+economics. It cannot satisfy #75's observed receipt/lead-time acceptance gate
+or #120's independent observed-inventory provenance requirement.
 
-No benchmark implementation, archive checksum, test result or empirical
-policy comparison is claimed by this protocol document. Issue #132 remains
-open until the original archive is acquired, its semantics are inspected, and
-the deterministic evaluation is implemented and independently reproduced.
+No global calibration correction is enabled from this benchmark.
