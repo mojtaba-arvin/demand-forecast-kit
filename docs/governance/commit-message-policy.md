@@ -2,7 +2,7 @@
 
 This repository uses a history-adapted Conventional Commits contract for new
 commit messages and pull-request titles. The audit covered all 457 commits
-reachable from `main` at the time this policy was introduced and all 94 PR
+reachable from `main` at SHA `81d6d31224753be508decb9aece49c7a2c54a927` and all 94 PR
 titles returned by the complete first page of the repository's PR collection.
 
 ## Header contract
