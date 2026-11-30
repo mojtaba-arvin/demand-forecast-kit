@@ -9,7 +9,7 @@ on:
     paths:
       - "docs/benchmarks/source-diagnostics-trigger.md"
       - ".github/workflows/zenodo-retail-diagnostics.yml"
-      - "scripts/inspect_vn2_source.py"
+      - "scripts/run_zenodo_retail_diagnostics.py"
   push:
     branches: ["main"]
     paths:
