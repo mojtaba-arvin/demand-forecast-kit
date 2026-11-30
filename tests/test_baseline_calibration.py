@@ -17,7 +17,7 @@ def make_artifact(index: int, *, seconds: float = 1.0) -> dict[str, object]:
             "workflow_run_attempt": "1",
             "workflow": "Reproducible performance benchmarks",
             "event": "workflow_dispatch",
-            "ref": "refs/heads/integration/parallel-workstreams",
+            "ref": "refs/tags/benchmark-reference-2026-11-30",
         },
         "profile": "full",
         "source_revision": "a" * 40,
@@ -27,25 +27,45 @@ def make_artifact(index: int, *, seconds: float = 1.0) -> dict[str, object]:
             "python": "3.13.1",
             "machine": "x86_64",
             "cpu_model": "reference-cpu",
-            "runner": {"RUNNER_OS": "Linux", "ImageVersion": "2026.11"},
+            "reference_runner_label": "demand-forecast-reference",
+            "runner": {
+                "RUNNER_OS": "Linux",
+                "RUNNER_ARCH": "X64",
+                "RUNNER_NAME": "reference-runner-01",
+                "ImageVersion": None,
+            },
         },
         "workloads": {
-            "cli_cold_start": {"median_seconds": seconds, "command": ["demand-forecast", "--help"]},
+            "cli_cold_start": {
+                "median_seconds": seconds,
+                "samples_seconds": [seconds * 0.9, seconds, seconds * 1.1],
+                "command": ["demand-forecast", "--help"],
+            },
             "parquet_scan_validation": {
                 "median_seconds": seconds * 2,
+                "samples_seconds": [seconds * 1.8, seconds * 2, seconds * 2.2],
                 "rows": 10_000_000,
                 "series_count_in_file": 10_000,
                 "file_sha256": "dataset-hash",
             },
             "statistical_series_throughput": {
                 "median_seconds": seconds * 3,
+                "samples_seconds": [seconds * 2.7, seconds * 3, seconds * 3.3],
                 "series_count": 100_000,
                 "history_size": 56,
                 "horizon": 14,
                 "adapter": "seasonal-naive",
             },
-            "api_forecast_latency": {"median_seconds": seconds * 4, "requests": 1_000},
-            "streaming_scan_memory": {"peak_rss_bytes": seconds * 1024, "rows": 10_000_000},
+            "api_forecast_latency": {
+                "median_seconds": seconds * 4,
+                "samples_seconds": [seconds * 3.6, seconds * 4, seconds * 4.4],
+                "requests": 1_000,
+            },
+            "streaming_scan_memory": {
+                "peak_rss_bytes": seconds * 1024,
+                "samples_peak_rss_bytes": [seconds * 900, seconds * 1024, seconds * 1100],
+                "rows": 10_000_000,
+            },
         },
     }
 
@@ -81,7 +101,7 @@ def test_calibration_rejects_different_source_or_workload() -> None:
         calibrate(changed_workload)
 
 
-def test_calibration_uses_median_and_increases_tolerance_for_noisy_runs() -> None:
+def test_calibration_summarizes_within_run_and_between_run_variance() -> None:
     values = [0.90, 0.95, 1.00, 1.00, 1.00, 1.00, 1.00, 1.05, 1.10, 1.20]
     baseline = calibrate([make_artifact(i, seconds=value) for i, value in enumerate(values)])
     assert baseline["sample_count"] == 10
@@ -89,10 +109,68 @@ def test_calibration_uses_median_and_increases_tolerance_for_noisy_runs() -> Non
     assert workload["median_seconds"] == 1.0
     assert workload["calibrated_tolerance"] > 0.05
     assert workload["sample_count"] == 10
+    assert workload["between_run"]["robust_sigma"] > 0
+    assert workload["within_run"]["median_sample_count"] == 3
+    assert workload["within_run"]["median_absolute_deviation"] > 0
+    assert len(workload["within_run"]["runs"]) == 10
+
+
+def test_calibration_captures_api_request_and_repeated_rss_samples() -> None:
+    baseline = calibrate([make_artifact(index) for index in range(10)])
+    api = baseline["workloads"]["api_forecast_latency"]
+    memory = baseline["workloads"]["streaming_scan_memory"]
+    assert api["within_run"]["median_sample_count"] == 3
+    assert memory["within_run"]["median_sample_count"] == 3
+    assert memory["peak_rss_bytes"] == 1024
+
+
+def test_calibration_rejects_missing_within_run_samples() -> None:
+    reports = [make_artifact(index) for index in range(10)]
+    del reports[0]["workloads"]["streaming_scan_memory"]["samples_peak_rss_bytes"]  # type: ignore[index]
+    with pytest.raises(ValueError, match="within-run samples"):
+        calibrate(reports)
+
+
+def test_calibration_rejects_non_reference_runner() -> None:
+    reports = [make_artifact(index) for index in range(10)]
+    reports[0]["environment"]["reference_runner_label"] = None  # type: ignore[index]
+    with pytest.raises(ValueError, match="demand-forecast-reference"):
+        calibrate(reports)
+
+
+def test_calibration_rejects_duplicate_run_ids_and_mismatched_provenance() -> None:
+    reports = [make_artifact(index) for index in range(10)]
+    duplicate = deepcopy(reports)
+    duplicate[1]["execution"]["workflow_run_id"] = duplicate[0]["execution"]["workflow_run_id"]  # type: ignore[index]
+    with pytest.raises(ValueError, match="distinct GitHub Actions workflow runs"):
+        calibrate(duplicate)
+
+
+def test_calibration_rejects_artifacts_without_workflow_run_provenance() -> None:
+    reports = [make_artifact(index) for index in range(10)]
+    del reports[0]["execution"]  # type: ignore[misc]
+    with pytest.raises(ValueError, match="workflow_run_id"):
+        calibrate(reports)
+
+
+def test_calibration_rejects_mixed_workflow_context() -> None:
+    reports = [make_artifact(index) for index in range(10)]
+    reports[1]["execution"]["ref"] = "refs/heads/other"  # type: ignore[index]
+    with pytest.raises(ValueError, match="same GitHub Actions ref"):
+        calibrate(reports)
+
+
+def test_calibration_requires_manual_workflow_dispatch() -> None:
+    reports = [make_artifact(index) for index in range(10)]
+    reports[0]["execution"]["event"] = "pull_request"  # type: ignore[index]
+    with pytest.raises(ValueError, match="manual workflow_dispatch"):
+        calibrate(reports)
 
 
 def test_comparator_uses_per_workload_calibrated_tolerance() -> None:
     baseline = make_artifact(100)
+    baseline["baseline_type"] = "calibrated-performance-baseline"
+    baseline["sample_count"] = 10
     baseline["workloads"]["cli_cold_start"]["calibrated_tolerance"] = 0.15  # type: ignore[index]
     current = make_artifact(101, seconds=1.10)
     result = compare(current, baseline, tolerance=0.05)
@@ -128,34 +206,6 @@ def test_comparator_allows_new_source_revision_against_calibrated_baseline() -> 
     result = compare(current, baseline)
     assert result["current_source_revision"] == "b" * 40
     assert result["baseline_source_revision"] == "a" * 40
-
-
-def test_calibration_requires_distinct_github_workflow_runs() -> None:
-    reports = [make_artifact(index) for index in range(10)]
-    reports[1]["execution"]["workflow_run_id"] = reports[0]["execution"]["workflow_run_id"]  # type: ignore[index]
-    with pytest.raises(ValueError, match="distinct GitHub Actions workflow runs"):
-        calibrate(reports)
-
-
-def test_calibration_rejects_artifacts_without_workflow_run_provenance() -> None:
-    reports = [make_artifact(index) for index in range(10)]
-    del reports[0]["execution"]  # type: ignore[misc]
-    with pytest.raises(ValueError, match="workflow_run_id"):
-        calibrate(reports)
-
-
-def test_calibration_rejects_mixed_workflow_context() -> None:
-    reports = [make_artifact(index) for index in range(10)]
-    reports[1]["execution"]["ref"] = "refs/heads/other"  # type: ignore[index]
-    with pytest.raises(ValueError, match="same GitHub Actions ref"):
-        calibrate(reports)
-
-
-def test_calibration_requires_manual_workflow_dispatch() -> None:
-    reports = [make_artifact(index) for index in range(10)]
-    reports[0]["execution"]["event"] = "pull_request"  # type: ignore[index]
-    with pytest.raises(ValueError, match="manual workflow_dispatch"):
-        calibrate(reports)
 
 
 @pytest.mark.parametrize("invalid", [float("nan"), float("inf"), float("-inf"), True])
