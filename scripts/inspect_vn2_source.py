@@ -6,8 +6,8 @@ from __future__ import annotations
 
 import argparse
 import copy
-import importlib
 import hashlib
+import importlib
 import importlib.util
 import json
 import math
@@ -206,7 +206,10 @@ def inspect_archive(
         "limits": [
             "Raw CSV/Parquet competition data is not copied to the artifact or repository.",
             "Only small source/documentation files are exported for review.",
-            "The two-week replenishment delay is a challenge assumption, not observed supplier lead time.",
+            (
+                "The two-week replenishment delay is a challenge assumption, "
+                "not observed supplier lead time."
+            ),
         ],
     }
 
@@ -221,7 +224,9 @@ def _load_module(name: str, path: Path) -> Any:
     return module
 
 
-def _policy_metrics(simulator: Any, player: Any, policy: Any, data: dict[str, Any]) -> dict[str, Any]:
+def _policy_metrics(
+    simulator: Any, player: Any, policy: Any, data: dict[str, Any]
+) -> dict[str, Any]:
     orders, states = player.play(policy, data)
     weekly = simulator.summarize(states)
     scored = weekly.loc[list(simulator.SCORED)]
@@ -315,7 +320,9 @@ def run_official_replay(archive_path: Path) -> dict[str, Any]:
                 "orders_placed_before_weeks": [1, 2, 3, 4, 5, 6],
                 "weeks_simulated": 8,
                 "scored_weeks": list(simulator.SCORED),
-                "information_cutoff": "each policy receives sales/in-stock data only through week k-1",
+                "information_cutoff": (
+                    "each policy receives sales/in-stock data only through week k-1"
+                ),
                 "assumed_replenishment_delay_weeks": 2,
                 "holding_cost_eur_per_unit_per_week": simulator.HOLDING_COST,
                 "shortage_cost_eur_per_lost_unit": simulator.SHORTAGE_COST,
@@ -340,10 +347,19 @@ def run_official_replay(archive_path: Path) -> dict[str, Any]:
                 ),
             },
             "interpretation_limits": [
-                "The two-week delay is a competition assumption, not observed supplier performance.",
+                (
+                    "The two-week delay is a competition assumption, "
+                    "not observed supplier performance."
+                ),
                 "The simulator treats unmet demand as lost sales and has no backorders.",
-                "Holding and shortage weights are challenge scoring rules, not general retailer economics.",
-                "No purchase-order events, receipt quantities, or realized supplier lead times are inferred.",
+                (
+                    "Holding and shortage weights are challenge scoring rules, "
+                    "not general retailer economics."
+                ),
+                (
+                    "No purchase-order events, receipt quantities, or realized supplier "
+                    "lead times are inferred."
+                ),
             ],
         }
 
