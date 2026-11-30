@@ -9,7 +9,7 @@ on:
     paths:
       - "docs/benchmarks/source-diagnostics-trigger.md"
       - ".github/workflows/freshretailnet-diagnostics.yml"
-      - "scripts/inspect_vn2_source.py"
+      - "scripts/run_freshretailnet_diagnostics.py"
   push:
     branches: ["main"]
     paths:
