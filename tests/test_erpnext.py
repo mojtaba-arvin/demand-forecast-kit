@@ -629,9 +629,7 @@ def test_erpnext_full_reconciliation_fetch_failure_does_not_apply_deletions(tmp_
     resources["Purchase Order Item"] = []
 
     with pytest.raises(RuntimeError, match="incomplete ERPNext snapshot"):
-        client.reconcile_warehouse(
-            store, "tenant-a", "WH-1", expected_counts=EMPTY_EXPECTED_COUNTS
-        )
+        client.reconcile_warehouse(store, "tenant-a", "WH-1", expected_counts=EMPTY_EXPECTED_COUNTS)
 
     assert store.demand_history("tenant-a", "WH-1", "SKU-1")[0]["demand"] == 5
     assert store.inventory_position("tenant-a", "WH-1", "SKU-1")["on_hand"] == 20
@@ -677,9 +675,7 @@ def test_erpnext_full_reconciliation_rejects_unexpected_empty_snapshot(tmp_path)
     resources["Sales Invoice Item"] = []
 
     with pytest.raises(RuntimeError, match="unexpectedly empty"):
-        client.reconcile_warehouse(
-            store, "tenant-a", "WH-1", expected_counts=EMPTY_EXPECTED_COUNTS
-        )
+        client.reconcile_warehouse(store, "tenant-a", "WH-1", expected_counts=EMPTY_EXPECTED_COUNTS)
 
     assert store.demand_history("tenant-a", "WH-1", "SKU-1")[0]["demand"] == 5
     assert store.inventory_position("tenant-a", "WH-1", "SKU-1")["on_hand"] == 20
@@ -720,9 +716,7 @@ def test_erpnext_full_reconciliation_aborts_if_snapshot_changes_between_reads(
     client.sync_warehouse(store, "tenant-a", "WH-1")
 
     with pytest.raises(RuntimeError, match="changed during full reconciliation"):
-        client.reconcile_warehouse(
-            store, "tenant-a", "WH-1", expected_counts=EMPTY_EXPECTED_COUNTS
-        )
+        client.reconcile_warehouse(store, "tenant-a", "WH-1", expected_counts=EMPTY_EXPECTED_COUNTS)
 
     assert store.inventory_position("tenant-a", "WH-1", "SKU-1")["on_hand"] == 20
 
@@ -919,9 +913,7 @@ def test_full_reconciliation_rejects_stable_permission_limited_counts_before_mut
         for resource in ("Bin", "Sales Invoice", "Purchase Order")
     }
     with pytest.raises(RuntimeError, match="count mismatch against owner-verified manifest"):
-        client.reconcile_warehouse(
-            store, "tenant-a", "WH-1", expected_counts=expected_counts
-        )
+        client.reconcile_warehouse(store, "tenant-a", "WH-1", expected_counts=expected_counts)
 
     assert store.demand_history("tenant-a", "WH-1", "SKU-1")[0]["demand"] == 5
     assert store.inventory_position("tenant-a", "WH-1", "SKU-1")["on_hand"] == 20
@@ -1003,9 +995,7 @@ def test_full_reconciliation_requires_ack_for_empty_child_resource_with_local_li
     expected_counts[empty_count_key] = 0
 
     with pytest.raises(RuntimeError, match="unexpectedly empty") as error:
-        client.reconcile_warehouse(
-            store, "tenant-a", "WH-1", expected_counts=expected_counts
-        )
+        client.reconcile_warehouse(store, "tenant-a", "WH-1", expected_counts=expected_counts)
 
     assert empty_resource in str(error.value)
     assert store.demand_history("tenant-a", "WH-1", "SKU-1")[0]["demand"] == 5
