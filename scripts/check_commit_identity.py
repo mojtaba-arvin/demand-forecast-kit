@@ -25,7 +25,7 @@ BOT_MARKERS = re.compile(
     r"copilot|claude|cursor|windsurf|codex|chatgpt|gemini|"
     r"gpt(?:[- ]?[0-9a-z.]+)?|llm|ai[ -]?model|"
     r"github[ -]?actions|dependabot|build[ -]?bot|release[ -]?bot|"
-    r"automation[ -]?bot|ci[ -]?bot|bot|\\[bot\\])(?![a-z0-9])",
+    r"automation[ -]?bot|ci[ -]?bot|bot|\[bot\])(?![a-z0-9])",
     re.IGNORECASE,
 )
 COAUTHOR = re.compile(r"^\s*co-authored-by\s*:\s*(.*?)\s*$", re.IGNORECASE)
@@ -41,7 +41,10 @@ def validate(pr, commits):
     errors = []
     labels = {label.get("name", "") for label in pr.get("labels", [])}
     allow_automation = AUTO_LABEL in labels
-    marker = MARKER in (pr.get("body") or "")
+    body = pr.get("body") or ""
+    if not isinstance(body, str):
+        return ["malformed pull request body"]
+    marker = MARKER in body
     maintainer_seen = False
 
     for item in commits:
@@ -73,8 +76,19 @@ def validate(pr, commits):
             errors.append(f"{sha}: unknown GitHub committer account type {committer_type!r}")
 
         expected_email = AUTOMATION.get(author_login)
+        provenance_path = (
+            r"/actions/runs/\d+" if author_login == "github-actions[bot]" else r"/pull/\d+"
+        )
+        provenance_linked = bool(
+            re.search(
+                r"https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+" + provenance_path,
+                body,
+                re.IGNORECASE,
+            )
+        )
         automation_commit = bool(
             allow_automation
+            and provenance_linked
             and expected_email
             and author_type == "Bot"
             and committer_login == author_login
