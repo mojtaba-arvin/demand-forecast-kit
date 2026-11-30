@@ -8,6 +8,15 @@ from demand_forecast_kit.erpnext import ERPNextClient
 from demand_forecast_kit.operations import OperationalStore
 
 
+EMPTY_EXPECTED_COUNTS = {
+    "Bin": 0,
+    "Sales Invoice": 0,
+    "Sales Invoice Item": 0,
+    "Purchase Order": 0,
+    "Purchase Order Item": 0,
+}
+
+
 def test_erpnext_sync_imports_bin_stock_and_daily_sales(tmp_path) -> None:
     calls: list[str] = []
 
@@ -488,7 +497,13 @@ def test_erpnext_full_reconciliation_removes_hard_deleted_source_records(tmp_pat
     assert store.get_purchase_order("tenant-a", "erpnext:PO-1")["status"] == "submitted"
     assert store.inventory_position("tenant-a", "WH-1", "SKU-2")["on_hand"] == 8
 
-    result = client.reconcile_warehouse(store, "tenant-a", "WH-1", allow_empty_snapshot=True)
+    result = client.reconcile_warehouse(
+        store,
+        "tenant-a",
+        "WH-1",
+        expected_counts=EMPTY_EXPECTED_COUNTS,
+        allow_empty_snapshot=True,
+    )
 
     assert result == {
         "inventory_items": 0,
@@ -497,6 +512,8 @@ def test_erpnext_full_reconciliation_removes_hard_deleted_source_records(tmp_pat
         "deleted_inventory_items": 1,
         "deleted_sales_invoices": 1,
         "deleted_purchase_orders": 1,
+        "expected_snapshot_counts": EMPTY_EXPECTED_COUNTS,
+        "source_snapshot_counts": EMPTY_EXPECTED_COUNTS,
         "snapshot_verified": True,
     }
     assert store.demand_history("tenant-a", "WH-1", "SKU-1")[0]["demand"] == 0
@@ -613,7 +630,9 @@ def test_erpnext_full_reconciliation_fetch_failure_does_not_apply_deletions(tmp_
     resources["Purchase Order Item"] = []
 
     with pytest.raises(RuntimeError, match="incomplete ERPNext snapshot"):
-        client.reconcile_warehouse(store, "tenant-a", "WH-1")
+        client.reconcile_warehouse(
+            store, "tenant-a", "WH-1", expected_counts=EMPTY_EXPECTED_COUNTS
+        )
 
     assert store.demand_history("tenant-a", "WH-1", "SKU-1")[0]["demand"] == 5
     assert store.inventory_position("tenant-a", "WH-1", "SKU-1")["on_hand"] == 20
