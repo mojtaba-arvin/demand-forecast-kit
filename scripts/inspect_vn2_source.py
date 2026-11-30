@@ -25,13 +25,18 @@ EXPECTED_DATA_FILES = {
     "Week 0 - In Stock.csv",
     "Week 0 - Master.csv",
     "Week 0 - Initial State.csv",
-    *(f"Week {week} - Sales.csv" for week in range(1, 9)),
+    "Week 1 to 8 - Sales.csv",
 }
-REVIEW_FILES = {
+REQUIRED_REVIEW_FILES = {
     "vn2_play.py",
     "vn2_simulate.py",
     "vn2_benchmark.py",
+}
+OPTIONAL_REVIEW_FILES = {
+    "README",
     "README.md",
+    "README.txt",
+    "LICENSE",
     "LICENSE.txt",
 }
 
@@ -89,7 +94,7 @@ def inspect_archive(
         if missing_data:
             raise ValueError(f"VN2 archive is missing expected data files: {missing_data}")
         missing_review = sorted(
-            name for name in REVIEW_FILES - {"LICENSE.txt"} if name not in by_basename
+            name for name in REQUIRED_REVIEW_FILES if name not in by_basename
         )
         if missing_review:
             raise ValueError(f"VN2 archive is missing official simulator files: {missing_review}")
@@ -103,19 +108,18 @@ def inspect_archive(
                     "sha256": _member_sha256(archive, info),
                     "kind": (
                         "data"
-                        if PurePosixPath(info.filename).name in EXPECTED_DATA_FILES
+                        if PurePosixPath(info.filename).suffix.lower() == ".csv"
                         else "source_or_documentation"
                     ),
                 }
             )
 
         review_files = []
-        for name in sorted(REVIEW_FILES):
+        review_names = REQUIRED_REVIEW_FILES | (
+            OPTIONAL_REVIEW_FILES & set(by_basename)
+        )
+        for name in sorted(review_names):
             candidates = by_basename.get(name, [])
-            if not candidates:
-                if name == "LICENSE.txt":
-                    continue
-                raise ValueError(f"VN2 review file is missing: {name}")
             if len(candidates) != 1:
                 raise ValueError(f"VN2 archive contains ambiguous copies of {name}")
             info = candidates[0]
@@ -126,7 +130,7 @@ def inspect_archive(
             review_files.append(
                 {
                     "path": name,
-                    "artifact_path": str(target),
+                    "artifact_path": name,
                     "bytes": info.file_size,
                     "sha256": next(
                         item["sha256"] for item in file_manifest if item["path"] == info.filename
@@ -141,6 +145,12 @@ def inspect_archive(
         "archive_members": file_manifest,
         "data_files_present": sorted(EXPECTED_DATA_FILES),
         "review_files": review_files,
+        "additional_csv_files": sorted(
+            PurePosixPath(info.filename).name
+            for info in infos
+            if PurePosixPath(info.filename).suffix.lower() == ".csv"
+            and PurePosixPath(info.filename).name not in EXPECTED_DATA_FILES
+        ),
         "limits": [
             "Raw CSV/Parquet competition data is not copied to the artifact or repository.",
             (
