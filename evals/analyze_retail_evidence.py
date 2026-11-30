@@ -246,7 +246,8 @@ def analyze(payload: dict[str, Any]) -> dict[str, Any]:
             )
         for lead in LEAD_TIMES:
             metrics = [
-                item for item in lead_metrics
+                item
+                for item in lead_metrics
                 if item["cohort"] == cohort and item["lead_time_days"] == lead
             ]
             if not metrics:
@@ -295,9 +296,7 @@ def analyze(payload: dict[str, Any]) -> dict[str, Any]:
         "required_non_overlapping_windows_per_series_and_lead_time": (
             MIN_NON_OVERLAPPING_WINDOWS_PER_SERIES
         ),
-        "observed_series_per_cohort": {
-            cohort: len(cohort_series[cohort]) for cohort in COHORTS
-        },
+        "observed_series_per_cohort": {cohort: len(cohort_series[cohort]) for cohort in COHORTS},
         "reasons": gate_reasons,
     }
 
