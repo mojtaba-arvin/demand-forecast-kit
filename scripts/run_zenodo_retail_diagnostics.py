@@ -45,18 +45,21 @@ def _download(url: str, target: Path, expected_size: int) -> tuple[str, str, int
             md5.update(chunk)
             output.write(chunk)
     if total != expected_size:
-        raise ValueError(f"Zenodo file size mismatch: expected {expected_size}, received {total}")
+        raise ValueError(
+            f"Zenodo file size mismatch: expected {expected_size}, received {total}"
+        )
     return sha256.hexdigest(), md5.hexdigest(), total
 
 
 def _distribution(frame: pl.DataFrame, column: str) -> list[dict[str, Any]]:
-    return [
-        {key: value for key, value in row.items()}
-        for row in frame.group_by(column).len().sort("len", descending=True).to_dicts()
-    ]
+    return frame.group_by(column).len().sort("len", descending=True).to_dicts()
 
 
-def build_diagnostics(frame: pl.DataFrame, source: dict[str, Any], hashes: dict[str, Any]) -> dict[str, Any]:
+def build_diagnostics(
+    frame: pl.DataFrame,
+    source: dict[str, Any],
+    hashes: dict[str, Any],
+) -> dict[str, Any]:
     normalized = prepare_zenodo_retail_daily(frame)
     series = normalized.group_by(["store_id", "product_id"]).agg(
         pl.len().alias("rows"),
@@ -68,10 +71,15 @@ def build_diagnostics(frame: pl.DataFrame, source: dict[str, Any], hashes: dict[
         pl.col("last_receipt_day").is_not_null()
         & pl.col("days_since_receipt").is_not_null()
     ).with_columns(
-        (pl.col("day") - pl.col("last_receipt_day")).dt.total_days().alias("calendar_days_since_receipt")
+        (pl.col("day") - pl.col("last_receipt_day"))
+        .dt.total_days()
+        .alias("calendar_days_since_receipt")
     )
     receipt_matches = int(
-        (receipt_checks["days_since_receipt"] == receipt_checks["calendar_days_since_receipt"]).sum()
+        (
+            receipt_checks["days_since_receipt"]
+            == receipt_checks["calendar_days_since_receipt"]
+        ).sum()
     )
     receipt_comparable = receipt_checks.height
 
@@ -95,29 +103,47 @@ def build_diagnostics(frame: pl.DataFrame, source: dict[str, Any], hashes: dict[
                 "p90": float(series["rows"].quantile(0.9)),
                 "max": int(series["rows"].max()),
             },
-            "series_with_at_least_180_observed_days": int((series["observed_days"] >= 180).sum()),
+            "series_with_at_least_180_observed_days": int(
+                (series["observed_days"] >= 180).sum()
+            ),
             "explicit_zero_sales_rows": int((normalized["observed_units"] == 0).sum()),
             "negative_sales_rows_preserved": int((normalized["observed_units"] < 0).sum()),
             "zero_on_hand_rows": int((normalized["on_hand"] == 0).sum()),
-            "negative_latest_on_hand_rows_preserved": int((normalized["latest_on_hand"] < 0).sum()),
+            "negative_latest_on_hand_rows_preserved": int(
+                (normalized["latest_on_hand"] < 0).sum()
+            ),
             "audit_anomaly_rows": int(normalized["is_audit_anomaly"].sum()),
             "null_last_receipt_rows": int(normalized["last_receipt_day"].null_count()),
             "return_code_distribution": _distribution(normalized, "return_code"),
-            "stock_status_code_distribution": _distribution(normalized, "stock_status_code"),
+            "stock_status_code_distribution": _distribution(
+                normalized, "stock_status_code"
+            ),
             "sales_type_code_distribution": _distribution(normalized, "sales_type_code"),
             "receipt_age_comparison": {
                 "comparable_rows": receipt_comparable,
                 "exact_calendar_day_matches": receipt_matches,
                 "different_from_calendar_day_delta": receipt_comparable - receipt_matches,
-                "interpretation": "Diagnostic only; source inclusive/exclusive day convention is undocumented.",
+                "interpretation": (
+                    "Diagnostic only; source inclusive/exclusive day convention "
+                    "is undocumented."
+                ),
             },
         },
         "interpretation_limits": [
             "The source does not identify the retailer/operator or collection methodology.",
             "QTY_ON_HAND snapshot timing and STOCK_STATUS code meanings are undocumented.",
-            "IS_RETURN values are preserved as integer codes; their business meanings are undocumented.",
-            "Receipt dates and elapsed-day fields are not purchase-order events, receipt quantities, or realized supplier lead times.",
-            "No lost-sales truth, inventory cost/service result, or supplier performance is inferred.",
+            (
+                "IS_RETURN values are preserved as integer codes; their business "
+                "meanings are undocumented."
+            ),
+            (
+                "Receipt dates and elapsed-day fields are not purchase-order events, "
+                "receipt quantities, or realized supplier lead times."
+            ),
+            (
+                "No lost-sales truth, inventory cost/service result, or supplier "
+                "performance is inferred."
+            ),
             "No global calibration correction is enabled from this source.",
         ],
     }
@@ -125,7 +151,9 @@ def build_diagnostics(frame: pl.DataFrame, source: dict[str, Any], hashes: dict[
 
 def run(record_id: int, output: Path) -> dict[str, Any]:
     if record_id != ZENODO_RETAIL_RECORD_ID:
-        raise ValueError(f"This diagnostic is pinned to Zenodo record {ZENODO_RETAIL_RECORD_ID}")
+        raise ValueError(
+            f"This diagnostic is pinned to Zenodo record {ZENODO_RETAIL_RECORD_ID}"
+        )
     record = _get_json(f"https://zenodo.org/api/records/{record_id}")
     metadata = record.get("metadata", {})
     license_id = (metadata.get("license") or {}).get("id")
@@ -156,7 +184,8 @@ def run(record_id: int, output: Path) -> dict[str, Any]:
         source_frame = pl.read_parquet(local_file)
         if source_frame.height != 491_857 or source_frame.width != 25:
             raise ValueError(
-                f"Unexpected source shape: {source_frame.height} rows x {source_frame.width} columns"
+                "Unexpected source shape: "
+                f"{source_frame.height} rows x {source_frame.width} columns"
             )
         report = build_diagnostics(
             source_frame,
@@ -191,13 +220,18 @@ def main() -> None:
     )
     args = parser.parse_args()
     report = run(args.record_id, args.output)
-    print(json.dumps({
-        "record_id": report["source"]["record_id"],
-        "rows": report["observations"]["rows"],
-        "series": report["observations"]["unique_store_product_series"],
-        "sha256": report["file_integrity"]["sha256"],
-        "report": str(args.output),
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "record_id": report["source"]["record_id"],
+                "rows": report["observations"]["rows"],
+                "series": report["observations"]["unique_store_product_series"],
+                "sha256": report["file_integrity"]["sha256"],
+                "report": str(args.output),
+            },
+            indent=2,
+        )
+    )
 
 
 if __name__ == "__main__":
