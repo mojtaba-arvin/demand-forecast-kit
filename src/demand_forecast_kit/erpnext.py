@@ -17,6 +17,39 @@ from demand_forecast_kit.operations import OperationalStore
 Transport = Callable[[str, str, dict[str, str], bytes | None, float], bytes]
 
 
+EXPECTED_SNAPSHOT_RESOURCES = (
+    "Bin",
+    "Sales Invoice",
+    "Sales Invoice Item",
+    "Purchase Order",
+    "Purchase Order Item",
+)
+
+
+def validate_expected_counts(expected_counts: Any) -> dict[str, int]:
+    """Validate an owner-verified count manifest for the five reconciliation resources."""
+    if not isinstance(expected_counts, dict):
+        raise ValueError("expected counts manifest must be a JSON object")
+    expected_keys = set(EXPECTED_SNAPSHOT_RESOURCES)
+    actual_keys = set(expected_counts)
+    missing = sorted(expected_keys - actual_keys)
+    extra = sorted(actual_keys - expected_keys)
+    if missing or extra:
+        details = []
+        if missing:
+            details.append(f"missing keys: {', '.join(missing)}")
+        if extra:
+            details.append(f"unknown keys: {', '.join(extra)}")
+        raise ValueError("expected counts manifest has " + "; ".join(details))
+    normalized: dict[str, int] = {}
+    for resource in EXPECTED_SNAPSHOT_RESOURCES:
+        count = expected_counts[resource]
+        if type(count) is not int or count < 0:
+            raise ValueError(f"expected count for {resource} must be a non-negative integer")
+        normalized[resource] = count
+    return normalized
+
+
 class ERPNextRequestError(RuntimeError):
     """Sanitized transport failure with retry metadata."""
 
@@ -299,7 +332,11 @@ class ERPNextClient:
         )
 
     def fetch_sales_invoice_changes(
-        self, warehouse: str, *, modified_since: str | None = None
+        self,
+        warehouse: str,
+        *,
+        modified_since: str | None = None,
+        include_source_counts: bool = False,
     ) -> list[dict[str, Any]]:
         """Fetch changed submitted/cancelled invoices with their current warehouse lines."""
         if not warehouse.strip():
@@ -325,6 +362,7 @@ class ERPNextClient:
             str(header["name"]) for header in headers if int(header.get("docstatus", 0)) == 1
         ]
         grouped: dict[str, dict[str, float]] = {}
+        source_line_counts: dict[str, int] = {}
         for start in range(0, len(submitted), 100):
             batch = submitted[start : start + 100]
             items = self._all_resources(
@@ -336,25 +374,35 @@ class ERPNextClient:
                 invoice_id = str(item.get("parent", ""))
                 sku = str(item.get("item_code", "")).strip()
                 quantity = float(item.get("qty", 0))
+                if invoice_id in batch:
+                    source_line_counts[invoice_id] = source_line_counts.get(invoice_id, 0) + 1
                 if invoice_id in batch and sku and math.isfinite(quantity) and quantity > 0:
                     invoice_lines = grouped.setdefault(invoice_id, {})
                     invoice_lines[sku] = invoice_lines.get(sku, 0.0) + quantity
-        return [
-            {
-                "invoice_id": str(header["name"]),
+        result: list[dict[str, Any]] = []
+        for header in headers:
+            invoice_id = str(header["name"])
+            invoice = {
+                "invoice_id": invoice_id,
                 "posting_date": str(header["posting_date"]),
                 "docstatus": int(header.get("docstatus", 0)),
                 "modified": self._modified_timestamp(header["modified"]),
                 "lines": [
                     {"sku_id": sku, "quantity": quantity}
-                    for sku, quantity in sorted(grouped.get(str(header["name"]), {}).items())
+                    for sku, quantity in sorted(grouped.get(invoice_id, {}).items())
                 ],
             }
-            for header in headers
-        ]
+            if include_source_counts:
+                invoice["_source_line_count"] = source_line_counts.get(invoice_id, 0)
+            result.append(invoice)
+        return result
 
     def fetch_purchase_order_changes(
-        self, warehouse: str, *, modified_since: str | None = None
+        self,
+        warehouse: str,
+        *,
+        modified_since: str | None = None,
+        include_source_counts: bool = False,
     ) -> list[dict[str, Any]]:
         """Fetch changed submitted/cancelled purchase orders and current warehouse lines."""
         if not warehouse.strip():
@@ -376,6 +424,7 @@ class ERPNextClient:
             str(header["name"]) for header in headers if int(header.get("docstatus", 0)) == 1
         ]
         grouped: dict[str, dict[str, dict[str, Any]]] = {}
+        source_line_counts: dict[str, int] = {}
         for start in range(0, len(submitted), 100):
             batch = submitted[start : start + 100]
             items = self._all_resources(
@@ -388,6 +437,8 @@ class ERPNextClient:
                 sku = str(item.get("item_code", "")).strip()
                 quantity = float(item.get("qty", 0))
                 received = float(item.get("received_qty", 0))
+                if order_id in batch:
+                    source_line_counts[order_id] = source_line_counts.get(order_id, 0) + 1
                 if order_id not in batch or not sku or quantity <= 0:
                     continue
                 if not math.isfinite(quantity) or not math.isfinite(received):
@@ -424,18 +475,19 @@ class ERPNextClient:
             if schedule_date:
                 date_text = str(schedule_date)
                 expected_at = f"{date_text}T00:00:00+00:00" if len(date_text) == 10 else date_text
-            result.append(
-                {
-                    "order_id": order_id,
-                    "supplier_id": str(header.get("supplier") or ""),
-                    "expected_at": expected_at,
-                    "docstatus": int(header.get("docstatus", 0)),
-                    "modified": self._modified_timestamp(header["modified"]),
-                    "lines": [
-                        grouped.get(order_id, {})[sku] for sku in sorted(grouped.get(order_id, {}))
-                    ],
-                }
-            )
+            order = {
+                "order_id": order_id,
+                "supplier_id": str(header.get("supplier") or ""),
+                "expected_at": expected_at,
+                "docstatus": int(header.get("docstatus", 0)),
+                "modified": self._modified_timestamp(header["modified"]),
+                "lines": [
+                    grouped.get(order_id, {})[sku] for sku in sorted(grouped.get(order_id, {}))
+                ],
+            }
+            if include_source_counts:
+                order["_source_line_count"] = source_line_counts.get(order_id, 0)
+            result.append(order)
         return result
 
     def fetch_purchase_orders(self, warehouse: str) -> list[dict[str, Any]]:
@@ -549,23 +601,32 @@ class ERPNextClient:
         tenant_id: str,
         warehouse_id: str,
         *,
+        expected_counts: dict[str, int],
         allow_empty_snapshot: bool = False,
-    ) -> dict[str, int | bool]:
-        """Operator-triggered full snapshot reconciliation, including hard deletes.
+    ) -> dict[str, Any]:
+        """Reconcile a full snapshot only after stable reads match owner-verified counts.
 
-        All three remote snapshots are fetched twice and must match before local
-        state is changed. Run this during a quiet source-system window; Frappe's
-        offset pagination does not provide a transactionally consistent snapshot.
+        All five remote resource counts are compared with an independently obtained
+        owner manifest, and the complete snapshots are fetched twice before local
+        state is changed. Run during a quiet source-system window; Frappe offset
+        pagination does not provide a transactionally consistent snapshot.
         """
         if not warehouse_id.strip():
             raise ValueError("warehouse_id must not be blank")
+        expected_counts = validate_expected_counts(expected_counts)
 
         first_bins = self.fetch_bin_changes(warehouse_id)
-        first_invoices = self.fetch_sales_invoice_changes(warehouse_id)
-        first_orders = self.fetch_purchase_order_changes(warehouse_id)
+        first_invoices = self.fetch_sales_invoice_changes(
+            warehouse_id, include_source_counts=True
+        )
+        first_orders = self.fetch_purchase_order_changes(
+            warehouse_id, include_source_counts=True
+        )
         bins = self.fetch_bin_changes(warehouse_id)
-        invoices = self.fetch_sales_invoice_changes(warehouse_id)
-        purchase_orders = self.fetch_purchase_order_changes(warehouse_id)
+        invoices = self.fetch_sales_invoice_changes(warehouse_id, include_source_counts=True)
+        purchase_orders = self.fetch_purchase_order_changes(
+            warehouse_id, include_source_counts=True
+        )
 
         snapshots = (
             (first_bins, bins, "Bin"),
@@ -583,12 +644,25 @@ class ERPNextClient:
         self._assert_unique_snapshot_keys(invoices, "invoice_id", "Sales Invoice")
         self._assert_unique_snapshot_keys(purchase_orders, "order_id", "Purchase Order")
 
-        local_counts = store.get_erpnext_snapshot_counts(tenant_id, warehouse_id)
         remote_counts = {
             "Bin": len(bins),
             "Sales Invoice": len(invoices),
+            "Sales Invoice Item": sum(int(invoice["_source_line_count"]) for invoice in invoices),
             "Purchase Order": len(purchase_orders),
+            "Purchase Order Item": sum(int(order["_source_line_count"]) for order in purchase_orders),
         }
+        mismatches = [
+            f"{resource}: expected {expected_counts[resource]}, observed {remote_counts[resource]}"
+            for resource in EXPECTED_SNAPSHOT_RESOURCES
+            if expected_counts[resource] != remote_counts[resource]
+        ]
+        if mismatches:
+            raise RuntimeError(
+                "ERPNext full snapshot count mismatch against owner-verified manifest "
+                f"({'; '.join(mismatches)}); no local changes were applied"
+            )
+
+        local_counts = store.get_erpnext_snapshot_counts(tenant_id, warehouse_id)
         unexpectedly_empty = [
             resource
             for resource, remote_count in remote_counts.items()
@@ -703,6 +777,8 @@ class ERPNextClient:
             "deleted_inventory_items": deleted_bins,
             "deleted_sales_invoices": deleted_invoice_count,
             "deleted_purchase_orders": deleted_orders,
+            "expected_snapshot_counts": expected_counts,
+            "source_snapshot_counts": remote_counts,
             "snapshot_verified": True,
         }
 
