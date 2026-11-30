@@ -52,6 +52,34 @@ POSIX locking. NFS, SMB, object-store mounts, and multi-host shared SQLite are
 unsupported. The worker process is responsible for one tenant; do not scale
 the worker service horizontally against the same SQLite file.
 
+### Process ownership and durable state layout
+
+The API and worker containers both run as UID/GID `10001:10001` and mount
+the same host-local `./state` directory at
+`/var/lib/demand-forecast-kit`. The API owns HTTP request handling and
+run/artifact writes; the single worker owns polling and execution for the
+tenant configured by `DEMAND_FORECAST_TENANT_ID`. The worker is also the
+scheduler poller; there is no separate scheduler service.
+
+The durable state directory contains the SQLite registries and artifacts,
+including `runs.sqlite`, `operations.sqlite`, `models.sqlite`,
+`policies.sqlite`, `artifacts/`, and `model-artifacts/` when those
+components are enabled. Treat the complete directory as one recovery unit.
+Do not place it on NFS, SMB, an object-store mount, or a filesystem without
+reliable local POSIX locking. Keep deployment configuration and credentials
+outside this directory: `.env` contains API-key digests and the worker tenant
+configuration; Restic credentials belong under
+`/etc/demand-forecast-kit/` with root-only permissions.
+
+Compose-managed startup waits for API `/health/ready` before starting the
+worker, and Compose-managed shutdown stops the worker before the API. Docker's
+`unless-stopped` policy can restart containers independently after a daemon
+or host restart; it does not guarantee API-first restart ordering. The worker
+must tolerate API startup lag while reopening the same durable SQLite state.
+Interrupted scheduled work is recovered by expiring leases and fencing tokens;
+operators must not clear lease state manually.
+
+
 Useful operator commands:
 
 ```bash
