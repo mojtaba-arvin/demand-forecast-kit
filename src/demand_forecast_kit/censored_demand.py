@@ -51,9 +51,7 @@ def prepare_freshretailnet_daily(frame: pl.DataFrame) -> pl.DataFrame:
 
     normalized = frame.select(
         *[
-            pl.col(column)
-            .cast(pl.String, strict=False)
-            .alias(column)
+            pl.col(column).cast(pl.String, strict=False).alias(column)
             for column in HIERARCHY_COLUMNS
         ],
         pl.col("dt")
@@ -74,10 +72,7 @@ def prepare_freshretailnet_daily(frame: pl.DataFrame) -> pl.DataFrame:
     )
     invalid_identity_or_date = normalized.filter(
         pl.any_horizontal(
-            [
-                pl.col(column).is_null() | (pl.col(column) == "")
-                for column in HIERARCHY_COLUMNS
-            ]
+            [pl.col(column).is_null() | (pl.col(column) == "") for column in HIERARCHY_COLUMNS]
         )
         | pl.col("day").is_null()
     )
