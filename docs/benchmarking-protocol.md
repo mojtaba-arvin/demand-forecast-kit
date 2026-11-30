@@ -34,14 +34,28 @@ measures quarter-hourly energy consumption for 370 clients. The latter is a
 useful independent multi-series load benchmark but is not a retail SKU dataset.
 Cross-domain results must not be presented as retail replenishment validation.
 
-
 ## Performance baseline calibration
 
-Smoke artifacts validate the benchmark plumbing; they are not calibration evidence. A calibrated baseline requires at least 10 independent **full-profile** artifacts from 10 distinct GitHub Actions workflow run IDs, all from the same source revision, workload fingerprint, seed, reference-runner environment, workflow, and ref. Calibration accepts only manually dispatched (`workflow_dispatch`) runs. Re-running or retrying jobs in the same workflow run does not create another independent sample. Each artifact records its per-execution UUID, workflow run ID and attempt, workflow name, event, and ref; the calibrator rejects duplicate/missing run IDs and mixed workflow contexts. The runner metadata is compared exactly, including CPU model, machine architecture, operating system, Python, benchmark dependencies, and runner identity. Incompatible runs must be collected separately.
+Smoke artifacts validate the benchmark plumbing; they are not calibration evidence. A calibrated baseline requires at least 10 independent **full-profile** artifacts from 10 distinct GitHub Actions workflow run IDs, all from the same source revision, workload fingerprint, seed, reference-runner environment, workflow, and ref. Calibration accepts only manually dispatched (`workflow_dispatch`) runs. Re-running or retrying jobs in the same workflow run does not create another independent sample. Each artifact records its per-execution UUID, workflow run ID and attempt, workflow name, event, and ref; the calibrator rejects duplicate/missing run IDs and mixed workflow contexts. The runner metadata is compared exactly, including CPU model, machine architecture, operating-system image/kernel, Python, all installed Python dependency versions, and runner identity. Incompatible runs must be collected separately.
 
-Configure a dedicated GitHub Actions self-hosted runner with labels `self-hosted`, `linux`, `x64`, and `demand-forecast-reference`. Dispatch the **Reproducible performance benchmarks** workflow with profile `full`, the same repeat count (at least 3), and runner class `reference-self-hosted`. Run it at least 10 separate times against the same commit. Multiple repetitions inside one workflow run do not count as independent artifacts. Artifacts are retained for 90 days. Use `gh run list --workflow performance-benchmarks.yml --branch integration/parallel-workstreams --event workflow_dispatch --limit 20` to inspect the separate run IDs before downloading artifacts; the calibrator independently verifies that every supplied artifact has a unique run ID and matching workflow context.
+Each Full Profile artifact retains within-run samples for all five workloads: repeated CLI startup, Parquet validation, and 100K-series throughput timings; each persisted API request latency; and repeated streaming-scan peak RSS from separate child processes. The calibrator summarizes each run's within-run samples using the median and scaled MAD (1.4826 × MAD), then summarizes the ten or more run-level medians separately to estimate between-run noise. It reports both distributions. The regression tolerance is per workload and is the larger of the 5% floor and three between-run robust standard deviations relative to the baseline median. Thus a 5% threshold is retained only when measured between-run noise is at most approximately 1.67%; noisier workloads receive a wider threshold. Within-run dispersion is reported for diagnosis and does not replace independent workflow-run evidence.
 
-Download the JSON artifact from each successful run into one directory, then calibrate:
+Configure a dedicated GitHub Actions self-hosted runner with labels `self-hosted`, `linux`, `x64`, and `demand-forecast-reference`. Dispatch the **Reproducible performance benchmarks** workflow with profile `full`, the same repeat count (at least 3), and runner class `reference-self-hosted`. Run it at least 10 separate times against the same immutable commit tag. Multiple repetitions inside one workflow run do not count as independent artifacts. Artifacts are retained for 90 days.
+
+Inspect manually dispatched runs by the immutable tag's commit SHA; do not filter on the historical `integration/parallel-workstreams` branch, which is no longer the current target:
+
+```bash
+TAG_SHA="$(gh api repos/mojtaba-arvin/demand-forecast-kit/git/ref/tags/benchmark-reference-2026-11-25 --jq .object.sha)"
+gh run list \
+  --repo mojtaba-arvin/demand-forecast-kit \
+  --workflow performance-benchmarks.yml \
+  --event workflow_dispatch \
+  --limit 100 \
+  --json databaseId,headSha,headBranch,event,status,conclusion \
+  | jq --arg sha "$TAG_SHA" '.[] | select(.headSha == $sha) | [.databaseId, .headSha, .headBranch, .event, .status, .conclusion] | @tsv'
+```
+
+Download the JSON artifact from each of at least ten successful, distinct workflow runs into one directory, then calibrate:
 
 ```bash
 python -m bench.calibrate_baseline artifacts/run-*.json \
@@ -51,7 +65,7 @@ python -m bench.calibrate_baseline artifacts/run-*.json \
   --output artifacts/calibrated-baseline.json
 ```
 
-The calibrator uses the median of independent run-level measurements and the scaled median absolute deviation (1.4826 × MAD) as a robust noise estimate. Each workload receives its own tolerance: the larger of the 5% floor and three robust standard deviations relative to its median. A noisy workload therefore gets a wider tolerance rather than a false 5% regression gate. Inspect the samples and provenance in the generated baseline before considering enforcement.
+Inspect the within-run and between-run samples, runner provenance, and per-workload tolerances in the generated baseline before considering enforcement. Missing reference-runner labels or required environment metadata must fail calibration closed.
 
 Compare a new compatible full-profile artifact with the calibrated baseline:
 
