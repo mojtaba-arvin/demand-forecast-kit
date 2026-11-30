@@ -66,9 +66,7 @@ def validate_message(message: str, *, allow_merge: bool = False) -> list[str]:
     if summary.endswith("."):
         return ["summary must not end with a period"]
 
-    footer_lines = [
-        line for line in lines[1:] if line.startswith(BREAKING_FOOTER)
-    ]
+    footer_lines = [line for line in lines[1:] if line.startswith(BREAKING_FOOTER)]
     breaking_marker = match.group("breaking") == "!"
     if breaking_marker and len(footer_lines) != 1:
         return ["breaking '!' marker requires exactly one BREAKING CHANGE: footer"]
@@ -106,8 +104,7 @@ def validate_pull_request(pr: dict[str, Any], commits: list[dict[str, Any]]) -> 
             continue
         seen.add(sha)
         errors.extend(
-            f"commit {sha[:12]}: {error}"
-            for error in validate_message(message, allow_merge=True)
+            f"commit {sha[:12]}: {error}" for error in validate_message(message, allow_merge=True)
         )
     return errors
 
