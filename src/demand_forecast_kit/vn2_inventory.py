@@ -51,7 +51,9 @@ def prepare_vn2_weekly(frame: pl.DataFrame) -> pl.DataFrame:
         | pl.col("in_stock").is_null()
     )
     if invalid_values.height:
-        raise ValueError("VN2 observed units must be finite/non-negative and in_stock must be boolean")
+        raise ValueError(
+            "VN2 observed units must be finite/non-negative and in_stock must be boolean"
+        )
 
     keys = ["store_id", "article_id", "week_start"]
     if normalized.group_by(keys).len().filter(pl.col("len") > 1).height:
