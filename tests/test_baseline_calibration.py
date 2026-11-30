@@ -181,6 +181,8 @@ def test_comparator_uses_per_workload_calibrated_tolerance() -> None:
     baseline = make_artifact(100)
     baseline["baseline_type"] = "calibrated-performance-baseline"
     baseline["sample_count"] = 10
+    for workload in baseline["workloads"].values():
+        workload["calibrated_tolerance"] = 0.05
     baseline["workloads"]["cli_cold_start"]["calibrated_tolerance"] = 0.15  # type: ignore[index]
     current = make_artifact(101, seconds=1.10)
     result = compare(current, baseline, tolerance=0.05)
