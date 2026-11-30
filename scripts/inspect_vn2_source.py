@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Mojtaba Arvin
 # SPDX-License-Identifier: MIT
-"""Inspect the immutable VN2 Zenodo archive without publishing raw competition data."""
+"""Inspect the organizer's VN2 archive and export review-only simulator source."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from urllib.request import Request, urlopen
 ZENODO_RECORD_ID = 23265416
 ZENODO_DOI = "10.5281/zenodo.23265416"
 ZENODO_API_URL = f"https://zenodo.org/api/records/{ZENODO_RECORD_ID}"
+ORGANIZER_ARCHIVE_URL = "https://supchains.com/downloads/vn2-inventory-competition.zip"
 MAX_ARCHIVE_BYTES = 500 * 1024 * 1024
 MAX_UNCOMPRESSED_BYTES = 2 * 1024 * 1024 * 1024
 USER_AGENT = "demand-forecast-kit/1.0 (licensed public dataset provenance)"
@@ -27,11 +28,7 @@ EXPECTED_DATA_FILES = {
     "Week 0 - Initial State.csv",
     "Week 1 to 8 - Sales.csv",
 }
-REQUIRED_REVIEW_FILES = {
-    "vn2_play.py",
-    "vn2_simulate.py",
-    "vn2_benchmark.py",
-}
+REQUIRED_REVIEW_FILES = {"vn2_play.py", "vn2_simulate.py", "vn2_benchmark.py"}
 OPTIONAL_REVIEW_FILES = {
     "README",
     "README.md",
@@ -47,12 +44,12 @@ def _get_json(url: str) -> dict[str, Any]:
         return json.load(response)
 
 
-def _download(url: str, target: Path, expected_size: int) -> tuple[str, str, int]:
+def _download(url: str, target: Path) -> tuple[str, str, int]:
     request = Request(url, headers={"User-Agent": USER_AGENT})
     sha256 = hashlib.sha256()
     md5 = hashlib.md5(usedforsecurity=False)
     total = 0
-    with urlopen(request, timeout=180) as response, target.open("wb") as output:
+    with urlopen(request, timeout=300) as response, target.open("wb") as output:
         while chunk := response.read(1024 * 1024):
             total += len(chunk)
             if total > MAX_ARCHIVE_BYTES:
@@ -60,29 +57,29 @@ def _download(url: str, target: Path, expected_size: int) -> tuple[str, str, int
             sha256.update(chunk)
             md5.update(chunk)
             output.write(chunk)
-    if total != expected_size:
-        raise ValueError(f"VN2 archive size mismatch: expected {expected_size}, received {total}")
     return sha256.hexdigest(), md5.hexdigest(), total
 
 
-def _member_sha256(archive: zipfile.ZipFile, info: zipfile.ZipInfo) -> str:
-    digest = hashlib.sha256()
+def _member_hashes(archive: zipfile.ZipFile, info: zipfile.ZipInfo) -> tuple[str, str]:
+    sha256 = hashlib.sha256()
+    md5 = hashlib.md5(usedforsecurity=False)
     with archive.open(info) as source:
         while chunk := source.read(1024 * 1024):
-            digest.update(chunk)
-    return digest.hexdigest()
+            sha256.update(chunk)
+            md5.update(chunk)
+    return sha256.hexdigest(), md5.hexdigest()
 
 
 def inspect_archive(
     archive_path: Path,
     output_dir: Path,
     source: dict[str, Any],
+    zenodo_file_checksums: dict[str, str],
 ) -> dict[str, Any]:
     output_dir.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(archive_path) as archive:
         infos = [info for info in archive.infolist() if not info.is_dir()]
-        total_uncompressed = sum(info.file_size for info in infos)
-        if total_uncompressed > MAX_UNCOMPRESSED_BYTES:
+        if sum(info.file_size for info in infos) > MAX_UNCOMPRESSED_BYTES:
             raise ValueError("VN2 archive expands beyond the configured inspection limit")
 
         by_basename: dict[str, list[zipfile.ZipInfo]] = {}
@@ -98,12 +95,22 @@ def inspect_archive(
             raise ValueError(f"VN2 archive is missing official simulator files: {missing_review}")
 
         file_manifest = []
+        verified_zenodo_files = []
         for info in sorted(infos, key=lambda item: item.filename):
+            basename = PurePosixPath(info.filename).name
+            sha256, md5 = _member_hashes(archive, info)
+            expected_md5 = zenodo_file_checksums.get(basename)
+            if expected_md5 and md5 != expected_md5:
+                raise ValueError(f"VN2 archive member {basename} does not match Zenodo MD5")
+            if expected_md5:
+                verified_zenodo_files.append(basename)
             file_manifest.append(
                 {
                     "path": info.filename,
                     "bytes": info.file_size,
-                    "sha256": _member_sha256(archive, info),
+                    "sha256": sha256,
+                    "computed_md5": md5,
+                    "zenodo_md5_verified": bool(expected_md5),
                     "kind": (
                         "data"
                         if PurePosixPath(info.filename).suffix.lower() == ".csv"
@@ -140,6 +147,7 @@ def inspect_archive(
         "source": source,
         "archive_members": file_manifest,
         "data_files_present": sorted(EXPECTED_DATA_FILES),
+        "zenodo_file_md5_matches": sorted(verified_zenodo_files),
         "review_files": review_files,
         "additional_csv_files": sorted(
             PurePosixPath(info.filename).name
@@ -166,29 +174,19 @@ def run(output_dir: Path) -> dict[str, Any]:
     if license_id != "cc-by-4.0":
         raise ValueError(f"Unexpected VN2 data licence: {license_id!r}")
 
-    archives = [
-        item
-        for item in record.get("files", [])
-        if str(item.get("key", "")).lower().endswith(".zip")
-    ]
-    if len(archives) != 1:
-        raise ValueError(
-            f"Expected exactly one Zenodo ZIP archive for record {ZENODO_RECORD_ID}; "
-            f"found {[item.get('key') for item in archives]}"
-        )
-    entry = archives[0]
-    checksum = str(entry.get("checksum") or "")
-    if not checksum.startswith("md5:"):
-        raise ValueError("Zenodo did not publish the archive MD5 checksum")
-    download_url = (entry.get("links") or {}).get("content")
-    if not download_url:
-        raise ValueError("Zenodo did not provide a public archive URL")
+    zenodo_file_checksums = {}
+    for entry in record.get("files", []):
+        checksum = str(entry.get("checksum") or "")
+        key = PurePosixPath(str(entry.get("key", ""))).name
+        if key and checksum.startswith("md5:"):
+            zenodo_file_checksums[key] = checksum[4:]
 
     with tempfile.TemporaryDirectory(prefix="vn2-source-") as directory:
-        archive_path = Path(directory) / str(entry["key"])
-        sha256, md5, size = _download(download_url, archive_path, int(entry["size"]))
-        if md5 != checksum[4:]:
-            raise ValueError("Downloaded VN2 archive does not match the Zenodo MD5 checksum")
+        archive_path = Path(directory) / "vn2-inventory-competition.zip"
+        archive_sha256, archive_md5, archive_size = _download(
+            ORGANIZER_ARCHIVE_URL,
+            archive_path,
+        )
         report = inspect_archive(
             archive_path,
             output_dir,
@@ -198,11 +196,12 @@ def run(output_dir: Path) -> dict[str, Any]:
                 "title": metadata.get("title"),
                 "version": metadata.get("version"),
                 "license": license_id,
-                "archive": entry["key"],
-                "bytes": size,
-                "zenodo_md5_verified": True,
-                "sha256": sha256,
+                "archive_source": ORGANIZER_ARCHIVE_URL,
+                "archive_bytes": archive_size,
+                "archive_sha256": archive_sha256,
+                "archive_computed_md5": archive_md5,
             },
+            zenodo_file_checksums,
         )
 
     manifest_path = output_dir / "vn2-source-manifest.json"
@@ -223,8 +222,9 @@ def main() -> None:
         json.dumps(
             {
                 "record_id": report["source"]["record_id"],
-                "archive": report["source"]["archive"],
+                "archive_sha256": report["source"]["archive_sha256"],
                 "members": len(report["archive_members"]),
+                "zenodo_file_md5_matches": len(report["zenodo_file_md5_matches"]),
                 "review_files": [item["path"] for item in report["review_files"]],
                 "manifest": str(args.output_dir / "vn2-source-manifest.json"),
             },
