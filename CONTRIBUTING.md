@@ -60,4 +60,4 @@ Use `<type>(<scope>): <short, clear description>` for every Issue title. The typ
 
 ## Commit messages
 
-Follow the [commit message policy](docs/governance/commit-message-policy.md). Install the advisory local hook with `python scripts/install_commit_msg_hook.py`; the required PR workflow validates the PR title and every commit subject when the aggregate gate is required by GitHub branch protection.
+Follow the [commit message policy](docs/governance/commit-message-policy.md). Install the advisory local hook with `python scripts/install_commit_msg_hook.py`; the PR workflow validates the PR title and every commit subject; required-at-merge enforcement depends on enabling the `protect main` ruleset with the exact `PR gate` check.
