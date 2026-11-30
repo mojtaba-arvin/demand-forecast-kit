@@ -197,9 +197,7 @@ def inspect_archive(
         "zenodo_file_md5_matches": sorted(verified_zenodo_files),
         "review_files": review_files,
         "csv_members": sorted(
-            info.filename
-            for info in infos
-            if PurePosixPath(info.filename).suffix.lower() == ".csv"
+            info.filename for info in infos if PurePosixPath(info.filename).suffix.lower() == ".csv"
         ),
         "limits": [
             "Raw CSV/Parquet competition data is not copied to the artifact or repository.",
@@ -297,14 +295,9 @@ def run_official_replay(archive_path: Path) -> dict[str, Any]:
         official = _policy_metrics(simulator, player, official_policy, copy.deepcopy(data))
         naive = _policy_metrics(simulator, player, naive_policy, copy.deepcopy(data))
 
-        matches_published = (
-            math.isclose(
-                official["setup_cost_eur"], PUBLISHED_SETUP_COST_EUR, abs_tol=0.05
-            )
-            and math.isclose(
-                official["score_cost_eur"], PUBLISHED_BENCHMARK_SCORE_EUR, abs_tol=0.05
-            )
-        )
+        matches_published = math.isclose(
+            official["setup_cost_eur"], PUBLISHED_SETUP_COST_EUR, abs_tol=0.05
+        ) and math.isclose(official["score_cost_eur"], PUBLISHED_BENCHMARK_SCORE_EUR, abs_tol=0.05)
         if not matches_published:
             raise ValueError(
                 "Official VN2 simulator replay did not reproduce the published benchmark: "
