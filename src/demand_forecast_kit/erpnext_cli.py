@@ -22,7 +22,10 @@ def main() -> None:
         "--expected-counts-file",
         type=Path,
         required=True,
-        help="owner-verified JSON counts for Bin, Sales Invoice, Sales Invoice Item, Purchase Order, and Purchase Order Item",
+        help=(
+            "owner-verified JSON counts for Bin, Sales Invoice, Sales Invoice Item, "
+            "Purchase Order, and Purchase Order Item"
+        ),
     )
     parser.add_argument(
         "--confirm-full-snapshot",
