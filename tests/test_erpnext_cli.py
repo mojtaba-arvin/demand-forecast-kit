@@ -2,7 +2,6 @@ import json
 from pathlib import Path
 
 import pytest
-
 from demand_forecast_kit import erpnext_cli
 
 
