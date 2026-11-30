@@ -90,16 +90,12 @@ def _summarize(
         "distinct_dates": normalized["day"].n_unique(),
         "rows_with_any_stockout": int(normalized["stockout_observed"].sum()),
         "stockout_hours_total": int(normalized["stockout_hours_6_22"].sum()),
-        "zero_observed_sales_rows": int(
-            (normalized["observed_sales_normalized"] == 0).sum()
-        ),
+        "zero_observed_sales_rows": int((normalized["observed_sales_normalized"] == 0).sum()),
         "hourly_daily_sales_comparison": {
             "rows_with_nonzero_abs_delta_over_1e-6": int(
                 (hourly_sales["hourly_daily_sales_abs_delta"] > 1e-6).sum()
             ),
-            "max_abs_delta": float(
-                hourly_sales["hourly_daily_sales_abs_delta"].max()
-            ),
+            "max_abs_delta": float(hourly_sales["hourly_daily_sales_abs_delta"].max()),
             "interpretation": (
                 "Diagnostic only; values are globally normalized and no physical "
                 "unit conversion is inferred."
