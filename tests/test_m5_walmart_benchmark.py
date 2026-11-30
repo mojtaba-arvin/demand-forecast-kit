@@ -77,7 +77,9 @@ def test_m5_runner_keeps_final_28_days_out_of_training_and_writes_policy_report(
     }
     windows = result["windows"]
     assert windows["holdout_days"] == 28
-    assert windows["training_end"] < windows["holdout_start"]
+    assert windows["training_end"] < windows["purge_start"] < windows["holdout_start"]
+    assert windows["purge_days"] == 14
+    assert windows["purge_end"] < windows["holdout_start"]
     assert windows["holdout_end"] >= windows["holdout_start"]
     assert result["configuration"]["global_calibration_correction_enabled"] is False
     assert result["training_model_summaries"]
