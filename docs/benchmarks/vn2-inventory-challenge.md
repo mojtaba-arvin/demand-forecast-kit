@@ -79,6 +79,36 @@ and no file-level equivalence or schema/value parity with the organizer ZIP is
 claimed. The mirror remains a separate acquisition lead, not a substitute for
 the pinned original archive.
 
+## Verified replay result
+
+The 2026-11-30 source workflow replay reproduced the organizer's published reference exactly:
+
+| Metric | Official seasonal 13-week policy | Unseasonalized 13-week baseline |
+|---|---:|---:|
+| Setup cost, Weeks 1–2 | €913.8 | €913.8 |
+| Scored cost, Weeks 3–8 | €4,334.0 | €4,174.4 |
+| Total challenge cost | €5,247.8 | €5,088.2 |
+| Lost-sales units, Weeks 3–8 | 1,078 | 1,519 |
+| Holding cost, Weeks 3–8 | €3,256.0 | €2,655.4 |
+| Shortage cost, Weeks 3–8 | €1,078.0 | €1,519.0 |
+| Orders placed, Weeks 1–6 | 11,379 | 10,792 |
+| Ending inventory, Week 8 | 2,962 | 2,816 |
+
+The scored-period demand implied by the simulator is 10,516 units for both
+policies (served sales plus lost sales). The corresponding simulated unit fill
+rates are 89.75% for the official policy and 85.56% for the unseasonalized
+baseline. The baseline's challenge cost is €159.6 lower, but it loses 441 more
+units of demand. Its lower score comes from €600.6 less holding cost, not from
+better service. This is a cost/service tradeoff under the organizer's weights;
+it is not evidence that the baseline is operationally preferable without an
+explicit service-level constraint.
+
+Artifact run:
+https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/46473935045
+
+The artifact contains the full per-member provenance manifest and policy
+metrics. It contains no raw CSV files or generated order files.
+
 ## Evidence boundary
 
 This is a supplementary **weekly inventory-policy stress test** for Issue #75.
