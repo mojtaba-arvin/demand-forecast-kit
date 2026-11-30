@@ -234,6 +234,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Check out trusted base-branch gate evaluator
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          persist-credentials: false
+
       - name: Require every applicable validation
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -242,12 +248,4 @@ jobs:
           PACKAGING_RESULT: ${{ needs.packaging.result }}
           RESTIC_RESULT: ${{ needs.restic-recovery.result }}
           COMMIT_MESSAGES_RESULT: ${{ needs.commit-messages.result }}
-        run: |
-          set -eu
-          test "$QUALITY_RESULT" = success
-          test "$PACKAGING_RESULT" = success
-          test "$RESTIC_RESULT" = success
-          if [ "$EVENT_NAME" = "pull_request" ]; then
-            test "$BRANCH_NAME_RESULT" = success
-            test "$COMMIT_MESSAGES_RESULT" = success
-          fi
+        run: python scripts/check_pr_gate.py
