@@ -39,6 +39,7 @@ MERGE_SUBJECT = re.compile(
     r"^Merge pull request #[0-9]+ from [A-Za-z0-9_.-]+/"
     r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$"
 )
+MAIN_SYNC_SUBJECT = re.compile(r"^Merge main into [a-z0-9][a-z0-9._/-]*$")
 BREAKING_FOOTER = "BREAKING CHANGE:"
 API_ROOT = "https://api.github.com"
 
@@ -51,7 +52,7 @@ def validate_message(message: str, *, allow_merge: bool = False) -> list[str]:
     subject = lines[0]
     if subject != subject.strip():
         return ["subject has leading or trailing whitespace"]
-    if allow_merge and MERGE_SUBJECT.fullmatch(subject):
+    if allow_merge and (MERGE_SUBJECT.fullmatch(subject) or MAIN_SYNC_SUBJECT.fullmatch(subject)):
         return []
     if len(subject) > MAX_SUBJECT_LENGTH:
         return [f"subject exceeds {MAX_SUBJECT_LENGTH} characters ({len(subject)})"]
