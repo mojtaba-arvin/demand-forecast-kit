@@ -115,7 +115,11 @@ heartbeat visible to the authenticated tenant. It does not prove that every
 business record is semantically correct, that ERPNext is reachable, or that
 the backup schedule is enabled. The operator must separately validate a
 representative set of restored tenant records and confirm that another
-tenant's data is not visible.
+tenant's data is not visible through tenant-scoped operational APIs, persistence,
+and worker status. The legacy `/v1/runs` and `/v1/artifacts` endpoints use a
+shared registry by design; verify that tenant-only keys receive HTTP 403 for
+those routes unless the separately reviewed `runs:shared` scope is explicitly
+granted. Do not describe that shared registry as tenant-isolated.
 
 ## Record the drill
 
