@@ -355,22 +355,27 @@ demand-forecast-erpnext-reconcile \
   --database ./state/operations.sqlite \
   --tenant-id acme \
   --warehouse-id WH-01 \
+  --expected-counts-file /secure/path/expected-counts.json \
   --confirm-full-snapshot
 ```
 
 The ERPNext integration user must have complete list/read access to Bin,
 Sales Invoice, Sales Invoice Item, Purchase Order, and Purchase Order Item for
-the intended site. If a resource returns empty while local imports exist, the
-command aborts rather than interpreting a permission-filtered result as mass
-deletion. Only after independently verifying permissions and confirming that
-the resource is genuinely empty should an operator add
-`--allow-empty-snapshot`.
+the intended site. The required five-resource JSON manifest must contain
+independently owner-verified counts under the exact filters documented in
+[the live reconciliation procedure](erpnext-reconciliation-validation.md).
+The command compares all five observed counts (including raw child rows before
+SKU aggregation) with that manifest and aborts before local writes on any
+mismatch. Its empty-resource guard also covers child resources; only after
+independently verifying permissions and confirming a resource is genuinely
+empty should an operator add `--allow-empty-snapshot`.
 
-The command reads Bin, Sales Invoice, and Purchase Order resources twice,
-including all pages. It aborts before local writes if the two snapshots differ
-or a remote request fails. Run it during a quiet ERPNext window: Frappe offset
-pagination is not a transactionally consistent database snapshot, and a
-two-pass match is a practical consistency check rather than a source lock.
+The command reads all five resources twice, including every page, and compares
+the snapshots plus owner-verified counts before local mutation. A missing or
+invalid manifest, a count mismatch, a changed snapshot, or a remote request
+failure aborts. Run it during a quiet ERPNext window: Frappe offset pagination
+is not a transactionally consistent database snapshot, and a two-pass match
+plus count manifest is a completeness check, not a source lock.
 
 After a verified snapshot:
 - Missing invoice IDs, cancelled invoices, and invoices with no remaining lines
