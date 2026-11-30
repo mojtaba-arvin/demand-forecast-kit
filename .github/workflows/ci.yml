@@ -222,9 +222,9 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: python scripts/check_commit_message.py --repository "$GITHUB_REPOSITORY" --pr-number "$PR_NUMBER"
 
-  pr-gate:
+  aggregate_gate:
     name: PR gate
-    if: always()
+    if: ${{ always() }}
     needs:
       - branch-name
       - quality
