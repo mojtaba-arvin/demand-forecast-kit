@@ -722,8 +722,8 @@ def test_erpnext_full_reconciliation_aborts_if_snapshot_changes_between_reads(
 
     with pytest.raises(RuntimeError, match="changed during full reconciliation"):
         client.reconcile_warehouse(
-        store, "tenant-a", "WH-1", expected_counts=EMPTY_EXPECTED_COUNTS
-    )
+            store, "tenant-a", "WH-1", expected_counts=EMPTY_EXPECTED_COUNTS
+        )
 
     assert store.inventory_position("tenant-a", "WH-1", "SKU-1")["on_hand"] == 20
 
@@ -749,6 +749,8 @@ def test_erpnext_full_reconciliation_allows_empty_new_warehouse(tmp_path) -> Non
         "deleted_inventory_items": 0,
         "deleted_sales_invoices": 0,
         "deleted_purchase_orders": 0,
+        "expected_snapshot_counts": EMPTY_EXPECTED_COUNTS,
+        "source_snapshot_counts": EMPTY_EXPECTED_COUNTS,
         "snapshot_verified": True,
     }
 
