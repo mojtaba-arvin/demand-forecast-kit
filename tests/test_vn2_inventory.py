@@ -84,6 +84,14 @@ def test_vn2_adapter_rejects_invalid_values(column: str, value: object) -> None:
         prepare_vn2_weekly(source)
 
 
+@pytest.mark.parametrize("value", [2, -1, "yes"])
+def test_vn2_adapter_rejects_ambiguous_stock_flags(value: object) -> None:
+    source = _source().with_columns(pl.lit(value).alias("in_stock"))
+
+    with pytest.raises(ValueError, match="boolean or 0/1"):
+        prepare_vn2_weekly(source)
+
+
 def test_vn2_adapter_rejects_duplicate_series_week() -> None:
     source = pl.concat([_source(), _source().head(1)])
 
