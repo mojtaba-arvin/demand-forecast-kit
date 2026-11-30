@@ -125,7 +125,9 @@ def analyze(payload: dict[str, Any]) -> dict[str, Any]:
                 "mean_baseline_median_bias_actual_minus_forecast": mean(bias.values()),
                 "bias_cluster_bootstrap_95ci": _interval(bias, SEED + 200 + lead),
                 "series": sorted(rows, key=lambda row: row["series_id"]),
-                "interpretation": "Cumulative lead-time holdout metrics; series are bootstrap units.",
+                "interpretation": (
+                    "Cumulative lead-time holdout metrics; series are bootstrap units."
+                ),
             }
         )
 
@@ -147,8 +149,14 @@ def analyze(payload: dict[str, Any]) -> dict[str, Any]:
             ),
         },
         "evidence_limitations": [
-            "M5 is independent demand evidence relative to UCI Online Retail, but has no observed inventory or receipts.",
-            "A 28-day holdout yields few non-overlapping origins and cannot establish independent replication.",
+            (
+                "M5 is independent demand evidence relative to UCI Online Retail, "
+                "but has no observed inventory or receipts."
+            ),
+            (
+                "A 28-day holdout yields few non-overlapping origins and cannot establish "
+                "independent replication."
+            ),
             "Overlapping training origins are not independent bootstrap samples.",
             "This analysis does not tune calibration, select models, or enable global correction.",
         ],
