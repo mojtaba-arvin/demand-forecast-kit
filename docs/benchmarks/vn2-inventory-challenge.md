@@ -27,6 +27,36 @@ The published package inventory is:
 The organizer explicitly warns that some historical stock flags may be wrong.
 The data is described as real retail data, but the retailer is anonymous.
 
+## Public Parquet mirror — acquisition lead, not yet verified
+
+A third-party public mirror is documented at
+[LemeBase/retail-forecasting-hackathon](https://huggingface.co/datasets/LemeBase/retail-forecasting-hackathon),
+configuration `vn2`. Its dataset card attributes the data to Vandeput's
+original Zenodo record (DOI 10.5281/zenodo.23265416), states CC BY 4.0 for
+the data, and lists 13 Parquet files: Week 0 Initial State, Sales, In Stock,
+Master, Submission Template, and weekly Sales for Weeks 1–8. Each listed file
+has 599 rows. The card reports weekly dates from 2021-04-12 through
+2024-06-03, with Week 0 dated 2024-04-08.
+
+The mirror states that its source CSVs were converted 1:1 to Parquet, with
+numbers and dates unchanged. This provides a practical alternative acquisition
+route when the organizer ZIP cannot be fetched, but it is not the original
+Zenodo artifact. Before using it for a reproducible result:
+
+1. Pin an immutable Hugging Face dataset commit (do not use the moving
+   `main` reference).
+2. Download each required file outside Git and record its byte size and
+   independently computed SHA-256.
+3. Compare every Parquet schema, row count, key ordering, date and numeric
+   value against the original source metadata and official simulator
+   expectations. Record the mirror's column/file renaming and any divergence.
+4. Retain the mirror's attribution and conversion disclosure alongside the
+   original Vandeput/SupChains citation.
+
+As of this assessment, no mirror file has been downloaded or hashed here, and
+no file-level equivalence or simulator replay has been established. The mirror
+is an acquisition lead, not evidence that the benchmark has been reproduced.
+
 ## Challenge assumptions — not observed supplier performance
 
 The competition assumes that each weekly order arrives after two weeks and
