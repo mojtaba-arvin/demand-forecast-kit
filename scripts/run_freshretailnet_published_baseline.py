@@ -176,9 +176,7 @@ def _training_recovery_diagnostics(
     for method, offset in (("none", 0), ("heuristic_imr", 1)):
         if method == "none":
             recovered = raw_train.copy()
-            recovered["cens"] = (
-                recovered["stock_hour6_22_cnt"] > 0
-            ).astype("int8")
+            recovered["cens"] = (recovered["stock_hour6_22_cnt"] > 0).astype("int8")
             recovered["dem_rec"] = recovered["sale_amount"].astype("float32")
         elif method == "heuristic_imr":
             recovered = recovery_module.heuristic_imr(raw_train.copy())
