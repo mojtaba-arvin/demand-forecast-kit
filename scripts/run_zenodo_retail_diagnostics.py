@@ -53,6 +53,123 @@ def _distribution(frame: pl.DataFrame, column: str) -> list[dict[str, Any]]:
     return frame.group_by(column).len().sort("len", descending=True).to_dicts()
 
 
+def _receipt_recency_summary(frame: pl.DataFrame) -> dict[str, Any]:
+    bucketed = frame.with_columns(
+        pl.when(pl.col("days_since_receipt").is_null())
+        .then(pl.lit("unknown"))
+        .when(pl.col("days_since_receipt") < 0)
+        .then(pl.lit("negative_or_invalid"))
+        .when(pl.col("days_since_receipt") <= 7)
+        .then(pl.lit("0-7"))
+        .when(pl.col("days_since_receipt") <= 30)
+        .then(pl.lit("8-30"))
+        .when(pl.col("days_since_receipt") <= 90)
+        .then(pl.lit("31-90"))
+        .otherwise(pl.lit("91+"))
+        .alias("receipt_recency_bucket")
+    )
+    buckets = (
+        bucketed.group_by("receipt_recency_bucket")
+        .agg(
+            pl.len().alias("rows"),
+            pl.col("series_id").n_unique().alias("series"),
+            pl.col("observed_units").mean().alias("mean_observed_units"),
+            pl.col("on_hand").median().alias("median_on_hand"),
+            (pl.col("on_hand") == 0).sum().alias("zero_on_hand_rows"),
+            (pl.col("latest_on_hand") < 0).sum().alias("negative_latest_on_hand_rows"),
+            pl.col("is_audit_anomaly").cast(pl.Int64).sum().alias("audit_anomaly_rows"),
+        )
+        .sort("receipt_recency_bucket")
+        .to_dicts()
+    )
+    stock_status_by_bucket = (
+        bucketed.group_by(["receipt_recency_bucket", "stock_status_code"])
+        .len()
+        .sort(["receipt_recency_bucket", "stock_status_code"])
+        .to_dicts()
+    )
+    return_codes_by_bucket = (
+        bucketed.group_by(["receipt_recency_bucket", "return_code"])
+        .len()
+        .sort(["receipt_recency_bucket", "return_code"])
+        .to_dicts()
+    )
+    return {
+        "buckets": buckets,
+        "raw_stock_status_codes_by_bucket": stock_status_by_bucket,
+        "raw_return_codes_by_bucket": return_codes_by_bucket,
+    }
+
+
+def _split_summary(frame: pl.DataFrame) -> dict[str, Any]:
+    rows = frame.height
+    zero_on_hand = int((frame["on_hand"] == 0).sum())
+    negative_latest = int((frame["latest_on_hand"] < 0).sum())
+    audit_anomalies = int(frame["is_audit_anomaly"].sum())
+    return {
+        "rows": rows,
+        "series": frame["series_id"].n_unique(),
+        "stores": frame["store_id"].n_unique(),
+        "products": frame["product_id"].n_unique(),
+        "first_day": str(frame["day"].min()),
+        "last_day": str(frame["day"].max()),
+        "distinct_dates": frame["day"].n_unique(),
+        "zero_on_hand_snapshot_rows": zero_on_hand,
+        "zero_on_hand_snapshot_rate": zero_on_hand / rows if rows else 0.0,
+        "negative_latest_on_hand_rows": negative_latest,
+        "audit_anomaly_rows": audit_anomalies,
+        "audit_anomaly_rate": audit_anomalies / rows if rows else 0.0,
+        "raw_stock_status_code_distribution": _distribution(frame, "stock_status_code"),
+        "raw_return_code_distribution": _distribution(frame, "return_code"),
+        "receipt_recency": _receipt_recency_summary(frame),
+    }
+
+
+def _chronological_split_diagnostics(frame: pl.DataFrame) -> dict[str, Any]:
+    dates = frame["day"].unique().sort().to_list()
+    if len(dates) < 210:
+        return {
+            "status": "insufficient_history",
+            "distinct_dates": len(dates),
+            "minimum_required_dates": 210,
+        }
+
+    cut_index = min(max(int(len(dates) * 0.7), 180), len(dates) - 30)
+    first_evaluation_day = dates[cut_index]
+    train = frame.filter(pl.col("day") < first_evaluation_day)
+    evaluation = frame.filter(pl.col("day") >= first_evaluation_day)
+    coverage = frame.group_by("series_id").agg(
+        pl.col("day").filter(pl.col("day") < first_evaluation_day).n_unique().alias("train_days"),
+        pl.col("day")
+        .filter(pl.col("day") >= first_evaluation_day)
+        .n_unique()
+        .alias("evaluation_days"),
+    )
+    train_eligible = coverage.filter(pl.col("train_days") >= 180)
+    evaluation_eligible = coverage.filter(pl.col("evaluation_days") >= 30)
+    both_eligible = coverage.filter(
+        (pl.col("train_days") >= 180) & (pl.col("evaluation_days") >= 30)
+    )
+    return {
+        "status": "completed",
+        "split_method": "first 70% of ordered dates for train; final 30% for evaluation",
+        "first_evaluation_day": str(first_evaluation_day),
+        "train": _split_summary(train),
+        "evaluation": _split_summary(evaluation),
+        "series_eligibility": {
+            "total_series": coverage.height,
+            "at_least_180_train_days": train_eligible.height,
+            "at_least_30_evaluation_days": evaluation_eligible.height,
+            "at_least_180_train_and_30_evaluation_days": both_eligible.height,
+        },
+        "leakage_guard": (
+            "The cutoff is chronological and fixed before split summaries. Receipt-recency "
+            "buckets and stock-status distributions are calculated independently inside "
+            "each partition; evaluation rows do not contribute to train statistics."
+        ),
+    }
+
+
 def build_diagnostics(
     frame: pl.DataFrame,
     source: dict[str, Any],
@@ -83,6 +200,24 @@ def build_diagnostics(
         "benchmark_status": "descriptive_source_diagnostics_only",
         "source": source,
         "file_integrity": hashes,
+        "source_field_semantics": {
+            "QTY_SOLD": "Preserved as observed_units; return-netting convention is undocumented.",
+            "QTY_ON_HAND": "Preserved as on_hand; snapshot timing is undocumented.",
+            "LATEST_OH_QTY": "Preserved as latest_on_hand; exact snapshot meaning is undocumented.",
+            "LAST_RCPT_DT": "Preserved as last_receipt_day; it is not a purchase-order event.",
+            "DAYS_SINCE_RECEIPT": (
+                "Preserved as source-reported days_since_receipt; calendar-day consistency "
+                "is measured separately, but the inclusive/exclusive convention is undocumented."
+            ),
+            "IS_RETURN": "Preserved as raw return_code (-1/0/1); meanings undocumented.",
+            "STOCK_STATUS": "Preserved as raw stock_status_code; code meanings are undocumented.",
+            "SALES_TYPE": "Preserved as raw sales_type_code; code meanings are undocumented.",
+            "IS_AUDIT_ANOMALY": (
+                "Preserved as the source audit flag; the business criteria behind the flag "
+                "are undocumented."
+            ),
+        },
+        "chronological_splits": _chronological_split_diagnostics(normalized),
         "observations": {
             "rows": normalized.height,
             "columns_in_source": frame.width,
@@ -181,6 +316,7 @@ def run(record_id: int, output: Path) -> dict[str, Any]:
                 "record_id": record_id,
                 "doi": ZENODO_RETAIL_DOI,
                 "title": metadata.get("title"),
+                "description": metadata.get("description"),
                 "license": license_id,
                 "record_updated": record.get("updated"),
                 "file": entry["key"],
