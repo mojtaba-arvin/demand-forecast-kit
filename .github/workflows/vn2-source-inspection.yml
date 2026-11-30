@@ -4,6 +4,12 @@ name: VN2 source archive inspection
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "docs/benchmarks/source-diagnostics-trigger.md"
+      - ".github/workflows/vn2-source-inspection.yml"
+      - "scripts/inspect_vn2_source.py"
   push:
     branches: ["main"]
     paths:

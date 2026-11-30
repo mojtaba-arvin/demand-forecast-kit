@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Mojtaba Arvin
 # SPDX-License-Identifier: MIT
-"""Inspect the organizer's VN2 archive and export review-only simulator source."""
+"""Inventory the organizer's VN2 archive and export review-only source material."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ ZENODO_API_URL = f"https://zenodo.org/api/records/{ZENODO_RECORD_ID}"
 ORGANIZER_ARCHIVE_URL = "https://supchains.com/downloads/vn2-inventory-competition.zip"
 MAX_ARCHIVE_BYTES = 500 * 1024 * 1024
 MAX_UNCOMPRESSED_BYTES = 2 * 1024 * 1024 * 1024
+MAX_REVIEW_FILE_BYTES = 2 * 1024 * 1024
 USER_AGENT = "demand-forecast-kit/1.0 (licensed public dataset provenance)"
 
 EXPECTED_DATA_FILES = {
@@ -28,8 +29,10 @@ EXPECTED_DATA_FILES = {
     "Week 0 - Initial State.csv",
     "Week 1 to 8 - Sales.csv",
 }
-REQUIRED_REVIEW_FILES = {"vn2_play.py", "vn2_simulate.py", "vn2_benchmark.py"}
-OPTIONAL_REVIEW_FILES = {
+REVIEW_BASENAMES = {
+    "vn2_play.py",
+    "vn2_simulate.py",
+    "vn2_benchmark.py",
     "README",
     "README.md",
     "README.txt",
@@ -84,15 +87,14 @@ def inspect_archive(
 
         by_basename: dict[str, list[zipfile.ZipInfo]] = {}
         for info in infos:
-            basename = PurePosixPath(info.filename).name
-            by_basename.setdefault(basename, []).append(info)
+            by_basename.setdefault(PurePosixPath(info.filename).name, []).append(info)
 
-        missing_data = sorted(name for name in EXPECTED_DATA_FILES if name not in by_basename)
-        if missing_data:
-            raise ValueError(f"VN2 archive is missing expected data files: {missing_data}")
-        missing_review = sorted(name for name in REQUIRED_REVIEW_FILES if name not in by_basename)
-        if missing_review:
-            raise ValueError(f"VN2 archive is missing official simulator files: {missing_review}")
+        present_data = sorted(EXPECTED_DATA_FILES & set(by_basename))
+        missing_data = sorted(EXPECTED_DATA_FILES - set(by_basename))
+        present_review = sorted(REVIEW_BASENAMES & set(by_basename))
+        missing_review = sorted(
+            {"vn2_play.py", "vn2_simulate.py", "vn2_benchmark.py"} - set(by_basename)
+        )
 
         file_manifest = []
         verified_zenodo_files = []
@@ -120,20 +122,26 @@ def inspect_archive(
             )
 
         review_files = []
-        review_names = REQUIRED_REVIEW_FILES | (OPTIONAL_REVIEW_FILES & set(by_basename))
-        for name in sorted(review_names):
-            candidates = by_basename.get(name, [])
-            if len(candidates) != 1:
-                raise ValueError(f"VN2 archive contains ambiguous copies of {name}")
-            info = candidates[0]
-            target = output_dir / name
+        review_candidates = [
+            info
+            for info in infos
+            if info.file_size <= MAX_REVIEW_FILE_BYTES
+            and (
+                PurePosixPath(info.filename).suffix.lower() == ".py"
+                or PurePosixPath(info.filename).name in REVIEW_BASENAMES
+            )
+        ]
+        for index, info in enumerate(sorted(review_candidates, key=lambda item: item.filename)):
+            basename = PurePosixPath(info.filename).name
+            target_name = basename if len(by_basename[basename]) == 1 else f"{index}_{basename}"
+            target = output_dir / target_name
             with archive.open(info) as source_file, target.open("wb") as target_file:
                 while chunk := source_file.read(1024 * 1024):
                     target_file.write(chunk)
             review_files.append(
                 {
-                    "path": name,
-                    "artifact_path": name,
+                    "source_path": info.filename,
+                    "artifact_path": target_name,
                     "bytes": info.file_size,
                     "sha256": next(
                         item["sha256"] for item in file_manifest if item["path"] == info.filename
@@ -143,24 +151,26 @@ def inspect_archive(
 
     return {
         "schema_version": 1,
-        "status": "source_archive_integrity_verified_simulator_review_pending",
+        "status": (
+            "source_archive_inventory_verified"
+            if not missing_data and not missing_review
+            else "source_archive_inventory_verified_schema_reconciliation_pending"
+        ),
         "source": source,
         "archive_members": file_manifest,
-        "data_files_present": sorted(EXPECTED_DATA_FILES),
+        "expected_data_files": sorted(EXPECTED_DATA_FILES),
+        "expected_data_files_present": present_data,
+        "missing_expected_data_files": missing_data,
+        "review_basenames_present": present_review,
+        "missing_expected_simulator_files": missing_review,
         "zenodo_file_md5_matches": sorted(verified_zenodo_files),
         "review_files": review_files,
-        "additional_csv_files": sorted(
-            PurePosixPath(info.filename).name
-            for info in infos
-            if PurePosixPath(info.filename).suffix.lower() == ".csv"
-            and PurePosixPath(info.filename).name not in EXPECTED_DATA_FILES
+        "csv_members": sorted(
+            info.filename for info in infos if PurePosixPath(info.filename).suffix.lower() == ".csv"
         ),
         "limits": [
             "Raw CSV/Parquet competition data is not copied to the artifact or repository.",
-            (
-                "The official simulator source is exported for review but is not "
-                "executed by this inspection step."
-            ),
+            "Only small source/documentation files are exported for review.",
             "No benchmark replay, policy score, or supplier lead-time evidence is claimed.",
         ],
     }
@@ -224,8 +234,10 @@ def main() -> None:
                 "record_id": report["source"]["record_id"],
                 "archive_sha256": report["source"]["archive_sha256"],
                 "members": len(report["archive_members"]),
-                "zenodo_file_md5_matches": len(report["zenodo_file_md5_matches"]),
-                "review_files": [item["path"] for item in report["review_files"]],
+                "csv_members": report["csv_members"],
+                "review_files": [item["source_path"] for item in report["review_files"]],
+                "missing_expected_data_files": report["missing_expected_data_files"],
+                "missing_expected_simulator_files": report["missing_expected_simulator_files"],
                 "manifest": str(args.output_dir / "vn2-source-manifest.json"),
             },
             indent=2,

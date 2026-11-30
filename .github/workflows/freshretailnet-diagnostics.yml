@@ -4,6 +4,12 @@ name: FreshRetailNet source diagnostics
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "docs/benchmarks/source-diagnostics-trigger.md"
+      - ".github/workflows/freshretailnet-diagnostics.yml"
+      - "scripts/run_freshretailnet_diagnostics.py"
   push:
     branches: ["main"]
     paths:
@@ -13,6 +19,7 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 concurrency:
   group: freshretailnet-diagnostics-${{ github.ref }}
@@ -44,9 +51,23 @@ jobs:
             --output artifacts/freshretailnet-diagnostics.json
 
       - name: Upload diagnostics only
+        id: upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: freshretailnet-stockout-diagnostics
           path: artifacts/freshretailnet-diagnostics.json
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish diagnostics artifact reference to Issue 136
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          REVISION="$(python -c 'import json; from pathlib import Path; print(json.loads(Path("artifacts/freshretailnet-diagnostics.json").read_text())["source"]["revision"])')"
+          TRAIN_ROWS="$(python -c 'import json; from pathlib import Path; print(json.loads(Path("artifacts/freshretailnet-diagnostics.json").read_text())["splits"]["train"]["rows"])')"
+          EVAL_ROWS="$(python -c 'import json; from pathlib import Path; print(json.loads(Path("artifacts/freshretailnet-diagnostics.json").read_text())["splits"]["eval"]["rows"])')"
+          TRAIN_SHA="$(python -c 'import json; from pathlib import Path; print(json.loads(Path("artifacts/freshretailnet-diagnostics.json").read_text())["file_integrity"]["train"]["sha256"])')"
+          EVAL_SHA="$(python -c 'import json; from pathlib import Path; print(json.loads(Path("artifacts/freshretailnet-diagnostics.json").read_text())["file_integrity"]["eval"]["sha256"])')"
+          gh issue comment 136 --repo "$GITHUB_REPOSITORY" --body "FreshRetailNet source diagnostics succeeded. Run: $RUN_URL. Artifact ID: $ARTIFACT_ID. Pinned revision: $REVISION. Train rows: $TRAIN_ROWS. Eval rows: $EVAL_ROWS. Train SHA-256: $TRAIN_SHA. Eval SHA-256: $EVAL_SHA. This verifies source integrity and adapter contract only; latent demand is not reconstructed."
