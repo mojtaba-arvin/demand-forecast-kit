@@ -30,10 +30,11 @@ def validate_expected_counts(expected_counts: Any) -> dict[str, int]:
     """Validate an owner-verified count manifest for the five reconciliation resources."""
     if not isinstance(expected_counts, dict):
         raise ValueError("expected counts manifest must be a JSON object")
-    expected_keys = set(EXPECTED_SNAPSHOT_RESOURCES)
-    actual_keys = set(expected_counts)
-    missing = sorted(expected_keys - actual_keys)
-    extra = sorted(actual_keys - expected_keys)
+    counts = cast(dict[str, Any], expected_counts)
+    expected_keys: set[str] = set(EXPECTED_SNAPSHOT_RESOURCES)
+    actual_keys: set[str] = set(counts)
+    missing: list[str] = sorted(expected_keys - actual_keys)
+    extra: list[str] = sorted(actual_keys - expected_keys)
     if missing or extra:
         details = []
         if missing:
@@ -43,7 +44,7 @@ def validate_expected_counts(expected_counts: Any) -> dict[str, int]:
         raise ValueError("expected counts manifest has " + "; ".join(details))
     normalized: dict[str, int] = {}
     for resource in EXPECTED_SNAPSHOT_RESOURCES:
-        count = expected_counts[resource]
+        count: Any = counts[resource]
         if type(count) is not int or count < 0:
             raise ValueError(f"expected count for {resource} must be a non-negative integer")
         normalized[resource] = count
