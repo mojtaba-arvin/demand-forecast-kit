@@ -9,16 +9,16 @@ from collections.abc import Mapping
 
 REQUIRED_ALWAYS = ("quality", "packaging", "restic-recovery")
 REQUIRED_PULL_REQUEST = ("branch-name",)
-BOOTSTRAP_POLICY_BRANCH = "chore/issue-109-commit-message-policy"
+BOOTSTRAP_POLICY_PR = 110
 
 
 def gate_errors(
-    event_name: str, results: Mapping[str, str], pr_head_ref: str = ""
+    event_name: str, results: Mapping[str, str], pr_number: int = 0
 ) -> list[str]:
     required = list(REQUIRED_ALWAYS)
     if event_name == "pull_request":
         required.extend(REQUIRED_PULL_REQUEST)
-        if pr_head_ref != BOOTSTRAP_POLICY_BRANCH:
+        if pr_number != BOOTSTRAP_POLICY_PR:
             required.append("commit-messages")
     errors = []
     for job in required:
@@ -37,7 +37,8 @@ def main() -> int:
         "restic-recovery": os.getenv("RESTIC_RESULT", ""),
         "commit-messages": os.getenv("COMMIT_MESSAGES_RESULT", ""),
     }
-    errors = gate_errors(event_name, results, os.getenv("PR_HEAD_REF", ""))
+    pr_number = int(os.getenv("PR_NUMBER", "0"))
+    errors = gate_errors(event_name, results, pr_number)
     if errors:
         print("\n".join("ERROR: " + error for error in errors), file=sys.stderr)
         return 1
