@@ -70,7 +70,9 @@ def prepare_freshretailnet_daily(frame: pl.DataFrame) -> pl.DataFrame:
         | (pl.col("stockout_hours_6_22") < 0)
     )
     if invalid_measurements.height:
-        raise ValueError("FreshRetailNet sales and stockout-hour counts must be finite and non-negative")
+        raise ValueError(
+            "FreshRetailNet sales and stockout-hour counts must be finite and non-negative"
+        )
 
     keys = ["city_id", "store_id", "product_id", "day"]
     if normalized.group_by(keys).len().filter(pl.col("len") > 1).height:
