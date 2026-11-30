@@ -616,16 +616,10 @@ class ERPNextClient:
         expected_counts = validate_expected_counts(expected_counts)
 
         first_bins = self.fetch_bin_changes(warehouse_id)
-        first_invoices = self.fetch_sales_invoice_changes(
-            warehouse_id, include_source_counts=True
-        )
-        first_orders = self.fetch_purchase_order_changes(
-            warehouse_id, include_source_counts=True
-        )
+        first_invoices = self.fetch_sales_invoice_changes(warehouse_id, include_source_counts=True)
+        first_orders = self.fetch_purchase_order_changes(warehouse_id, include_source_counts=True)
         bins = self.fetch_bin_changes(warehouse_id)
-        invoices = self.fetch_sales_invoice_changes(
-            warehouse_id, include_source_counts=True
-        )
+        invoices = self.fetch_sales_invoice_changes(warehouse_id, include_source_counts=True)
         purchase_orders = self.fetch_purchase_order_changes(
             warehouse_id, include_source_counts=True
         )
@@ -649,9 +643,7 @@ class ERPNextClient:
         remote_counts = {
             "Bin": len(bins),
             "Sales Invoice": len(invoices),
-            "Sales Invoice Item": sum(
-                int(invoice["_source_line_count"]) for invoice in invoices
-            ),
+            "Sales Invoice Item": sum(int(invoice["_source_line_count"]) for invoice in invoices),
             "Purchase Order": len(purchase_orders),
             "Purchase Order Item": sum(
                 int(order["_source_line_count"]) for order in purchase_orders
