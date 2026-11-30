@@ -45,9 +45,7 @@ def _download(url: str, target: Path, expected_size: int) -> tuple[str, str, int
             md5.update(chunk)
             output.write(chunk)
     if total != expected_size:
-        raise ValueError(
-            f"Zenodo file size mismatch: expected {expected_size}, received {total}"
-        )
+        raise ValueError(f"Zenodo file size mismatch: expected {expected_size}, received {total}")
     return sha256.hexdigest(), md5.hexdigest(), total
 
 
@@ -68,18 +66,14 @@ def build_diagnostics(
         pl.col("day").max().alias("last_day"),
     )
     receipt_checks = normalized.filter(
-        pl.col("last_receipt_day").is_not_null()
-        & pl.col("days_since_receipt").is_not_null()
+        pl.col("last_receipt_day").is_not_null() & pl.col("days_since_receipt").is_not_null()
     ).with_columns(
         (pl.col("day") - pl.col("last_receipt_day"))
         .dt.total_days()
         .alias("calendar_days_since_receipt")
     )
     receipt_matches = int(
-        (
-            receipt_checks["days_since_receipt"]
-            == receipt_checks["calendar_days_since_receipt"]
-        ).sum()
+        (receipt_checks["days_since_receipt"] == receipt_checks["calendar_days_since_receipt"]).sum()
     )
     receipt_comparable = receipt_checks.height
 
@@ -103,47 +97,29 @@ def build_diagnostics(
                 "p90": float(series["rows"].quantile(0.9)),
                 "max": int(series["rows"].max()),
             },
-            "series_with_at_least_180_observed_days": int(
-                (series["observed_days"] >= 180).sum()
-            ),
+            "series_with_at_least_180_observed_days": int((series["observed_days"] >= 180).sum()),
             "explicit_zero_sales_rows": int((normalized["observed_units"] == 0).sum()),
             "negative_sales_rows_preserved": int((normalized["observed_units"] < 0).sum()),
             "zero_on_hand_rows": int((normalized["on_hand"] == 0).sum()),
-            "negative_latest_on_hand_rows_preserved": int(
-                (normalized["latest_on_hand"] < 0).sum()
-            ),
+            "negative_latest_on_hand_rows_preserved": int((normalized["latest_on_hand"] < 0).sum()),
             "audit_anomaly_rows": int(normalized["is_audit_anomaly"].sum()),
             "null_last_receipt_rows": int(normalized["last_receipt_day"].null_count()),
             "return_code_distribution": _distribution(normalized, "return_code"),
-            "stock_status_code_distribution": _distribution(
-                normalized, "stock_status_code"
-            ),
+            "stock_status_code_distribution": _distribution(normalized, "stock_status_code"),
             "sales_type_code_distribution": _distribution(normalized, "sales_type_code"),
             "receipt_age_comparison": {
                 "comparable_rows": receipt_comparable,
                 "exact_calendar_day_matches": receipt_matches,
                 "different_from_calendar_day_delta": receipt_comparable - receipt_matches,
-                "interpretation": (
-                    "Diagnostic only; source inclusive/exclusive day convention "
-                    "is undocumented."
-                ),
+                "interpretation": "Diagnostic only; source inclusive/exclusive day convention is undocumented.",
             },
         },
         "interpretation_limits": [
             "The source does not identify the retailer/operator or collection methodology.",
             "QTY_ON_HAND snapshot timing and STOCK_STATUS code meanings are undocumented.",
-            (
-                "IS_RETURN values are preserved as integer codes; their business "
-                "meanings are undocumented."
-            ),
-            (
-                "Receipt dates and elapsed-day fields are not purchase-order events, "
-                "receipt quantities, or realized supplier lead times."
-            ),
-            (
-                "No lost-sales truth, inventory cost/service result, or supplier "
-                "performance is inferred."
-            ),
+            "IS_RETURN values are preserved as integer codes; their business meanings are undocumented.",
+            "Receipt dates and elapsed-day fields are not purchase-order events, receipt quantities, or realized supplier lead times.",
+            "No lost-sales truth, inventory cost/service result, or supplier performance is inferred.",
             "No global calibration correction is enabled from this source.",
         ],
     }
@@ -151,19 +127,14 @@ def build_diagnostics(
 
 def run(record_id: int, output: Path) -> dict[str, Any]:
     if record_id != ZENODO_RETAIL_RECORD_ID:
-        raise ValueError(
-            f"This diagnostic is pinned to Zenodo record {ZENODO_RETAIL_RECORD_ID}"
-        )
+        raise ValueError(f"This diagnostic is pinned to Zenodo record {ZENODO_RETAIL_RECORD_ID}")
     record = _get_json(f"https://zenodo.org/api/records/{record_id}")
     metadata = record.get("metadata", {})
     license_id = (metadata.get("license") or {}).get("id")
     if license_id != "cc-by-4.0":
         raise ValueError(f"Unexpected Zenodo license: {license_id!r}")
 
-    matches = [
-        item for item in record.get("files", [])
-        if item.get("key") == "sales_txn.parquet"
-    ]
+    matches = [item for item in record.get("files", []) if item.get("key") == "sales_txn.parquet"]
     if len(matches) != 1:
         raise ValueError(f"Expected exactly one sales_txn.parquet, found {len(matches)}")
     entry = matches[0]
