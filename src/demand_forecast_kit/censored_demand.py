@@ -41,12 +41,8 @@ def prepare_freshretailnet_daily(frame: pl.DataFrame) -> pl.DataFrame:
         .cast(pl.String, strict=False)
         .str.strptime(pl.Date, format="%Y-%m-%d", strict=False)
         .alias("day"),
-        pl.col("sale_amount")
-        .cast(pl.Float64, strict=False)
-        .alias("observed_sales_normalized"),
-        pl.col("stock_hour6_22_cnt")
-        .cast(pl.Int64, strict=False)
-        .alias("stockout_hours_6_22"),
+        pl.col("sale_amount").cast(pl.Float64, strict=False).alias("observed_sales_normalized"),
+        pl.col("stock_hour6_22_cnt").cast(pl.Int64, strict=False).alias("stockout_hours_6_22"),
         pl.col("hours_sale"),
         pl.col("hours_stock_status"),
     )
@@ -80,9 +76,7 @@ def prepare_freshretailnet_daily(frame: pl.DataFrame) -> pl.DataFrame:
 
     return (
         normalized.with_columns(
-            pl.concat_str(["city_id", "store_id", "product_id"], separator="::").alias(
-                "series_id"
-            ),
+            pl.concat_str(["city_id", "store_id", "product_id"], separator="::").alias("series_id"),
             (pl.col("stockout_hours_6_22") > 0).alias("stockout_observed"),
         )
         .select(
