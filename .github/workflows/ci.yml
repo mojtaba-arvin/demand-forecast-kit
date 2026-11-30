@@ -266,7 +266,7 @@ jobs:
       - name: Check out trusted base-branch gate evaluator
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          ref: ${{ (github.event.pull_request.number == 110 || github.event.pull_request.number == 112) && github.event.pull_request.head.sha || format('refs/heads/{0}', github.event.pull_request.base.ref) || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && ((github.event.pull_request.number == 110 || github.event.pull_request.number == 112) && github.event.pull_request.head.sha || format('refs/heads/{0}', github.event.pull_request.base.ref)) || github.sha }}
           persist-credentials: false
 
       - name: Require every applicable validation
