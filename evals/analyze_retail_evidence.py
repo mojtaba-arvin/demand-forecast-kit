@@ -78,7 +78,11 @@ def _validate_windows(value: Any) -> dict[str, Any]:
     windows = {name: _date(value.get(name), f"windows.{name}") for name in names}
     purge_days = value.get("purge_days")
     holdout_days = value.get("holdout_days")
-    if isinstance(purge_days, bool) or not isinstance(purge_days, int) or purge_days < max(LEAD_TIMES):
+    if (
+        isinstance(purge_days, bool)
+        or not isinstance(purge_days, int)
+        or purge_days < max(LEAD_TIMES)
+    ):
         raise ValueError("purge_days must cover the maximum evaluated lead time")
     if isinstance(holdout_days, bool) or not isinstance(holdout_days, int) or holdout_days <= 0:
         raise ValueError("holdout_days must be a positive integer")
@@ -185,7 +189,9 @@ def analyze(payload: dict[str, Any]) -> dict[str, Any]:
                 "mean_interval_width": mean(widths),
                 "mean_calibrated_median_bias": mean(calibrated_biases),
                 "mean_baseline_median_bias": mean(baseline_biases),
-                "mean_absolute_calibrated_median_bias": mean(abs(value) for value in calibrated_biases),
+                "mean_absolute_calibrated_median_bias": mean(
+                    abs(value) for value in calibrated_biases
+                ),
                 "mean_absolute_baseline_median_bias": mean(abs(value) for value in baseline_biases),
             }
         )
@@ -254,21 +260,31 @@ def analyze(payload: dict[str, Any]) -> dict[str, Any]:
                         f"per series; requires {MIN_NON_OVERLAPPING_WINDOWS_PER_SERIES}"
                     )
                 if item["p80_coverage_macro_series"] < 0.80:
-                    gate_reasons.append(f"{cohort}/{item['model_id']}/{lead}-day: P80 coverage below 0.80")
+                    gate_reasons.append(
+                        f"{cohort}/{item['model_id']}/{lead}-day: P80 coverage below 0.80"
+                    )
                 if item["p80_coverage_cluster_bootstrap_95ci"][0] < 0.80:
                     gate_reasons.append(
-                        f"{cohort}/{item['model_id']}/{lead}-day: P80 cluster-bootstrap lower bound below 0.80"
+                        f"{cohort}/{item['model_id']}/{lead}-day: P80 cluster-bootstrap "
+                        "lower bound below 0.80"
                     )
                 if item["p80_coverage_series_p10"] < 0.75:
                     gate_reasons.append(
-                        f"{cohort}/{item['model_id']}/{lead}-day: 10th percentile series coverage below 0.75"
+                        f"{cohort}/{item['model_id']}/{lead}-day: 10th percentile series "
+                        "coverage below 0.75"
                     )
 
     gate_reasons.extend(
         [
-            "M5 is one demand-only source; a second independently verified retail source is required",
+            (
+                "M5 is one demand-only source; a second independently verified "
+                "retail source is required"
+            ),
             "M5 contains no observed stock, purchase orders, receipts, or supplier lead times",
-            "M5 inventory positions and policy costs are assumptions, not observed replenishment economics",
+            (
+                "M5 inventory positions and policy costs are assumptions, not "
+                "observed replenishment economics"
+            ),
             "an uncorrected interval-width comparator is not present in this artifact",
         ]
     )
@@ -312,7 +328,10 @@ def analyze(payload: dict[str, Any]) -> dict[str, Any]:
                 "The M5 runner uses a lead-time-sized purge and a final chronological holdout; "
                 "this analyzer verifies those declared date boundaries."
             ),
-            "A 28-day holdout yields few non-overlapping origins and cannot establish independent replication.",
+            (
+                "A 28-day holdout yields few non-overlapping origins and cannot "
+                "establish independent replication."
+            ),
             "Overlapping holdout origins are rejected rather than treated as independent samples.",
             "This analysis does not tune calibration, select models, or enable global correction.",
         ],
