@@ -68,6 +68,7 @@ def _patch_headline_run(baseline_dir: Path) -> dict[str, Any]:
         (
             "                              members: tuple, seed: int):",
             "                              members: tuple, seed: int, recovery: str):",
+        ),
         (
             "raw_train[raw_train['dt'] <= train_end].copy(), 'heuristic_imr')",
             "raw_train[raw_train['dt'] <= train_end].copy(), recovery)",
