@@ -50,8 +50,7 @@ def test_zenodo_diagnostics_use_chronological_train_eval_and_receipt_buckets() -
         "91+",
     }
     train_buckets = {
-        bucket["receipt_recency_bucket"]
-        for bucket in report["train"]["receipt_recency"]["buckets"]
+        bucket["receipt_recency_bucket"] for bucket in report["train"]["receipt_recency"]["buckets"]
     }
     assert train_buckets == expected_buckets
     assert report["train"]["zero_on_hand_snapshot_rows"] > 0
