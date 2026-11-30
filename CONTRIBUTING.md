@@ -64,4 +64,4 @@ Follow the [commit message policy](docs/governance/commit-message-policy.md). In
 
 ## Commit identity and attribution
 
-Read [COMMIT_IDENTITY.md](COMMIT_IDENTITY.md) for the canonical maintainer-directed AI assistance, external human attribution, and genuine automation identity policy. The `Commit identity` PR workflow validates author/committer metadata and co-author trailers; it is not a commit-message style policy.
+Read [COMMIT_IDENTITY.md](COMMIT_IDENTITY.md) for the canonical maintainer-directed AI assistance, external human attribution, and genuine automation identity policy. The `Commit identity` job in the existing CI workflow validates author/committer metadata and co-author trailers and is required by the aggregate `PR gate`; it is separate from the commit-message style policy.
