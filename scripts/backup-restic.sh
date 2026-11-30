@@ -25,7 +25,7 @@ temporary="$(mktemp -d "${TMPDIR:-/var/tmp}/demand-forecast-kit-backup.XXXXXX")"
 archive="$temporary/demand-forecast-kit-state-${timestamp}.tar.gz"
 cleanup() {
   rm -rf "$temporary"
-  docker compose start api worker >/dev/null || true
+  docker compose up -d api worker >/dev/null || true
 }
 trap cleanup EXIT
 
@@ -34,7 +34,7 @@ tar -czf "$archive" -C state .
 restic backup "$archive" --tag demand-forecast-kit
 
 # Restore service availability before repository verification and retention work.
-docker compose start api worker
+docker compose up -d api worker
 trap - EXIT
 rm -rf "$temporary"
 
