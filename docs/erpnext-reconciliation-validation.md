@@ -93,7 +93,7 @@ Count using the connector's exact query scope:
 - `Purchase Order`: all site-wide headers with `docstatus in [1, 2]` (the connector does not apply a warehouse filter to headers).
 - `Purchase Order Item`: raw child rows for submitted Purchase Order parents, filtered to the target warehouse.
 
-The child-row counts are captured before the connector aggregates duplicate item codes into local per-SKU lines. The manifest must be produced through an independent owner/Administrator read path, not by the restricted integration identity whose visibility is being tested.
+The child-row counts are captured before the connector aggregates duplicate item codes into local per-SKU lines. The manifest must be produced through an independent owner/Administrator read path, not by the restricted integration identity whose visibility is being tested. Record its digest with `sha256sum /secure/path/expected-counts.json` and include the digest in the redacted report.
 
 ## Controlled test matrix
 
@@ -134,6 +134,7 @@ demand-forecast-erpnext-reconcile \
   --tenant-id erpnext-issue-73 \
   --warehouse-id <synthetic-warehouse-id> \
   --page-size 2 \
+  --expected-counts-file /secure/path/expected-counts.json \
   --confirm-full-snapshot
 ```
 
