@@ -35,7 +35,7 @@ HEADER = re.compile(
     r"^(?P<type>[a-z][a-z0-9-]*)(?:\((?P<scope>[a-z0-9]+(?:-[a-z0-9]+)*)\))?"
     r"(?P<breaking>!)?: (?P<summary>\S.*)$"
 )
-MERGE_SUBJECT = re.compile(r"^Merge pull request #[0-9]+ from [A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+MERGE_SUBJECT = re.compile(r"^Merge pull request #[0-9]+ from [A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$")
 BREAKING_FOOTER = "BREAKING CHANGE:"
 API_ROOT = "https://api.github.com"
 
