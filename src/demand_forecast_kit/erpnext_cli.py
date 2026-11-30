@@ -7,7 +7,7 @@ import json
 import os
 from pathlib import Path
 
-from demand_forecast_kit.erpnext import ERPNextClient
+from demand_forecast_kit.erpnext import ERPNextClient, validate_expected_counts
 from demand_forecast_kit.operations import OperationalStore
 
 
@@ -18,6 +18,12 @@ def main() -> None:
     parser.add_argument("--warehouse-id", required=True)
     parser.add_argument("--timeout", type=float, default=20.0)
     parser.add_argument("--page-size", type=int, default=500)
+    parser.add_argument(
+        "--expected-counts-file",
+        type=Path,
+        required=True,
+        help="owner-verified JSON counts for Bin, Sales Invoice, Sales Invoice Item, Purchase Order, and Purchase Order Item",
+    )
     parser.add_argument(
         "--confirm-full-snapshot",
         action="store_true",
@@ -37,6 +43,12 @@ def main() -> None:
     args = parser.parse_args()
     if not args.confirm_full_snapshot:
         parser.error("--confirm-full-snapshot is required for destructive local reconciliation")
+    try:
+        expected_counts = validate_expected_counts(
+            json.loads(args.expected_counts_file.read_text(encoding="utf-8"))
+        )
+    except (OSError, ValueError) as error:
+        parser.error(f"invalid owner-verified expected-counts manifest: {error}")
 
     required_environment = (
         "DEMAND_FORECAST_ERPNEXT_URL",
@@ -59,6 +71,7 @@ def main() -> None:
         store,
         args.tenant_id,
         args.warehouse_id,
+        expected_counts=expected_counts,
         allow_empty_snapshot=args.allow_empty_snapshot,
     )
     print(json.dumps(result, sort_keys=True))
