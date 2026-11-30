@@ -623,7 +623,9 @@ class ERPNextClient:
             warehouse_id, include_source_counts=True
         )
         bins = self.fetch_bin_changes(warehouse_id)
-        invoices = self.fetch_sales_invoice_changes(warehouse_id, include_source_counts=True)
+        invoices = self.fetch_sales_invoice_changes(
+            warehouse_id, include_source_counts=True
+        )
         purchase_orders = self.fetch_purchase_order_changes(
             warehouse_id, include_source_counts=True
         )
@@ -647,12 +649,19 @@ class ERPNextClient:
         remote_counts = {
             "Bin": len(bins),
             "Sales Invoice": len(invoices),
-            "Sales Invoice Item": sum(int(invoice["_source_line_count"]) for invoice in invoices),
+            "Sales Invoice Item": sum(
+                int(invoice["_source_line_count"]) for invoice in invoices
+            ),
             "Purchase Order": len(purchase_orders),
-            "Purchase Order Item": sum(int(order["_source_line_count"]) for order in purchase_orders),
+            "Purchase Order Item": sum(
+                int(order["_source_line_count"]) for order in purchase_orders
+            ),
         }
         mismatches = [
-            f"{resource}: expected {expected_counts[resource]}, observed {remote_counts[resource]}"
+            (
+                f"{resource}: expected {expected_counts[resource]}, "
+                f"observed {remote_counts[resource]}"
+            )
             for resource in EXPECTED_SNAPSHOT_RESOURCES
             if expected_counts[resource] != remote_counts[resource]
         ]
