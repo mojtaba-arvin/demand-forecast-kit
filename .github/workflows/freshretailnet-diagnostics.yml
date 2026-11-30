@@ -1,0 +1,52 @@
+# SPDX-FileCopyrightText: 2026 Mojtaba Arvin
+# SPDX-License-Identifier: MIT
+name: FreshRetailNet source diagnostics
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main"]
+    paths:
+      - ".github/workflows/freshretailnet-diagnostics.yml"
+      - "scripts/run_freshretailnet_diagnostics.py"
+      - "src/demand_forecast_kit/censored_demand.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: freshretailnet-diagnostics-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  inspect-and-adapt:
+    name: Verify pinned source and hourly stockout contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install package
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install .
+
+      - name: Download pinned train/eval files, verify hashes, and run adapter
+        run: |
+          python scripts/run_freshretailnet_diagnostics.py \
+            --output artifacts/freshretailnet-diagnostics.json
+
+      - name: Upload diagnostics only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: freshretailnet-stockout-diagnostics
+          path: artifacts/freshretailnet-diagnostics.json
+          if-no-files-found: error
+          retention-days: 30
