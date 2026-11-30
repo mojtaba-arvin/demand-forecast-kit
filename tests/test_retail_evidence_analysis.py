@@ -15,6 +15,19 @@ def artifact() -> dict:
     return {
         "benchmark": "m5-walmart-prequential-lead-time-and-chronological-demand-holdout",
         "configuration": {"global_calibration_correction_enabled": False},
+        "windows": {
+            "history_start": "2026-01-01",
+            "calibration_start": "2026-06-30",
+            "calibration_end": "2026-10-01",
+            "training_end": "2026-10-01",
+            "purge_start": "2026-10-02",
+            "purge_end": "2026-10-15",
+            "purge_days": 14,
+            "holdout_start": "2026-10-16",
+            "holdout_end": "2026-11-12",
+            "holdout_days": 28,
+        },
+        "cohort_counts": {"dense": 2, "intermittent": 0, "very-intermittent": 0},
         "training_model_summaries": [{"cohort": "dense", "interval_coverages": {"0.8": 0.7}}],
         "holdout_policy_results": [{"policy": "baseline", "total_cost": 12.0}],
         "holdout_inventory_scenarios": [
@@ -54,6 +67,9 @@ def test_metrics_are_separated_and_clustered() -> None:
     assert metrics["p80_coverage_macro_series"] == 0.5
     assert metrics["mean_cumulative_interval_width"] == 7.5
     assert metrics["mean_baseline_median_bias_actual_minus_forecast"] == 4.5
+    assert metrics["mean_calibrated_median_bias_actual_minus_forecast"] == 4.5
+    assert report["global_correction_gate"]["decision"] == "NO_GO"
+    assert report["global_correction_gate"]["eligible"] is False
     assert len(metrics["p80_coverage_cluster_bootstrap_95ci"]) == 2
 
 
@@ -105,4 +121,39 @@ def test_boolean_and_non_finite_demand_values_are_rejected() -> None:
     payload["holdout_inventory_scenarios"][0]["baseline_median_demand"] = float("inf")
 
     with pytest.raises(ValueError, match="must be finite"):
+        analyze(payload)
+
+
+
+def test_unknown_cohort_is_rejected() -> None:
+    payload = artifact()
+    payload["holdout_inventory_scenarios"][0]["cohort"] = "unknown"
+    with pytest.raises(ValueError, match="unknown retail cohort"):
+        analyze(payload)
+
+
+def test_overlapping_holdout_origins_are_rejected() -> None:
+    payload = artifact()
+    payload["holdout_inventory_scenarios"].append(
+        {
+            **payload["holdout_inventory_scenarios"][0],
+            "forecast_origin": "2026-10-20",
+            "series_id": "a",
+        }
+    )
+    with pytest.raises(ValueError, match="overlapping holdout origins"):
+        analyze(payload)
+
+
+def test_missing_lead_time_purge_is_rejected() -> None:
+    payload = artifact()
+    payload["windows"]["purge_days"] = 7
+    with pytest.raises(ValueError, match="purge_days must cover"):
+        analyze(payload)
+
+
+def test_non_chronological_windows_are_rejected() -> None:
+    payload = artifact()
+    payload["windows"]["purge_start"] = "2026-10-01"
+    with pytest.raises(ValueError, match="not chronological"):
         analyze(payload)
