@@ -49,3 +49,12 @@ rather than treating a successful upload as proof of repository integrity.
   enables the systemd timer on the target host, and records a successful
   restore onto a separate clean host with API readiness and tenant-scoped
   worker smoke checks.
+
+## CI validation dependency
+
+The repository's commit-message policy job checks out its validator from the
+trusted PR base branch, not from the proposed head. Therefore the validator
+bootstrap change must already be merged to the base branch before dependent
+pull requests can pass the aggregate gate. This preserves the trusted-code
+boundary and must not be worked around by executing validator code from an
+untrusted pull-request head.
