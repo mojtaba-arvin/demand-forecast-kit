@@ -62,3 +62,28 @@ A full-chain benchmark must have rights-cleared original data, stable SKU-locati
 ## Outcome
 
 Sixteen distinct records across UCI, Kaggle, Mendeley, Zenodo, SupChains, dunnhumby, academic publishers/repositories and MIT CTL have been assessed. **No publicly accessible, rights-cleared source currently proves the complete observed sales + on-hand + PO + physical receipt + supplier realized lead-time chain required by #120.** Keep #120 and #75 open; keep global calibration correction disabled. Mendeley and Zenodo Jimmy Smith records are not independent replication until provenance and row overlap are resolved.
+
+
+## Rights and real-data availability cross-check
+
+The classifications below distinguish an underlying real-world dataset from an openly reusable dataset. A competition download or a public landing page is not, by itself, an open redistribution licence.
+
+| Candidates | Real/synthetic assessment | Access and rights status |
+|---|---|---|
+| #1 Mendeley | Publisher describes records from a retail business; underlying collection provenance is not independently documented. | Public V1 download; CC BY 4.0 stated by publisher. Keep attribution and version/hash manifest. |
+| #2 Zenodo | Source is attributed to a retail business; operator and collection method undisclosed. | Public V1 files; Zenodo metadata says CC BY 4.0. No methodology/data dictionary. |
+| #3 VN2 | Organizer identifies real anonymized retailer history, with challenge/simulator layers around it. | Public organizer archive; CC BY 4.0 source metadata. Use the organizer archive and cite; simulator assumptions remain separate from observations. |
+| #4 Rekik et al. | Real participating grocery retailer data as described by the paper. | Raw supporting data explicitly not publicly shared because participants did not consent; no public redistribution licence. |
+| #5 Shanghai dissertation | Real archival retailer/DC operational records as described by the dissertation. | Dissertation is public; raw operational files are not deposited. Access and reuse permission unknown; inquiry tracked in #172. |
+| #6 M5 | Real Walmart sales history used in a forecasting competition. | Files are available under Kaggle competition terms; do not assume CC/public-domain redistribution. |
+| #7 Favorita | Real Corporación Favorita store/item sales. | Files are available under Kaggle competition terms; no observed inventory fields in the documented schema. |
+| #8–#9 UCI Online Retail / II | Real transaction records from the same UK online retailer. | UCI records state CC BY 4.0. The two releases are one retailer lineage, not independent sources. |
+| #10 dunnhumby Complete Journey | Retailer household transaction extract described as real purchases over two years. | Public source page/user guide exists; exact current reuse/redistribution terms must be checked before copying or CI use. No licence claim made here. |
+| #11 Instacart | Anonymized order/basket history from the real Instacart service. | Kaggle competition download/terms; not treated as an open redistribution licence. |
+| #12 Retailrocket | E-commerce event dataset presented as real-world interaction logs. | Public Kaggle dataset record; exact licence/redistribution terms not verified in this assessment. |
+| #13 Rossmann | Real daily sales from 1,115 Rossmann stores. | Kaggle competition files are subject to competition rules; not treated as CC-licensed. |
+| #14 H&M | Real customer/article transaction history from H&M. | Kaggle competition files are subject to competition rules; no public redistribution permission assumed. |
+| #15 MIT CTL capstone | Thesis reports collected operational data; source company/records are real per report. | Thesis is public, underlying data rights and download access are unknown. Do not treat thesis tables as downloadable data. |
+| #16 EJOR inventory study | Real international fashion retailer inventory records as described in the paper. | Article abstract is public; raw data download and reuse rights not established. |
+
+No candidate is labelled synthetic as a usable empirical source. The synthetic procurement and shelf-restocking datasets discovered during broad web search were deliberately excluded from the empirical shortlist: they can support software fixtures or sensitivity simulations only, never #120/#75 evidence.
