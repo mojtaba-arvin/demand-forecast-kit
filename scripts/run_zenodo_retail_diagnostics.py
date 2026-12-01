@@ -317,8 +317,29 @@ def run(record_id: int, output: Path) -> dict[str, Any]:
                 "doi": ZENODO_RETAIL_DOI,
                 "title": metadata.get("title"),
                 "description": metadata.get("description"),
+                "creators": [
+                    {
+                        "name": creator.get("name"),
+                        "affiliation": creator.get("affiliation"),
+                        "orcid": creator.get("orcid"),
+                    }
+                    for creator in metadata.get("creators", [])
+                ],
+                "publication_date": metadata.get("publication_date"),
+                "version": metadata.get("version"),
                 "license": license_id,
+                "record_created": record.get("created"),
                 "record_updated": record.get("updated"),
+                "record_files": [
+                    {
+                        "key": item.get("key"),
+                        "size": item.get("size"),
+                        "checksum": item.get("checksum"),
+                        "type": item.get("type"),
+                        "mimetype": item.get("mimetype"),
+                    }
+                    for item in record.get("files", [])
+                ],
                 "file": entry["key"],
             },
             {

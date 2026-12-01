@@ -4,7 +4,21 @@
 # Zenodo apparel stock and receipt-recency diagnostics
 
 **Related issue:** [#140](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/140)  
-**Evidence status:** protocol only. No raw file acquisition, local checksum, source-to-mirror comparison, adapter execution, or benchmark result is claimed.
+**Evidence status:** descriptive source diagnostics completed on the original Zenodo file; original-source business semantics remain partly undocumented. See the [source-lineage and field-semantics audit](zenodo-apparel-source-lineage.md).
+
+
+
+## Current evidence (2026-12-01)
+
+The [Zenodo diagnostics workflow](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/46499647627) completed successfully and uploaded artifact `zenodo-retail-stock-diagnostics` (ID `15416221782`). It downloaded the original `sales_txn.parquet`, verified the publisher's MD5 and the pinned SHA-256, and ran the adapter plus chronological receipt-recency diagnostics.
+
+- 491,857 rows, 25 source columns, 851 store-product series, 29 stores, 338 products, and 842 observed dates (2023-12-31 to 2026-04-20).
+- Chronological 70/30 split: 378,203 training rows over 589 dates and 113,654 evaluation rows over 253 dates, beginning 2025-08-11.
+- 603 series meet both the 180-training-day and 30-evaluation-day minimums.
+- All 410,790 rows with comparable receipt-date/elapsed-day values match the simple calendar-day difference. This is arithmetic consistency only, not proof of a physical receipt event.
+- Return, stock-status, sales-type, anomaly, zero-stock, and negative latest-on-hand values remain explicitly preserved/descriptive.
+
+These diagnostics do not validate inventory snapshot timing, return semantics, status-code meanings, stockout censoring, PO/receipt event history, or realized supplier lead times. This dataset remains supplementary and does not satisfy #120 or #75. Global calibration correction remains disabled.
 
 ## Purpose and limits
 
