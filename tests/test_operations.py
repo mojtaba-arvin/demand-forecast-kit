@@ -1,4 +1,7 @@
+import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from threading import Barrier
 
 import pytest
 
@@ -13,6 +16,64 @@ def store(tmp_path) -> OperationalStore:
 
 def create_warehouse(store: OperationalStore, tenant: str = "tenant-a") -> None:
     store.create_warehouse(tenant, "WH-1", "Main warehouse", "main")
+
+
+def test_concurrent_initialization_serializes_legacy_schema_migrations(tmp_path) -> None:
+    database = tmp_path / "legacy-operations.sqlite"
+    with sqlite3.connect(database) as db:
+        db.executescript(
+            """
+            CREATE TABLE inventory_snapshots (
+                tenant_id TEXT, warehouse_id TEXT, sku_id TEXT, quantity REAL,
+                reserved REAL, as_of TEXT, source TEXT
+            );
+            CREATE TABLE retraining_requests (
+                request_id TEXT, tenant_id TEXT, warehouse_id TEXT, sku_id TEXT,
+                model_id TEXT, model_version TEXT, reason TEXT, status TEXT,
+                created_at TEXT, updated_at TEXT
+            );
+            CREATE TABLE scheduled_jobs (
+                tenant_id TEXT, job_id TEXT, job_type TEXT, payload_json TEXT,
+                interval_seconds INTEGER, next_run_at TEXT, last_run_at TEXT,
+                lease_until TEXT, enabled INTEGER, created_at TEXT
+            );
+            CREATE TABLE purchase_orders (
+                tenant_id TEXT, order_id TEXT, supplier_id TEXT, warehouse_id TEXT,
+                status TEXT, expected_at TEXT, created_at TEXT, updated_at TEXT,
+                PRIMARY KEY (tenant_id, order_id)
+            );
+            CREATE TABLE erpnext_sales_invoice_state (
+                tenant_id TEXT, warehouse_id TEXT, invoice_id TEXT,
+                posting_date TEXT, docstatus INTEGER, modified_at TEXT,
+                PRIMARY KEY (tenant_id, warehouse_id, invoice_id)
+            );
+            """
+        )
+
+    workers = 8
+    barrier = Barrier(workers)
+
+    def initialize(_: int) -> OperationalStore:
+        barrier.wait(timeout=10)
+        return OperationalStore(database)
+
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        stores = list(executor.map(initialize, range(workers)))
+
+    assert len(stores) == workers
+    with sqlite3.connect(database) as db:
+        expected_columns = {
+            "inventory_snapshots": "backorders",
+            "retraining_requests": "claim_token",
+            "scheduled_jobs": "lease_token",
+            "purchase_orders": "source_modified_at",
+            "erpnext_sales_invoice_state": "source_inactive",
+        }
+        for table, expected_column in expected_columns.items():
+            columns = {
+                str(row[1]) for row in db.execute(f"PRAGMA table_info({table})")
+            }
+            assert expected_column in columns
 
 
 def test_warehouse_and_inventory_are_tenant_scoped(store: OperationalStore) -> None:
