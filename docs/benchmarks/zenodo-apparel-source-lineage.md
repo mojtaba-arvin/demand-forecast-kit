@@ -25,7 +25,7 @@ The reproducible [Zenodo retail diagnostics run](https://github.com/mojtaba-arvi
 
 The [LemeBase source card](https://huggingface.co/datasets/LemeBase/retail-forecasting-hackathon) attributes the Zenodo record to Jimmy Smith and quotes the CC BY 4.0 licence. The licence identifier is independently read from the Zenodo API by the workflow. The public source description does not identify the retailer/operator or explain the collection methodology.
 
-The diagnostics workflow currently selects and verifies the single `sales_txn.parquet` file used by the adapter. Its published artifact does **not** yet preserve every entry in the Zenodo record's complete file inventory, creator metadata, publication date, or version. Those metadata fields must not be inferred from the mirror. The next workflow revision adds the record-level metadata and complete file inventory to the JSON evidence artifact.
+The diagnostics workflow selects and verifies the `sales_txn.parquet` file used by the adapter. A follow-up change on the Issue #169 branch now adds Zenodo creator metadata, publication date, version, record creation/update timestamps, and the complete record file inventory (key, size, checksum, type, and MIME type) to the JSON evidence artifact. That metadata extension still requires its PR workflow run to verify the resulting values; no missing field is inferred from the mirror.
 
 ## Mirror lineage
 
