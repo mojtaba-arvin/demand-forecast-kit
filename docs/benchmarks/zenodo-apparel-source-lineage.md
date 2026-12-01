@@ -14,18 +14,20 @@ The reproducible [Zenodo retail diagnostics run](https://github.com/mojtaba-arvi
 | Publisher record | [Zenodo record 19784493](https://zenodo.org/records/19784493) |
 | DOI | [10.5281/zenodo.19784493](https://doi.org/10.5281/zenodo.19784493) |
 | Record title | Retail Transactions and Stocks Data |
-| Record description | A retail transactions dataset with inventory levels, described as ML-ready for demand prediction and SKU management |
-| Record licence identifier | `cc-by-4.0` (read from the Zenodo API response) |
+| Creator | Smith, Jimmy (Zenodo API response) |
+| Publication date | 2024-03-28 |
+| Record version | Not supplied in the Zenodo API metadata |
+| Record created | 2026-04-26T08:09:25.292273+00:00 |
 | Record updated | 2026-04-29T13:46:07.073941+00:00 |
+| Record licence identifier | `cc-by-4.0` (read from the Zenodo API response) |
 | Selected source file | `sales_txn.parquet` |
-| File size | 8,040,154 bytes |
-| Published Zenodo MD5 | Verified by the workflow against the downloaded bytes |
-| Independently computed SHA-256 | `bed632b98325d8c5f9c16a489cc2d5841d1e3e31a6977401662133b778f9e22e` |
-| Source shape | 491,857 rows × 25 columns |
+| Selected file size | 8,040,154 bytes |
+| Selected file published MD5 | `dcf18a0112798694be9263c78cad6cdd` (downloaded bytes verified) |
+| Selected file SHA-256 | `bed632b98325d8c5f9c16a489cc2d5841d1e3e31a6977401662133b778f9e22e` (independently computed and pinned) |
+| CSV file inventory entry | `sales_txn.csv`, 104,838,674 bytes, published MD5 `2b9202fe0c7659be042db9f3abbbdfe9` (inventory metadata only; CSV bytes not downloaded by this workflow) |
+| Source shape (selected Parquet) | 491,857 rows × 25 columns |
 
-The [LemeBase source card](https://huggingface.co/datasets/LemeBase/retail-forecasting-hackathon) attributes the Zenodo record to Jimmy Smith and quotes the CC BY 4.0 licence. The licence identifier is independently read from the Zenodo API by the workflow. The public source description does not identify the retailer/operator or explain the collection methodology.
-
-The diagnostics workflow selects and verifies the `sales_txn.parquet` file used by the adapter. A follow-up change on the Issue #169 branch now adds Zenodo creator metadata, publication date, version, record creation/update timestamps, and the complete record file inventory (key, size, checksum, type, and MIME type) to the JSON evidence artifact. That metadata extension still requires its PR workflow run to verify the resulting values; no missing field is inferred from the mirror.
+The Zenodo API metadata and complete record file inventory are now preserved in [PR workflow run #46645265500](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/46645265500), artifact ID `15486293651`. The workflow independently verified the selected Parquet bytes against the publisher MD5 and the pinned SHA-256. It did not download the CSV, so the CSV size/checksum above are publisher inventory metadata only. The public source description does not identify the retailer/operator or explain the collection methodology.
 
 ## Mirror lineage
 
