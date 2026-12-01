@@ -1,7 +1,7 @@
 # Project roadmap and milestone status
 
-**Status date:** 2026-11-26  
-**Status baseline:** main after PRs #87 and #88; latest verified delivery is recorded below.
+**Status date:** 2026-12-01  
+**Status baseline:** `main` at `73bab42b24abf351241ee8bb671f82d5b548dbfa` (PR #179). Latest verified implementation and evidence status is recorded below.
 
 This document records implementation boundaries and the next engineering priorities.
 A feature is not considered production-ready merely because its unit tests pass.
@@ -11,13 +11,25 @@ A feature is not considered production-ready merely because its unit tests pass.
 | Area | Status | Verified scope and remaining boundary |
 | --- | --- | --- |
 | Forecasting and rolling-origin evaluation | Implemented | Quantile contracts, baseline/statistical/optional ML adapters, chronological evaluation, leakage-aware model routing, deterministic evaluation artifacts. No universal accuracy claim. |
-| Lead-time calibration and inventory evaluation | Implemented, independent stock-aware evidence in progress | Same-series/model residual-path calibration, prequential diagnostics, and chronological holdout experiments. UCI Online Retail II adds 60 SKUs and 68 prequential origins per series, but is the same retailer as the original UCI dataset. PR #86 adds M5 7/14-day prequential calibration and a final 28-day demand holdout; its policy simulation uses synthetic stock/cost assumptions because M5 has no inventory or receipt history. The dataset-selection protocol now prioritizes original Zenodo apparel stock-aware data, with VN2 as a complementary inventory stress test. Mendeley and Zenodo share a title and attributed author in the public catalogue; their independence/overlap is unproven and they must not be counted as separate retailers. No global correction is enabled. |
+| Lead-time calibration and inventory evaluation | Implemented; independent retail evidence remains NO-GO | M5 leakage-safe calibration/holdout protocol and explicit machine-readable NO-GO gate are on `main` (PR #107). Zenodo #140 has a reproducible adapter, verified source-file integrity and descriptive diagnostics; unresolved business semantics are isolated in #180. Mendeley original-file qualification is #175. The 16-source candidate register is merged (PR #179). No candidate proves rights-cleared observed sales + on-hand + PO + physical receipt + supplier realized lead time. Keep #120/#75 open and global correction disabled. |
 | Model selection and version routing | Implemented | Per-SKU out-of-sample ranking, minimum evidence, strict forecast-origin checks, exact (model_id, model_version) adapter resolution, and explicit fallback. |
 | Operational API and local persistence | Alpha / supported single-host deployment in progress | Tenant-scoped API, SQLite operational store, durable scheduler, lease fencing, model-health monitoring, retraining queue, local online backup/restore CLI, API readiness probes, tenant-scoped worker heartbeat/status, Docker Compose API/worker profile, encrypted Restic off-host backup/retention scripts, daily systemd timer, Compose validation, and encrypted local Restic round-trip CI. Worker SIGTERM drain and authenticated post-restore API/heartbeat smoke checks are implemented. An independent-host restore drill and real off-host/systemd validation remain external acceptance work. |
-| ERPNext integration | Implemented, read-only incremental + explicit full reconciliation | Independent tenant/warehouse/resource watermarks, bounded overlap, idempotent Bin/Invoice/Purchase Order replay, invoice edit/cancellation reconciliation, stale-source fencing, and operator-triggered double-snapshot reconciliation for hard deletes. Full reconciliation preserves newer manual stock and tombstones deleted invoice/PO state; live ERPNext validation remains deployment-specific. |
+| ERPNext integration | Implemented, read-only; live acceptance pending | Independent tenant/warehouse/resource watermarks, bounded overlap, idempotent Bin/Invoice/Purchase Order replay, invoice edit/cancellation reconciliation, stale-source fencing, and operator-triggered double-snapshot reconciliation for hard deletes are merged. Disposable-site provisioning is #121; live validation is #73. |
 | Model lifecycle and artifact persistence | Partial | Monitoring, retraining queue, stale-claim fencing, atomic baseline completion, and a content-addressed persistent ModelArtifactRegistry with explicit activation/rollback are implemented. OperationalWorker supports opt-in exact-active-version resolution through explicitly registered media-type loaders; the CLI does not dynamically import plugins. No built-in model-specific trainer is assumed. |
 | Replenishment policy lifecycle | Implemented, opt-in single-host control plane | Tenant-scoped immutable Newsvendor definitions, SHA-256 identity, CAS activation, explicit rollback, append-only history, and worker enforcement/audit are implemented. Policy ranking remains advisory; no automatic promotion. SQLite is single-host. |
-| Performance regression calibration | Deferred | Issue #31 remains open. The fixed Linux x64 self-hosted runner is not a prerequisite for feature development or empirical forecast evaluation; defer the hardware-specific variance study and regression gate until a suitable external host is available. Do not infer performance targets from GitHub-hosted runner timings. |
+| Performance regression calibration | Harness implemented; hardware calibration deferred | PR #118 adds repeated samples, runner identity/environment provenance and per-workload dispersion. #31 remains open only for calibration/gate activation; #123 tracks the dedicated Linux x64 runner and ten independent runs. Do not substitute GitHub-hosted timings or enable an uncalibrated gate. |
+
+## Current execution waves (2026-12-01)
+
+Before this roadmap update, the repository had **no open implementation pull requests and no issue-specific remote branches**; only `main` was present. Previously merged implementation branches have been consolidated. This documentation change is tracked separately in PR #183. The following waves are independent at the workstream level:
+
+| Wave | Parallel work | Dependency / exit condition |
+| --- | --- | --- |
+| A — empirical retail evidence | #175 (Mendeley original files), #172 (Shanghai archive access), #181 (MIT CTL data access), #182 (grocery research-data access), #180 (Zenodo publisher semantics) | Each lead can progress independently. #120 is the parent acceptance gate; #75 remains NO-GO until a rights-cleared independent dataset meets its full observed-stock/PO/receipt/lead-time and chronology criteria. |
+| B — deployment acceptance | #121 (disposable ERPNext site) and #122 (off-host backup + clean-host restore) | #121 supplies the environment for #73; #122 supplies the real recovery evidence for #74. These are separate deployment exercises. |
+| C — performance acceptance | #123 (reference runner + ten runs) | Supplies the fixed-environment artifacts needed by #31. Keep enforcement disabled until variance supports a justified threshold. |
+
+No implementation-only PR is currently waiting to merge. Do not close evidence issues from merged code, simulated fixtures, public thesis descriptions, or unverified contact routes. If an access lead has no legitimate contact route or the owner declines, record that outcome and close only that lead under its explicit fallback criteria; do not weaken #120/#75.
 
 ## Non-negotiable correctness boundaries
 
@@ -40,6 +52,14 @@ A feature is not considered production-ready merely because its unit tests pass.
 See [versioned replenishment policies](policy-lifecycle.md) for validation, activation, rollback, and worker enforcement. See the [retail dataset selection protocol](benchmarks/retail-dataset-selection.md), [UCI retail benchmark](benchmarks/uci-online-retail.md), and [independent electricity benchmark](benchmarks/uci-electricity-load.md) for dataset-specific protocols and evidence.
 
 ## Recent verified delivery
+
+- PR #106: supported single-host deployment/recovery implementation and local verification; live off-host recovery remains #122.
+- PR #107: leakage-safe retail evaluation protocol and explicit NO-GO gate; independent evidence remains #120/#75.
+- PR #113: fail-closed ERPNext full-snapshot reconciliation; live acceptance remains #121/#73.
+- PR #118: repeated benchmark samples and environment/dispersion provenance; external calibration remains #123/#31.
+- PR #171: Zenodo source-lineage/unknowns audit; unresolved semantics are tracked in #180.
+- PR #178: serialized concurrent SQLite schema migrations for #176.
+- PR #179: 16-source retail dataset candidate register; #173 is closed.
 
 - PR #49: retraining claim fencing and atomic baseline completion.
 - PR #50: ERPNext warehouse/Bin pagination.
