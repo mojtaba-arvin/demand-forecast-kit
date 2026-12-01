@@ -53,6 +53,7 @@ class OperationalStore:
         with self._connect() as db:
             db.executescript(
                 """
+                BEGIN IMMEDIATE;
                 CREATE TABLE IF NOT EXISTS warehouses (
                     tenant_id TEXT NOT NULL, warehouse_id TEXT NOT NULL,
                     name TEXT NOT NULL, location_code TEXT NOT NULL,
