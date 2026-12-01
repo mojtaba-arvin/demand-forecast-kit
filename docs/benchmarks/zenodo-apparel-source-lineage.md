@@ -35,9 +35,11 @@ The [LemeBase retail-forecasting-hackathon card](https://huggingface.co/datasets
 
 This is a third-party mirror statement, not an independently performed byte-for-byte comparison between the Zenodo file and a downloaded mirror copy. The separate [LemeBase attribution manifest](https://huggingface.co/datasets/LemeBase/hackathon-retail-sets/blob/main/ATTRIBUTION.md) contains collection-wide transformation notes; those notes must not be applied to this Zenodo subset where the specific dataset card says the original Parquet file was copied unchanged. The mirror revision and a direct mirror checksum comparison are not part of the current diagnostics artifact.
 
+The separate `LemeBase/hackathon-retail-sets` collection and its Set C schema must not be silently treated as the same artifact as the direct-source `LemeBase/retail-forecasting-hackathon` card. The available attribution manifest describes collection-level transformations, but the inspected evidence does not provide a pinned Set C revision plus a per-file lineage/hash proving that Set C `daily.parquet` is a transformed copy of Zenodo `sales_txn.parquet`. Consequently, this audit does **not** claim a verified original-to-Set-C column mapping or a complete Set C transformation/drop inventory. The field table below maps only the original Zenodo 25-column file to this repository's adapter. Set C lineage remains unknown until its exact file-level source mapping is evidenced.
+
 ## Field lineage and semantic status
 
-The adapter maps the original source column names to normalized names. These are name/type-preserving transformations for analysis, **not business-semantic validation**.
+The adapter maps the original source column names to normalized names using deterministic parsing and numeric/boolean casts. These are implementation-level normalization steps, **not business-semantic validation**.
 
 | Original Zenodo field | Adapter field | What is established | What remains unknown |
 | --- | --- | --- | --- |
@@ -83,4 +85,4 @@ The source is suitable only for supplementary observed-field and receipt-recency
 
 ## Closure boundary
 
-This audit is complete as a provenance/unknown-semantics record: source record identity, the selected file's licence/checksum, the adapter's field mapping, the available mirror statement, and every unresolved business-semantic field are recorded. It does **not** claim that the unknown fields have been verified. Reopen or extend this audit only when original publisher documentation or a documented publisher response supplies those definitions, or when a direct mirror comparison is performed.
+This audit records the primary-source identity, licence, complete record file inventory, selected-file checksum, adapter mapping, available direct-source mirror statement, and unresolved business semantics. It does **not** verify the Set C file-level lineage, the mirror bytes, or unknown business fields. Reopen or extend the audit when the exact Set C revision/file mapping, a direct mirror comparison, or original publisher documentation/documented response becomes available.
