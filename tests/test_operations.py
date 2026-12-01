@@ -70,8 +70,8 @@ def test_concurrent_initialization_serializes_legacy_schema_migrations(tmp_path)
             "erpnext_sales_invoice_state": "source_inactive",
         }
         for table, expected_column in expected_columns.items():
-            columns = {str(row[1]) for row in db.execute(f"PRAGMA table_info({table})")}
-            assert expected_column in columns
+            columns = [str(row[1]) for row in db.execute(f"PRAGMA table_info({table})")]
+            assert columns.count(expected_column) == 1
 
 
 def test_warehouse_and_inventory_are_tenant_scoped(store: OperationalStore) -> None:
