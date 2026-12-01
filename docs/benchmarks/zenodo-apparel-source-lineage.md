@@ -27,7 +27,7 @@ The reproducible [Zenodo retail diagnostics run](https://github.com/mojtaba-arvi
 | CSV file inventory entry | `sales_txn.csv`, 104,838,674 bytes, published MD5 `2b9202fe0c7659be042db9f3abbbdfe9` (inventory metadata only; CSV bytes not downloaded by this workflow) |
 | Source shape (selected Parquet) | 491,857 rows × 25 columns |
 
-The Zenodo API metadata and complete record file inventory are now preserved in [PR workflow run #46645265500](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/46645265500), artifact ID `15486293651`. The workflow independently verified the selected Parquet bytes against the publisher MD5 and the pinned SHA-256. It did not download the CSV, so the CSV size/checksum above are publisher inventory metadata only. The public source description does not identify the retailer/operator or explain the collection methodology.
+The Zenodo API metadata and complete record file inventory are now preserved in [PR workflow run #46645265500](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/46645265500), artifact ID `15486293651`. The workflow independently verified the selected Parquet bytes against the publisher MD5 and the pinned SHA-256. It did not download the CSV, so the CSV size/checksum above are publisher inventory metadata only. The public source description does not identify the retailer/operator or explain the collection methodology. The complete API inventory contains only `sales_txn.csv` and `sales_txn.parquet`; no README, data dictionary, or methodology file is published in this record.
 
 ## Mirror lineage
 
