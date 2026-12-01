@@ -21,7 +21,7 @@ A feature is not considered production-ready merely because its unit tests pass.
 
 ## Current execution waves (2026-12-01)
 
-The repository has **no open pull requests and no issue-specific remote branches**; only `main` is present. Previously merged implementation branches have been consolidated. The following waves are independent at the workstream level:
+Before this roadmap update, the repository had **no open implementation pull requests and no issue-specific remote branches**; only `main` was present. Previously merged implementation branches have been consolidated. This documentation change is tracked separately in PR #183. The following waves are independent at the workstream level:
 
 | Wave | Parallel work | Dependency / exit condition |
 | --- | --- | --- |
