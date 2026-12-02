@@ -38,15 +38,15 @@ class BencherBmfTests(unittest.TestCase):
 
         self.assertEqual(len(result), 5)
         self.assertEqual(
-            result["demand-forecast::cli-cold-start"]["median_seconds"],
+            result["demand-forecast::cli-cold-start"][0]["measures"]["median_seconds"],
             {"value": 1.0, "lower_value": 0.8, "upper_value": 1.2},
         )
         self.assertEqual(
-            result["demand-forecast::streaming-scan-memory"]["peak_rss_bytes"],
+            result["demand-forecast::streaming-scan-memory"][0]["measures"]["peak_rss_bytes"],
             {"value": 4096.0, "lower_value": 3072.0, "upper_value": 5120.0},
         )
         self.assertEqual(
-            result["demand-forecast::statistical-series-throughput"]["series_per_second"]["value"],
+            result["demand-forecast::statistical-series-throughput"][0]["measures"]["series_per_second"]["value"],
             100.0,
         )
 
