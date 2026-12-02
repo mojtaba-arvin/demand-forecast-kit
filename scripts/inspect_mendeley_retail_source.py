@@ -366,13 +366,20 @@ def _download_zenodo_reference(root: Path) -> tuple[pl.DataFrame, dict[str, Any]
     if downloaded != expected_size or actual_md5 != expected_md5 or actual_sha != expected_sha256:
         raise ValueError("Zenodo Parquet size or pinned source checksum mismatch")
 
-    creators = metadata.get("metadata", {}).get("creators", [])
+    zenodo_metadata = metadata.get("metadata", {})
+    creators = zenodo_metadata.get("creators", [])
+    license_value = zenodo_metadata.get("license")
+    license_id = (
+        license_value.get("id")
+        if isinstance(license_value, dict)
+        else license_value
+    )
     return _read_frame(path), {
         "record_id": record_id,
         "doi": metadata.get("doi"),
         "title": metadata.get("metadata", {}).get("title"),
         "creators": [item.get("name") for item in creators],
-        "license": metadata.get("metadata", {}).get("license", {}).get("id"),
+        "license": license_id,
         "publication_date": metadata.get("metadata", {}).get("publication_date"),
         "file": {
             "name": "sales_txn.parquet",
