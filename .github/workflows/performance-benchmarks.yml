@@ -90,6 +90,7 @@ jobs:
             --branch "$BENCHER_SOURCE_BRANCH" \
             --hash "$BENCHER_SOURCE_SHA" \
             --testbed bencher-cloud-intel-v1-shared \
+            --spec intel-v1 \
             --image "demand-forecast-kit:$BENCHER_SOURCE_SHA" \
             --job-timeout 300 \
             --adapter json \
