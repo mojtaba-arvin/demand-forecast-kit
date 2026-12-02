@@ -80,7 +80,8 @@ def main() -> None:
     metrics = build_bmf(source)
     target = Path(sys.argv[2])
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(metrics, sort_keys=True, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    serialized = json.dumps(metrics, sort_keys=True, indent=2, allow_nan=False)
+    target.write_text(serialized + "\\n", encoding="utf-8")
     print(f"bencher_bmf={target} benchmarks={len(metrics)}")
 
 
