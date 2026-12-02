@@ -9,7 +9,7 @@ A pull request is documentation-only only when it changes at least one path and 
 - A Markdown (`.md`) or reStructuredText (`.rst`) file anywhere below `docs/`.
 - A root-level `CHANGELOG.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, or `SECURITY.md` file (case-insensitive stem matching).
 
-An empty change set, a rename, or any path outside this allowlist is not documentation-only. In particular, `README.md`, source, tests, workflow/configuration files, data files, and license files require the full applicable validation suite.
+An empty change set or any path outside this allowlist is not documentation-only. Renames are evaluated as their old and new paths; a rename remains documentation-only only when both paths are in the allowlist. In particular, `README.md`, source, tests, workflow/configuration files, data files, and license files require the full applicable validation suite.
 
 ## Required checks
 
