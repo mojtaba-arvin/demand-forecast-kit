@@ -347,6 +347,13 @@ jobs:
           RESTIC_RESULT: ${{ needs['restic-recovery'].result }}
           COMMIT_MESSAGES_RESULT: ${{ needs['commit-messages'].result }}
           IDENTITY_RESULT: ${{ needs['commit-identity'].result }}
-          MENDELEY_RESULT: ${{ needs['mendeley-source-inspection'].result }}
-          MENDELEY_REQUIRED: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'ci/issue-175-mendeley-acquisition-final2' }}
         run: python scripts/check_pr_gate.py
+      - name: Require Mendeley source acquisition on issue-scoped PR
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'ci/issue-175-mendeley-acquisition-final2'
+        env:
+          MENDELEY_RESULT: ${{ needs['mendeley-source-inspection'].result }}
+        run: |
+          if [ "$MENDELEY_RESULT" != "success" ]; then
+            echo "::error::Mendeley source inspection must succeed before this acquisition PR can pass."
+            exit 1
+          fi
