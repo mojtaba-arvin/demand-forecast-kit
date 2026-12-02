@@ -110,6 +110,9 @@ class TestMendeleyRetailDiagnostics:
                     date(2026, 1, 2),
                     date(2026, 1, 3),
                 ],
+                "Qty Sold": [1.0, 2.0, 3.0],
+                "Sales Amount": [10.0, 20.0, 30.0],
+                "Cogs": [5.0, 10.0, 15.0],
             }
         )
         zenodo = pl.DataFrame(
@@ -117,6 +120,9 @@ class TestMendeleyRetailDiagnostics:
                 "store": ["S1", "S9"],
                 "product_no": ["P1", "P9"],
                 "txn_dt": [date(2026, 1, 1), date(2026, 1, 9)],
+                "qty_sold": [1.0, 9.0],
+                "sales_amt": [10.0, 90.0],
+                "cogs": [5.0, 45.0],
             }
         )
 
@@ -126,4 +132,10 @@ class TestMendeleyRetailDiagnostics:
         assert report["shared_unique_keys"] == 1
         assert report["mendeley_rows_with_zenodo_key_match"] == 1
         assert report["zenodo_rows_with_mendeley_key_match"] == 1
-        assert "does not prove" in report["interpretation"]
+        assert "do not prove" in report["interpretation"]
+        assert (
+            report["aggregate_measure_comparisons"]["qty_sold"][
+                "exact_equal_aggregate_keys"
+            ]
+            == 1
+        )
