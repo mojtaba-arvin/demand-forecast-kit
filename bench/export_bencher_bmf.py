@@ -38,38 +38,66 @@ def build_bmf(report: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
             raise ValueError(f"missing workload: {source_key}")
 
     cli = workloads["cli_cold_start"]
-    result["demand-forecast::cli-cold-start"] = [{"measures": {
-        "median_seconds": _metric(cli["median_seconds"], cli.get("samples_seconds")),
-        "p95_seconds": _metric(cli["p95_seconds"]),
-    }}]
+    result["demand-forecast::cli-cold-start"] = [
+        {
+            "measures": {
+                "median_seconds": _metric(cli["median_seconds"], cli.get("samples_seconds")),
+                "p95_seconds": _metric(cli["p95_seconds"]),
+            }
+        }
+    ]
 
     parquet = workloads["parquet_scan_validation"]
-    result["demand-forecast::parquet-scan-validation"] = [{"measures": {
-        "median_seconds": _metric(parquet["median_seconds"], parquet.get("samples_seconds")),
-        "p95_seconds": _metric(parquet["p95_seconds"]),
-    }}]
+    result["demand-forecast::parquet-scan-validation"] = [
+        {
+            "measures": {
+                "median_seconds": _metric(
+                    parquet["median_seconds"], parquet.get("samples_seconds")
+                ),
+                "p95_seconds": _metric(parquet["p95_seconds"]),
+            }
+        }
+    ]
 
     series = workloads["statistical_series_throughput"]
     series_samples = series.get("samples_seconds", [])
     series_count = float(series["series_count"])
     throughput_samples = [series_count / float(sample) for sample in series_samples]
-    result["demand-forecast::statistical-series-throughput"] = [{"measures": {
-        "median_seconds": _metric(series["median_seconds"], series_samples),
-        "p95_seconds": _metric(series["p95_seconds"]),
-        "series_per_second": _metric(series["series_per_second"], throughput_samples),
-    }}]
+    result["demand-forecast::statistical-series-throughput"] = [
+        {
+            "measures": {
+                "median_seconds": _metric(series["median_seconds"], series_samples),
+                "p95_seconds": _metric(series["p95_seconds"]),
+                "series_per_second": _metric(
+                    series["series_per_second"], throughput_samples
+                ),
+            }
+        }
+    ]
 
     api = workloads["api_forecast_latency"]
-    result["demand-forecast::api-forecast-latency"] = [{"measures": {
-        "median_seconds": _metric(api["median_seconds"], api.get("samples_seconds")),
-        "p95_seconds": _metric(api["p95_seconds"]),
-        "p99_seconds": _metric(api["p99_seconds"]),
-    }}]
+    result["demand-forecast::api-forecast-latency"] = [
+        {
+            "measures": {
+                "median_seconds": _metric(
+                    api["median_seconds"], api.get("samples_seconds")
+                ),
+                "p95_seconds": _metric(api["p95_seconds"]),
+                "p99_seconds": _metric(api["p99_seconds"]),
+            }
+        }
+    ]
 
     memory = workloads["streaming_scan_memory"]
-    result["demand-forecast::streaming-scan-memory"] = [{"measures": {
-        "peak_rss_bytes": _metric(memory["peak_rss_bytes"], memory.get("samples_peak_rss_bytes")),
-    }}]
+    result["demand-forecast::streaming-scan-memory"] = [
+        {
+            "measures": {
+                "peak_rss_bytes": _metric(
+                    memory["peak_rss_bytes"], memory.get("samples_peak_rss_bytes")
+                ),
+            }
+        }
+    ]
     return result
 
 
