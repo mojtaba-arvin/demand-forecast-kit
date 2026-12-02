@@ -11,7 +11,7 @@ A feature is not considered production-ready merely because its unit tests pass.
 | Area | Status | Verified scope and remaining boundary |
 | --- | --- | --- |
 | Forecasting and rolling-origin evaluation | Implemented | Quantile contracts, baseline/statistical/optional ML adapters, chronological evaluation, leakage-aware model routing, deterministic evaluation artifacts. No universal accuracy claim. |
-| Lead-time calibration and inventory evaluation | Implemented; independent retail evidence remains NO-GO | M5 leakage-safe calibration/holdout protocol and explicit machine-readable NO-GO gate are on `main` (PR #107). Zenodo #140 has a reproducible adapter, verified source-file integrity and descriptive diagnostics; unresolved business semantics are isolated in #180. Mendeley original-file qualification is #175. The 16-source candidate register is merged (PR #179). No candidate proves rights-cleared observed sales + on-hand + PO + physical receipt + supplier realized lead time. Keep #120/#75 open and global correction disabled. |
+| Lead-time calibration and inventory evaluation | Implemented; independent retail evidence remains NO-GO | M5 leakage-safe calibration/holdout protocol and explicit machine-readable NO-GO gate are on `main` (PR #107). Zenodo #140 has a reproducible adapter, verified source-file integrity and descriptive diagnostics; business semantics remain unknown. The #180 contact-route investigation closed as not planned because no legitimate public creator route was available. Mendeley original-file qualification is #175. The 16-source candidate register is merged (PR #179). No candidate proves rights-cleared observed sales + on-hand + PO + physical receipt + supplier realized lead time. Keep #120/#75 open and global correction disabled. |
 | Model selection and version routing | Implemented | Per-SKU out-of-sample ranking, minimum evidence, strict forecast-origin checks, exact (model_id, model_version) adapter resolution, and explicit fallback. |
 | Operational API and local persistence | Alpha; single-host implementation merged | Tenant-scoped API, SQLite operational store, durable scheduler, lease fencing, model-health monitoring, retraining queue, backup/restore CLI, API readiness probes, worker heartbeat/status, Compose profile, encrypted Restic backup/retention scripts, systemd timer, SIGTERM drain and authenticated post-restore smoke checks are implemented. The real off-host backup and independent clean-host restore drill remain external acceptance work in #122; #74 tracks the supported profile. |
 | ERPNext integration | Implemented, read-only; live acceptance pending | Independent tenant/warehouse/resource watermarks, bounded overlap, idempotent Bin/Invoice/Purchase Order replay, invoice edit/cancellation reconciliation, stale-source fencing, and operator-triggered double-snapshot reconciliation for hard deletes are merged. Disposable-site provisioning is #121; live validation is #73. |
@@ -57,13 +57,12 @@ See [versioned replenishment policies](policy-lifecycle.md) for validation, acti
 - PR #107: leakage-safe retail evaluation protocol and explicit NO-GO gate; independent evidence remains #120/#75.
 - PR #113: fail-closed ERPNext full-snapshot reconciliation; live acceptance remains #121/#73.
 - PR #118: repeated benchmark samples and environment/dispersion provenance; external calibration remains #123/#31.
-- PR #171: Zenodo source-lineage/unknowns audit; unresolved semantics are tracked in #180.
+- PR #171: Zenodo source-lineage/unknowns audit; unresolved semantics remain in #140. The follow-up contact-route lead #180 was closed as not planned on 2026-12-02 because no legitimate public creator contact route was available.
 - PR #178: serialized concurrent SQLite schema migrations for #176.
 - PR #179: 16-source retail dataset candidate register; #173 is closed.
 - PR #184: refreshed roadmap, live issue waves and acceptance boundaries; PR #183 was superseded.
 - PR #185: clarified the single-host implementation versus independent recovery-drill boundary.
 - PR #187: refreshes this roadmap's baseline and execution-wave status; documentation-only, closes #186 when merged.
-- PR #178: concurrent SQLite schema migration serialization; #176 is closed.
 
 - PR #49: retraining claim fencing and atomic baseline completion.
 - PR #50: ERPNext warehouse/Bin pagination.
