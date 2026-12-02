@@ -115,8 +115,23 @@ async def _download_all(target: Path) -> dict[str, Any]:
                     f"public file listing (disabled={disabled!r})"
                 ) from error
 
+            download_control = page.locator("#download-all")
+            if await download_control.count() == 0:
+                download_control = button.first
+            control_state = await download_control.evaluate(
+                """element => ({
+                    tag: element.tagName,
+                    disabled: Boolean(element.disabled),
+                    ariaDisabled: element.getAttribute("aria-disabled"),
+                    visible: Boolean(element.getClientRects().length),
+                    text: element.innerText || element.textContent || "",
+                    href: element.getAttribute("href"),
+                })"""
+            )
+            if control_state["disabled"] or control_state["ariaDisabled"] == "true":
+                raise RuntimeError(f"Mendeley Download All control is disabled: {control_state}")
             async with page.expect_download(timeout=300_000) as download_event:
-                await button.first.click(timeout=30_000)
+                await download_control.evaluate("(element) => element.click()")
             download = await download_event.value
             await download.save_as(str(target))
             return {
@@ -289,7 +304,8 @@ def inspect_archive(
                 report["candidate_join_coverage"].append(_join_coverage(sales, inventory, keys))
 
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(report, indent=2, sort_keys=True, default=str) + "\n", encoding="utf-8")
+    serialized = json.dumps(report, indent=2, sort_keys=True, default=str)
+    output.write_text(serialized + "\n", encoding="utf-8")
     return report
 
 
