@@ -56,13 +56,13 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
       - name: Authenticate to the project OCI registry
         env:
-          BENCHER_API_KEY: ${{ secrets.BENCHER_API_KEY }}
+          BENCHER_REGISTRY_KEY: ${{ secrets.BENCHER_REGISTRY_KEY }}
         run: |
-          if [ -z "$BENCHER_API_KEY" ]; then
-            echo "::error::BENCHER_API_KEY is unavailable; use a same-repository branch, not a fork."
+          if [ -z "$BENCHER_REGISTRY_KEY" ]; then
+            echo "::error::BENCHER_REGISTRY_KEY must be a Bencher user API key (bencher_user_*); project keys cannot read manifests."
             exit 1
           fi
-          printf '%s' "$BENCHER_API_KEY" | docker login registry.bencher.dev \
+          printf '%s' "$BENCHER_REGISTRY_KEY" | docker login registry.bencher.dev \
             --username demand-forecast-kit --password-stdin
       - name: Build and push the immutable benchmark image
         env:
