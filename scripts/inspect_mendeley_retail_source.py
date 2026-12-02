@@ -232,7 +232,7 @@ def _person_key(value: str) -> str:
 
 
 def _license_key(value: str) -> str:
-    return re.sub(r"\\s+", "-", value.casefold())
+    return re.sub(r"\s+", "-", value.casefold())
 
 
 def _comparison_keys(frame: pl.DataFrame) -> pl.DataFrame | None:
