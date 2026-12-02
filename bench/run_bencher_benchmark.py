@@ -48,6 +48,26 @@ def environment_bmf(environment: dict[str, Any], memory_bytes: int | None) -> di
     return {name: measures} if measures else {}
 
 
+def execution_bmf() -> dict[str, dict[str, dict[str, float]]]:
+    workflow = os.environ.get("GITHUB_WORKFLOW", "unknown")
+    event = os.environ.get("GITHUB_EVENT_NAME", "unknown")
+    measures: dict[str, dict[str, float]] = {}
+    for key, variable in (
+        ("github_run_id", "GITHUB_RUN_ID"),
+        ("github_run_attempt", "GITHUB_RUN_ATTEMPT"),
+    ):
+        raw_value = os.environ.get(variable)
+        if raw_value is not None:
+            value = float(raw_value)
+            if not math.isfinite(value):
+                raise ValueError(f"{variable} must be finite")
+            measures[key] = {"value": value}
+    if not measures:
+        return {}
+    name = f"demand-forecast::execution::{_slug(workflow)}-{_slug(event)}"
+    return {name: measures}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", choices=("smoke", "full"), default="smoke")
@@ -59,6 +79,7 @@ def main() -> None:
     report = run(args.profile, Path("/tmp/bencher-benchmark.json"), args.repeats)
     metrics = build_bmf(report)
     metrics.update(environment_bmf(report["environment"], _memory_bytes()))
+    metrics.update(execution_bmf())
     serialized = json.dumps(metrics, sort_keys=True, allow_nan=False)
     json.loads(serialized)
     sys.stdout.write(serialized + "\n")
