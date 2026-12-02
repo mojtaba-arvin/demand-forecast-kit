@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import closing
 from demand_forecast_kit.run_service import RunService
 
 
@@ -71,7 +72,7 @@ def test_run_service_marks_failed_runs_when_artifact_storage_fails(tmp_path, mon
             artifact_payload=b'{"forecast":[1]}',
         )
 
-    with sqlite3.connect(service.state_dir / "runs.sqlite") as connection:
+    with closing(sqlite3.connect(service.state_dir / "runs.sqlite")) as connection, connection:
         status = connection.execute(
             "SELECT status FROM forecast_runs WHERE idempotency_key = ?",
             ("failed-run",),
