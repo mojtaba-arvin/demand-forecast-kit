@@ -369,11 +369,7 @@ def _download_zenodo_reference(root: Path) -> tuple[pl.DataFrame, dict[str, Any]
     zenodo_metadata = metadata.get("metadata", {})
     creators = zenodo_metadata.get("creators", [])
     license_value = zenodo_metadata.get("license")
-    license_id = (
-        license_value.get("id")
-        if isinstance(license_value, dict)
-        else license_value
-    )
+    license_id = license_value.get("id") if isinstance(license_value, dict) else license_value
     return _read_frame(path), {
         "record_id": record_id,
         "doi": metadata.get("doi"),
@@ -591,9 +587,7 @@ def inspect_archive(
                 "same_title_as_mendeley": (
                     zenodo_metadata.get("title") == report["dataset"]["title"]
                 ),
-                "same_creator_identity": (
-                    zenodo_metadata.get("creators") == ["Smith, Jimmy"]
-                ),
+                "same_creator_identity": (zenodo_metadata.get("creators") == ["Smith, Jimmy"]),
                 "same_license": zenodo_metadata.get("license") == "cc-by-4.0",
                 "sales_key_overlap": _compare_source_keys(sales, zenodo_frame),
                 "independence_verified": False,
