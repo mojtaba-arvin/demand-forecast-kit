@@ -145,8 +145,7 @@ async def _download_all(target: Path) -> dict[str, Any]:
 
 def _normalized_columns(frame: pl.DataFrame) -> dict[str, str]:
     return {
-        re.sub(r"[^a-z0-9]+", "_", column.casefold()).strip("_"): column
-        for column in frame.columns
+        re.sub(r"[^a-z0-9]+", "_", column.casefold()).strip("_"): column for column in frame.columns
     }
 
 
@@ -227,9 +226,7 @@ def _add_semantic_diagnostics(frame: pl.DataFrame, report: dict[str, Any]) -> No
         ]
 
 
-def _interval_join_coverage(
-    sales: pl.DataFrame, inventory: pl.DataFrame
-) -> dict[str, Any] | None:
+def _interval_join_coverage(sales: pl.DataFrame, inventory: pl.DataFrame) -> dict[str, Any] | None:
     sales_columns = _normalized_columns(sales)
     inventory_columns = _normalized_columns(inventory)
     required_sales = ("store", "product_no", "transaction_date")
