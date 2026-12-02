@@ -339,9 +339,7 @@ def _compare_source_keys(
                 ("sales_amount",),
                 ("sales_amt", "sales_amount"),
             ),
-            "cogs": _compare_aggregate_measure(
-                mendeley_sales, zenodo_sales, ("cogs",), ("cogs",)
-            ),
+            "cogs": _compare_aggregate_measure(mendeley_sales, zenodo_sales, ("cogs",), ("cogs",)),
         },
         "interpretation": (
             "Exact normalized store/product/date key overlap and mechanical per-key sum "
