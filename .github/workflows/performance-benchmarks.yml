@@ -34,6 +34,7 @@ on:
         options:
           - github-hosted
           - reference-self-hosted
+          - bencher-free
         default: github-hosted
 
 permissions:
@@ -146,8 +147,78 @@ jobs:
             --env "BENCHER_TESTBED=bencher-cloud-intel-v1-shared" \
             "python bench/run_bencher_benchmark.py --profile full --repeats 3"
 
+  bencher-free-manual:
+    name: Run requested profile on Bencher Free Bare Metal
+    if: github.event_name == 'workflow_dispatch' && inputs.runner_class == 'bencher-free'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out exact workflow-dispatch revision
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+      - name: Authenticate to the project OCI registry
+        env:
+          BENCHER_API_KEY: ${{ secrets.BENCHER_API_KEY }}
+        run: |
+          if [ -z "$BENCHER_API_KEY" ]; then
+            echo "::error::BENCHER_API_KEY is required for the claimed Bencher project registry."
+            exit 1
+          fi
+          printf '%s' "$BENCHER_API_KEY" | docker login registry.bencher.dev \
+            --username demand-forecast-kit --password-stdin
+      - name: Build and push immutable source image
+        env:
+          BENCHER_API_KEY: ${{ secrets.BENCHER_API_KEY }}
+          BENCHER_SOURCE_SHA: ${{ github.sha }}
+        run: |
+          docker build \
+            --platform linux/amd64 \
+            --file bench/bencher.Dockerfile \
+            --tag "demand-forecast-kit:$BENCHER_SOURCE_SHA" .
+          docker tag "demand-forecast-kit:$BENCHER_SOURCE_SHA" \
+            "registry.bencher.dev/demand-forecast-kit:$BENCHER_SOURCE_SHA"
+          docker push "registry.bencher.dev/demand-forecast-kit:$BENCHER_SOURCE_SHA"
+      - name: Install current Bencher CLI
+        uses: bencherdev/bencher@c1af422ce465c0caec8070ec00e1966ba24c0ef1
+        with:
+          version: 0.6.19
+      - name: Run requested profile on Bencher Free
+        env:
+          BENCHER_API_KEY: ${{ secrets.BENCHER_API_KEY }}
+          BENCHER_SOURCE_SHA: ${{ github.sha }}
+          BENCHER_PROFILE: ${{ inputs.profile }}
+          BENCHER_REPEATS: ${{ inputs.repeats }}
+        run: |
+          case "$BENCHER_PROFILE" in
+            smoke|full) ;;
+            *) echo "::error::Unsupported profile"; exit 1 ;;
+          esac
+          if ! [[ "$BENCHER_REPEATS" =~ ^[0-9]+$ ]] || [ "$BENCHER_REPEATS" -lt 3 ]; then
+            echo "::error::repeats must be an integer >= 3"
+            exit 1
+          fi
+          bencher run \
+            --project demand-forecast-kit \
+            --key "$BENCHER_API_KEY" \
+            --branch main \
+            --hash "$BENCHER_SOURCE_SHA" \
+            --testbed bencher-cloud-intel-v1-shared \
+            --spec intel-v1 \
+            --image "demand-forecast-kit:$BENCHER_SOURCE_SHA" \
+            --job-timeout 300 \
+            --adapter json_v1 \
+            --env "GITHUB_SHA=$BENCHER_SOURCE_SHA" \
+            --env "GITHUB_RUN_ID=$GITHUB_RUN_ID" \
+            --env "GITHUB_RUN_ATTEMPT=$GITHUB_RUN_ATTEMPT" \
+            --env "GITHUB_WORKFLOW=$GITHUB_WORKFLOW" \
+            --env "GITHUB_EVENT_NAME=$GITHUB_EVENT_NAME" \
+            --env "GITHUB_REF=$GITHUB_REF" \
+            --env "BENCHER_TESTBED=bencher-cloud-intel-v1-shared" \
+            "python bench/run_bencher_benchmark.py --profile $BENCHER_PROFILE --repeats $BENCHER_REPEATS"
+
   benchmark:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && !(github.event_name == 'workflow_dispatch' && inputs.runner_class == 'bencher-free')
     runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.runner_class == 'reference-self-hosted' && fromJSON('["self-hosted","linux","x64","demand-forecast-reference"]') || 'ubuntu-24.04' }}
     timeout-minutes: 90
     steps:
