@@ -100,7 +100,6 @@ class TestMendeleyRetailDiagnostics:
         assert report["distinct_identifier_counts"]["Store"] == 1
 
 
-
     def test_cross_source_key_overlap_does_not_claim_independence(self) -> None:
         mendeley = pl.DataFrame(
             {
