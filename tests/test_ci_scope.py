@@ -43,7 +43,7 @@ def test_non_documentation_paths_require_full_validation(path: str) -> None:
 
 
 def test_non_empty_docs_only_change_skips_heavy_jobs() -> None:
-    assert is_docs_only(["docs/roadmap.md", "README.md"])
+    assert is_docs_only(["docs/roadmap.md", "CHANGELOG.md"])
 
 
 def test_mixed_docs_and_code_change_requires_full_validation() -> None:
