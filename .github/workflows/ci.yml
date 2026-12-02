@@ -69,7 +69,7 @@ jobs:
 
   mendeley-source-inspection:
     name: Acquire and inspect Mendeley V1 (ephemeral, issue-scoped)
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'ci/issue-175-mendeley-acquisition-final3' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'ci/issue-175-mendeley-acquisition-final4' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -349,7 +349,7 @@ jobs:
           IDENTITY_RESULT: ${{ needs['commit-identity'].result }}
         run: python scripts/check_pr_gate.py
       - name: Require Mendeley source acquisition on issue-scoped PR
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'ci/issue-175-mendeley-acquisition-final3'
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'ci/issue-175-mendeley-acquisition-final4'
         env:
           MENDELEY_RESULT: ${{ needs['mendeley-source-inspection'].result }}
         run: |
