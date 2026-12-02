@@ -160,7 +160,9 @@ def _join_coverage(
     }
 
 
-def inspect_archive(archive_path: Path, output: Path, page_evidence: dict[str, Any]) -> dict[str, Any]:
+def inspect_archive(
+    archive_path: Path, output: Path, page_evidence: dict[str, Any]
+) -> dict[str, Any]:
     archive_size = archive_path.stat().st_size
     if archive_size <= 0 or archive_size > MAX_ARCHIVE_BYTES:
         raise ValueError(f"archive size outside safety limit: {archive_size}")
@@ -251,7 +253,10 @@ def inspect_archive(archive_path: Path, output: Path, page_evidence: dict[str, A
                 table_report["row_grain"] = {
                     "verified": False,
                     "candidate_keys": table_report.get("candidate_key_diagnostics", {}),
-                    "note": "Candidate key uniqueness is evidence, not a semantic row-grain definition.",
+                    "note": (
+                        "Candidate key uniqueness is evidence, not a semantic row-grain "
+                        "definition."
+                    ),
                 }
                 report["tables"].append(table_report)
 
