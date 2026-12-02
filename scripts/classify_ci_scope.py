@@ -10,9 +10,9 @@ import subprocess
 from collections.abc import Iterable
 from pathlib import PurePosixPath
 
-DOC_SUFFIXES = frozenset({".md", ".rst", ".txt"})
+DOC_SUFFIXES = frozenset({".md", ".rst"})
 ROOT_DOCUMENT_STEMS = frozenset(
-    {"readme", "changelog", "contributing", "code_of_conduct", "security"}
+    {"changelog", "contributing", "code_of_conduct", "security"}
 )
 
 
