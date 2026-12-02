@@ -58,10 +58,13 @@ jobs:
         env:
           BENCHER_REGISTRY_KEY: ${{ secrets.BENCHER_REGISTRY_KEY }}
         run: |
-          if [ -z "$BENCHER_REGISTRY_KEY" ]; then
-            echo "::error::BENCHER_REGISTRY_KEY must be a Bencher user API key (bencher_user_*); project keys cannot read manifests."
-            exit 1
-          fi
+          case "$BENCHER_REGISTRY_KEY" in
+            bencher_user_*) ;;
+            *)
+              echo "::error::BENCHER_REGISTRY_KEY must be a Bencher user API key (bencher_user_*); project keys cannot read manifests."
+              exit 1
+              ;;
+          esac
           printf '%s' "$BENCHER_REGISTRY_KEY" | docker login registry.bencher.dev \
             --username demand-forecast-kit --password-stdin
       - name: Build and push the immutable benchmark image
