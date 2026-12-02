@@ -54,19 +54,6 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: ${{ github.event.pull_request.head.sha }}
-      - name: Authenticate to the project OCI registry
-        env:
-          BENCHER_REGISTRY_KEY: ${{ secrets.BENCHER_REGISTRY_KEY }}
-        run: |
-          case "$BENCHER_REGISTRY_KEY" in
-            bencher_user_*) ;;
-            *)
-              echo "::error::BENCHER_REGISTRY_KEY must be a Bencher user API key (bencher_user_*); project keys cannot read manifests."
-              exit 1
-              ;;
-          esac
-          printf '%s' "$BENCHER_REGISTRY_KEY" | docker login registry.bencher.dev \
-            --username demand-forecast-kit --password-stdin
       - name: Build and push the immutable benchmark image
         env:
           BENCHER_SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
