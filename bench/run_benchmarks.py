@@ -207,6 +207,7 @@ def _environment_metadata() -> dict[str, Any]:
         "dependencies": _dependency_versions(),
         "runner_image": _runner_image_metadata(),
         "reference_runner_label": os.environ.get("REFERENCE_RUNNER_LABEL"),
+        "bencher_testbed": os.environ.get("BENCHER_TESTBED"),
         "runner": {
             name: os.environ.get(name)
             for name in ("RUNNER_OS", "RUNNER_ARCH", "RUNNER_NAME", "ImageOS", "ImageVersion")
