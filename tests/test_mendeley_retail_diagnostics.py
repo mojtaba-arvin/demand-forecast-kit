@@ -8,6 +8,7 @@ from scripts.inspect_mendeley_retail_source import (
     _add_semantic_diagnostics,
     _candidate_join_keys,
     _candidate_row_grain,
+    _compare_source_keys,
     _interval_join_coverage,
 )
 
@@ -97,3 +98,33 @@ class TestMendeleyRetailDiagnostics:
         assert report["numeric_diagnostics"]["Qty Sold"]["negative_rows"] == 1
         assert report["flag_distributions"]["Is Return"]
         assert report["distinct_identifier_counts"]["Store"] == 1
+
+
+
+    def test_cross_source_comparison_reports_exact_key_overlap_without_claiming_independence(self) -> None:
+        mendeley = pl.DataFrame(
+            {
+                "Store": ["S1", "S1", "S2"],
+                "Product No": ["P1", "P2", "P3"],
+                "Transaction Date": [
+                    date(2026, 1, 1),
+                    date(2026, 1, 2),
+                    date(2026, 1, 3),
+                ],
+            }
+        )
+        zenodo = pl.DataFrame(
+            {
+                "store": ["S1", "S9"],
+                "product_no": ["P1", "P9"],
+                "txn_dt": [date(2026, 1, 1), date(2026, 1, 9)],
+            }
+        )
+
+        report = _compare_source_keys(mendeley, zenodo)
+
+        assert report["status"] == "compared"
+        assert report["shared_unique_keys"] == 1
+        assert report["mendeley_rows_with_zenodo_key_match"] == 1
+        assert report["zenodo_rows_with_mendeley_key_match"] == 1
+        assert "does not prove" in report["interpretation"]
