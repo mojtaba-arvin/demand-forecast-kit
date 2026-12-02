@@ -33,7 +33,7 @@ def _slug(value: str) -> str:
 
 def environment_bmf(
     environment: dict[str, Any], memory_bytes: int | None
-) -> dict[str, dict[str, dict[str, float]]]:
+) -> dict[str, list[dict[str, Any]]]:
     cpu_model = str(environment.get("cpu_model") or environment.get("processor") or "unknown")
     machine = str(environment.get("machine") or "unknown")
     cpu_count = environment.get("cpu_count")
@@ -47,10 +47,10 @@ def environment_bmf(
         measures["cpu_count"] = {"value": float(cpu_count)}
     if memory_bytes is not None:
         measures["memory_bytes"] = {"value": float(memory_bytes)}
-    return {name: measures} if measures else {}
+    return {name: [{"measures": measures}]} if measures else {}
 
 
-def execution_bmf() -> dict[str, dict[str, dict[str, float]]]:
+def execution_bmf() -> dict[str, list[dict[str, Any]]]:
     workflow = os.environ.get("GITHUB_WORKFLOW", "unknown")
     event = os.environ.get("GITHUB_EVENT_NAME", "unknown")
     measures: dict[str, dict[str, float]] = {}
@@ -67,7 +67,7 @@ def execution_bmf() -> dict[str, dict[str, dict[str, float]]]:
     if not measures:
         return {}
     name = f"demand-forecast::execution::{_slug(workflow)}-{_slug(event)}"
-    return {name: measures}
+    return {name: [{"measures": measures}]}
 
 
 def main() -> None:
