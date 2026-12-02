@@ -286,7 +286,7 @@ def inspect_archive(
                 table_report["row_grain"] = {
                     "verified": False,
                     "candidate_keys": table_report.get("candidate_key_diagnostics", {}),
-                    "note": "Candidate key uniqueness is evidence, not a semantic row-grain definition.",
+                    "note": "Candidate key uniqueness does not establish semantic row grain.",
                 }
                 report["tables"].append(table_report)
 
