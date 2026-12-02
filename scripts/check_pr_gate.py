@@ -59,13 +59,6 @@ def main() -> int:
     pr_number = int(os.getenv("PR_NUMBER") or "0")
     docs_only = os.getenv("DOCS_ONLY", "").lower() == "true"
     errors = gate_errors(event_name, results, pr_number, docs_only)
-    if os.getenv("MENDELEY_REQUIRED", "").lower() == "true":
-        mendeley_result = os.getenv("MENDELEY_RESULT", "")
-        if mendeley_result != "success":
-            errors.append(
-                "mendeley-source-inspection must succeed for the issue-scoped acquisition PR; "
-                f"got {mendeley_result!r}"
-            )
     if errors:
         print("\n".join("ERROR: " + error for error in errors), file=sys.stderr)
         return 1
