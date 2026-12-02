@@ -61,7 +61,7 @@ def changed_paths(base_ref: str, head_sha: str) -> list[str]:
         capture_output=True,
         text=True,
     )
-    return [path for path in result.stdout.split("\\0") if path]
+    return [path for path in result.stdout.split("\0") if path]
 
 
 def main() -> int:
