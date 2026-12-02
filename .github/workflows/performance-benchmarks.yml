@@ -64,15 +64,22 @@ jobs:
           fi
           printf '%s' "$BENCHER_API_KEY" | docker login registry.bencher.dev \
             --username demand-forecast-kit --password-stdin
-      - name: Build and push the immutable benchmark image
+      - name: Build the immutable benchmark image locally
         env:
           BENCHER_SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          docker buildx build \
+          docker build \
             --platform linux/amd64 \
             --file bench/bencher.Dockerfile \
-            --tag "registry.bencher.dev/demand-forecast-kit:$BENCHER_SOURCE_SHA" \
-            --push .
+            --tag "demand-forecast-kit:$BENCHER_SOURCE_SHA" .
+          docker tag "demand-forecast-kit:$BENCHER_SOURCE_SHA" \
+            "registry.bencher.dev/demand-forecast-kit:$BENCHER_SOURCE_SHA"
+      - name: Push the immutable benchmark image
+        env:
+          BENCHER_API_KEY: ${{ secrets.BENCHER_API_KEY }}
+          BENCHER_SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          docker push "registry.bencher.dev/demand-forecast-kit:$BENCHER_SOURCE_SHA"
       - name: Install current Bencher CLI
         uses: bencherdev/bencher@c1af422ce465c0caec8070ec00e1966ba24c0ef1
         with:
