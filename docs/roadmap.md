@@ -1,7 +1,7 @@
 # Project roadmap and milestone status
 
-**Status date:** 2026-12-01  
-**Status baseline:** `main` at `c58dbecdb10cdf35652cbe1a2d5e3e9b761fbdd9` (PR #184). Latest verified implementation and evidence status is recorded below.
+**Status date:** 2026-12-02  
+**Status baseline:** `main` at `5a19637d3233938a4db545a82a90a0b1c0c4c471` (PR #185). This is the latest commit fetched from GitHub before this documentation update; refresh the SHA after any subsequent merge.
 
 This document records implementation boundaries and the next engineering priorities.
 A feature is not considered production-ready merely because its unit tests pass.
@@ -11,7 +11,7 @@ A feature is not considered production-ready merely because its unit tests pass.
 | Area | Status | Verified scope and remaining boundary |
 | --- | --- | --- |
 | Forecasting and rolling-origin evaluation | Implemented | Quantile contracts, baseline/statistical/optional ML adapters, chronological evaluation, leakage-aware model routing, deterministic evaluation artifacts. No universal accuracy claim. |
-| Lead-time calibration and inventory evaluation | Implemented; independent retail evidence remains NO-GO | M5 leakage-safe calibration/holdout protocol and explicit machine-readable NO-GO gate are on `main` (PR #107). Zenodo #140 has a reproducible adapter, verified source-file integrity and descriptive diagnostics; unresolved business semantics are isolated in #180. Mendeley original-file qualification is #175. The 16-source candidate register is merged (PR #179). No candidate proves rights-cleared observed sales + on-hand + PO + physical receipt + supplier realized lead time. Keep #120/#75 open and global correction disabled. |
+| Lead-time calibration and inventory evaluation | Implemented; independent retail evidence remains NO-GO | M5 leakage-safe calibration/holdout protocol and explicit machine-readable NO-GO gate are on `main` (PR #107). Zenodo #140 has a reproducible adapter, verified source-file integrity and descriptive diagnostics; business semantics remain unknown. The #180 contact-route investigation closed as not planned because no legitimate public creator route was available. Mendeley original-file qualification is #175. The 16-source candidate register is merged (PR #179). No candidate proves rights-cleared observed sales + on-hand + PO + physical receipt + supplier realized lead time. Keep #120/#75 open and global correction disabled. |
 | Model selection and version routing | Implemented | Per-SKU out-of-sample ranking, minimum evidence, strict forecast-origin checks, exact (model_id, model_version) adapter resolution, and explicit fallback. |
 | Operational API and local persistence | Alpha; single-host implementation merged | Tenant-scoped API, SQLite operational store, durable scheduler, lease fencing, model-health monitoring, retraining queue, backup/restore CLI, API readiness probes, worker heartbeat/status, Compose profile, encrypted Restic backup/retention scripts, systemd timer, SIGTERM drain and authenticated post-restore smoke checks are implemented. The real off-host backup and independent clean-host restore drill remain external acceptance work in #122; #74 tracks the supported profile. |
 | ERPNext integration | Implemented, read-only; live acceptance pending | Independent tenant/warehouse/resource watermarks, bounded overlap, idempotent Bin/Invoice/Purchase Order replay, invoice edit/cancellation reconciliation, stale-source fencing, and operator-triggered double-snapshot reconciliation for hard deletes are merged. Disposable-site provisioning is #121; live validation is #73. |
@@ -19,17 +19,17 @@ A feature is not considered production-ready merely because its unit tests pass.
 | Replenishment policy lifecycle | Implemented, opt-in single-host control plane | Tenant-scoped immutable Newsvendor definitions, SHA-256 identity, CAS activation, explicit rollback, append-only history, and worker enforcement/audit are implemented. Policy ranking remains advisory; no automatic promotion. SQLite is single-host. |
 | Performance regression calibration | Harness implemented; hardware calibration deferred | PR #118 adds repeated samples, runner identity/environment provenance and per-workload dispersion. #31 remains open only for calibration/gate activation; #123 tracks the dedicated Linux x64 runner and ten independent runs. Do not substitute GitHub-hosted timings or enable an uncalibrated gate. |
 
-## Current execution waves (2026-12-01)
+## Current execution waves (2026-12-02)
 
-Before this roadmap update, the repository had **no open implementation pull requests and no issue-specific remote branches**; only `main` was present. Previously merged implementation branches have been consolidated. This documentation change is tracked separately in PR #183. The following waves are independent at the workstream level:
+The live-state snapshot immediately before this documentation branch was created found **14 open issues, 0 open pull requests, and only the `main` remote branch**. PR #183 was superseded (closed without merge) by PR #184; PRs #184 and #185 both merged. The SQLite migration fix #176 was delivered by PR #178, and the 16-source register #173 by PR #179. During this update, #180 was closed as not planned because no legitimate public contact route for the Zenodo creator could be established; #140 remains open with all source semantics unknown. PR #187 is this documentation-only update, tracked by #186. The following workstreams can progress independently:
 
 | Wave | Parallel work | Dependency / exit condition |
 | --- | --- | --- |
-| A — empirical retail evidence | #175 (Mendeley original files), #172 (Shanghai archive access), #181 (MIT CTL data access), #182 (grocery research-data access), #180 (Zenodo publisher semantics) | Each lead can progress independently. #120 is the parent acceptance gate; #75 remains NO-GO until a rights-cleared independent dataset meets its full observed-stock/PO/receipt/lead-time and chronology criteria. |
-| B — deployment acceptance | #121 (disposable ERPNext site) and #122 (off-host backup + clean-host restore) | #121 supplies the environment for #73; #122 supplies the real recovery evidence for #74. These are separate deployment exercises. |
+| A — empirical retail evidence | #175 (Mendeley original-file qualification), #172 (Shanghai archive access), #181 (MIT CTL data access), #182 (grocery research-data access), #140 (supplementary Zenodo diagnostics) | Each remaining source/contact lead is independent. #180 was closed as not planned because Zenodo provides no public creator contact route; its field semantics remain unknown in #140. #120 is the parent acceptance gate; #75 remains NO-GO until a rights-cleared independent dataset meets its full observed-stock/PO/physical-receipt/supplier-lead-time and chronology criteria. Do not count Mendeley and Zenodo as independent until lineage and row overlap are resolved. |
+| B — deployment acceptance | #121 (disposable ERPNext site) and #122 (off-host backup + clean-host restore) | #121 supplies the environment for #73; #122 supplies the real recovery evidence for #74. These are separate deployment exercises. Implementation is merged; live external acceptance is still open. |
 | C — performance acceptance | #123 (reference runner + ten runs) | Supplies the fixed-environment artifacts needed by #31. Keep enforcement disabled until variance supports a justified threshold. |
 
-No implementation-only PR is currently waiting to merge. Do not close evidence issues from merged code, simulated fixtures, public thesis descriptions, or unverified contact routes. If an access lead has no legitimate contact route or the owner declines, record that outcome and close only that lead under its explicit fallback criteria; do not weaken #120/#75.
+No implementation-only PR is currently waiting to merge. Public contact routes have been identified and recorded in comments on #172, #181 and #182; those inquiries have **not** been sent and must not be described as attempts. Do not close evidence issues from merged code, simulated fixtures, public thesis descriptions, or unverified contact routes. If an access lead has no legitimate contact route or the owner declines, record that outcome and close only that lead under its explicit fallback criteria; do not weaken #120/#75.
 
 ## Non-negotiable correctness boundaries
 
@@ -57,9 +57,12 @@ See [versioned replenishment policies](policy-lifecycle.md) for validation, acti
 - PR #107: leakage-safe retail evaluation protocol and explicit NO-GO gate; independent evidence remains #120/#75.
 - PR #113: fail-closed ERPNext full-snapshot reconciliation; live acceptance remains #121/#73.
 - PR #118: repeated benchmark samples and environment/dispersion provenance; external calibration remains #123/#31.
-- PR #171: Zenodo source-lineage/unknowns audit; unresolved semantics are tracked in #180.
+- PR #171: Zenodo source-lineage/unknowns audit; unresolved semantics remain in #140. The follow-up contact-route lead #180 was closed as not planned on 2026-12-02 because no legitimate public creator contact route was available.
 - PR #178: serialized concurrent SQLite schema migrations for #176.
 - PR #179: 16-source retail dataset candidate register; #173 is closed.
+- PR #184: refreshed roadmap, live issue waves and acceptance boundaries; PR #183 was superseded.
+- PR #185: clarified the single-host implementation versus independent recovery-drill boundary.
+- PR #187: refreshes this roadmap's baseline and execution-wave status; documentation-only, closes #186 when merged.
 
 - PR #49: retraining claim fencing and atomic baseline completion.
 - PR #50: ERPNext warehouse/Bin pagination.
