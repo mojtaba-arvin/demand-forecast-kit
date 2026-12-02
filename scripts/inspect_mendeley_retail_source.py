@@ -231,6 +231,10 @@ def _person_key(value: str) -> str:
     return " ".join(sorted(re.findall(r"[a-z]+", value.casefold())))
 
 
+def _license_key(value: str) -> str:
+    return re.sub(r"\\s+", "-", value.casefold())
+
+
 def _comparison_keys(frame: pl.DataFrame) -> pl.DataFrame | None:
     columns = _normalized_columns(frame)
     date_name = next(
@@ -653,7 +657,11 @@ def inspect_archive(
                 "same_creator_identity": (
                     _person_key(mendeley_contributor) in zenodo_creator_keys
                 ),
-                "same_license": zenodo_metadata.get("license") == "cc-by-4.0",
+                "mendeley_license": report["dataset"]["license"],
+                "same_license": (
+                    _license_key(report["dataset"]["license"])
+                    == _license_key(str(zenodo_metadata.get("license") or ""))
+                ),
                 "sales_key_overlap": _compare_source_keys(sales, zenodo_frame),
                 "independence_verified": False,
                 "note": (
