@@ -21,15 +21,15 @@ A feature is not considered production-ready merely because its unit tests pass.
 
 ## Current execution waves (2026-12-02)
 
-Live GitHub inspection for this update found **14 open issues, 0 open pull requests, and only the `main` remote branch**. No issue-specific remote branches remain. PR #183 was superseded (closed without merge) by PR #184; PRs #184 and #185 both merged. The SQLite migration fix #176 was delivered by PR #178, and the 16-source register #173 by PR #179. The following workstreams can progress independently:
+The live-state snapshot immediately before this documentation branch was created found **14 open issues, 0 open pull requests, and only the `main` remote branch**. PR #183 was superseded (closed without merge) by PR #184; PRs #184 and #185 both merged. The SQLite migration fix #176 was delivered by PR #178, and the 16-source register #173 by PR #179. During this update, #180 was closed as not planned because no legitimate public contact route for the Zenodo creator could be established; #140 remains open with all source semantics unknown. PR #187 is this documentation-only update, tracked by #186. The following workstreams can progress independently:
 
 | Wave | Parallel work | Dependency / exit condition |
 | --- | --- | --- |
-| A — empirical retail evidence | #175 (Mendeley original-file qualification), #172 (Shanghai archive access), #181 (MIT CTL data access), #182 (grocery research-data access), #180 (Zenodo publisher semantics), #140 (supplementary Zenodo diagnostics) | Each source/contact lead is independent. #120 is the parent acceptance gate; #75 remains NO-GO until a rights-cleared independent dataset meets its full observed-stock/PO/physical-receipt/supplier-lead-time and chronology criteria. Do not count Mendeley and Zenodo as independent until lineage and row overlap are resolved. |
+| A — empirical retail evidence | #175 (Mendeley original-file qualification), #172 (Shanghai archive access), #181 (MIT CTL data access), #182 (grocery research-data access), #140 (supplementary Zenodo diagnostics) | Each remaining source/contact lead is independent. #180 was closed as not planned because Zenodo provides no public creator contact route; its field semantics remain unknown in #140. #120 is the parent acceptance gate; #75 remains NO-GO until a rights-cleared independent dataset meets its full observed-stock/PO/physical-receipt/supplier-lead-time and chronology criteria. Do not count Mendeley and Zenodo as independent until lineage and row overlap are resolved. |
 | B — deployment acceptance | #121 (disposable ERPNext site) and #122 (off-host backup + clean-host restore) | #121 supplies the environment for #73; #122 supplies the real recovery evidence for #74. These are separate deployment exercises. Implementation is merged; live external acceptance is still open. |
 | C — performance acceptance | #123 (reference runner + ten runs) | Supplies the fixed-environment artifacts needed by #31. Keep enforcement disabled until variance supports a justified threshold. |
 
-No implementation-only PR is currently waiting to merge. The 14 open issues are #31, #73, #74, #75, #120, #121, #122, #123, #140, #172, #175, #180, #181 and #182. Public contact routes have been identified and recorded in comments on #172, #181 and #182; those inquiries have **not** been sent and must not be described as attempts. Do not close evidence issues from merged code, simulated fixtures, public thesis descriptions, or unverified contact routes. If an access lead has no legitimate contact route or the owner declines, record that outcome and close only that lead under its explicit fallback criteria; do not weaken #120/#75.
+No implementation-only PR is currently waiting to merge. Public contact routes have been identified and recorded in comments on #172, #181 and #182; those inquiries have **not** been sent and must not be described as attempts. Do not close evidence issues from merged code, simulated fixtures, public thesis descriptions, or unverified contact routes. If an access lead has no legitimate contact route or the owner declines, record that outcome and close only that lead under its explicit fallback criteria; do not weaken #120/#75.
 
 ## Non-negotiable correctness boundaries
 
@@ -62,6 +62,7 @@ See [versioned replenishment policies](policy-lifecycle.md) for validation, acti
 - PR #179: 16-source retail dataset candidate register; #173 is closed.
 - PR #184: refreshed roadmap, live issue waves and acceptance boundaries; PR #183 was superseded.
 - PR #185: clarified the single-host implementation versus independent recovery-drill boundary.
+- PR #187: refreshes this roadmap's baseline and execution-wave status; documentation-only, closes #186 when merged.
 - PR #178: concurrent SQLite schema migration serialization; #176 is closed.
 
 - PR #49: retraining claim fencing and atomic baseline completion.
