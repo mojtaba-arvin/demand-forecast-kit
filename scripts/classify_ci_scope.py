@@ -54,13 +54,14 @@ def changed_paths(base_ref: str, head_sha: str) -> list[str]:
             "diff",
             "--name-only",
             "--no-renames",
+            "-z",
             f"{remote_ref}...{head_sha}",
         ],
         check=True,
         capture_output=True,
         text=True,
     )
-    return result.stdout.splitlines()
+    return [path for path in result.stdout.split("\\0") if path]
 
 
 def main() -> int:
