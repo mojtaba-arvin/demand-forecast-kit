@@ -168,6 +168,7 @@ def test_push_gate_handles_empty_pr_number_environment(monkeypatch, pr_number) -
         monkeypatch.delenv("PR_NUMBER", raising=False)
     else:
         monkeypatch.setenv("PR_NUMBER", pr_number)
+    monkeypatch.setenv("CHANGE_SCOPE_RESULT", "success")
     monkeypatch.setenv("BRANCH_NAME_RESULT", "skipped")
     monkeypatch.setenv("QUALITY_RESULT", "success")
     monkeypatch.setenv("PACKAGING_RESULT", "success")
