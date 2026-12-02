@@ -14,8 +14,7 @@ from scripts.classify_ci_scope import is_docs_only, is_documentation_path
     [
         "docs/roadmap.md",
         "docs/operations/backup.rst",
-        "docs/reference/schema.txt",
-        "README.md",
+        "docs/reference/schema.rst",
         "CHANGELOG.md",
         "CONTRIBUTING.md",
     ],
@@ -35,6 +34,8 @@ def test_documentation_allowlist(path: str) -> None:
         "pyproject.toml",
         "LICENSE",
         "README.py",
+        "README.md",
+        "docs/reference/schema.txt",
     ],
 )
 def test_non_documentation_paths_require_full_validation(path: str) -> None:
