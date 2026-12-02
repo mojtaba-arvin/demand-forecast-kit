@@ -265,6 +265,14 @@ def inspect_archive(
                     }
                 )
                 table_report = inspect_frame(filename, frame)
+                null_counts = frame.null_count().row(0, named=True)
+                table_report["missingness"] = {
+                    column: {
+                        "null_count": int(count),
+                        "null_ratio": int(count) / frame.height if frame.height else None,
+                    }
+                    for column, count in null_counts.items()
+                }
                 table_report["row_grain"] = {
                     "verified": False,
                     "candidate_keys": table_report.get("candidate_key_diagnostics", {}),
