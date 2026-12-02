@@ -18,12 +18,12 @@ class BencherEnvironmentMetricsTests(unittest.TestCase):
             48 * 1024**3,
         )
 
+        environment_metrics = result[
+            "demand-forecast::environment::bencher-cloud-intel-v1-shared-intel-xeon-platinum-x86-64"
+        ][0]["measures"]
+        self.assertEqual(environment_metrics["cpu_count"], {"value": 4.0})
         self.assertEqual(
-            result["demand-forecast::environment::bencher-cloud-intel-v1-shared-intel-xeon-platinum-x86-64"][0]["measures"]["cpu_count"],
-            {"value": 4.0},
-        )
-        self.assertEqual(
-            result["demand-forecast::environment::intel-xeon-platinum-x86-64"]["memory_bytes"],
+            environment_metrics["memory_bytes"],
             {"value": float(48 * 1024**3)},
         )
 
