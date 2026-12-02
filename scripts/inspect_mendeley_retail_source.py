@@ -227,6 +227,10 @@ def _add_semantic_diagnostics(frame: pl.DataFrame, report: dict[str, Any]) -> No
         ]
 
 
+def _person_key(value: str) -> str:
+    return " ".join(sorted(re.findall(r"[a-z]+", value.casefold())))
+
+
 def _comparison_keys(frame: pl.DataFrame) -> pl.DataFrame | None:
     columns = _normalized_columns(frame)
     date_name = next(
@@ -636,12 +640,19 @@ def inspect_archive(
                 report["interval_join_coverage"] = interval_coverage
 
             zenodo_frame, zenodo_metadata = _download_zenodo_reference(root)
+            mendeley_contributor = report["dataset"]["contributor"]
+            zenodo_creator_keys = [
+                _person_key(name) for name in zenodo_metadata.get("creators", [])
+            ]
             report["zenodo_cross_source"] = {
                 "source": zenodo_metadata,
+                "mendeley_contributor": mendeley_contributor,
                 "same_title_as_mendeley": (
                     zenodo_metadata.get("title") == report["dataset"]["title"]
                 ),
-                "same_creator_identity": (zenodo_metadata.get("creators") == ["Smith, Jimmy"]),
+                "same_creator_identity": (
+                    _person_key(mendeley_contributor) in zenodo_creator_keys
+                ),
                 "same_license": zenodo_metadata.get("license") == "cc-by-4.0",
                 "sales_key_overlap": _compare_source_keys(sales, zenodo_frame),
                 "independence_verified": False,
