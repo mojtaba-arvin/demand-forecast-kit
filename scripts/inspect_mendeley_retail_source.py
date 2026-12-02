@@ -100,6 +100,21 @@ async def _download_all(target: Path) -> dict[str, Any]:
             if await button.count() == 0:
                 raise RuntimeError("Canonical Mendeley Download All control was not found")
 
+            try:
+                await page.wait_for_function(
+                    """() => {
+                        const control = document.querySelector("#download-all");
+                        return Boolean(control && !control.disabled);
+                    }""",
+                    timeout=120_000,
+                )
+            except Exception as error:
+                disabled = await button.first.get_attribute("disabled")
+                raise RuntimeError(
+                    "Mendeley Download All remained disabled after waiting for the "
+                    f"public file listing (disabled={disabled!r})"
+                ) from error
+
             async with page.expect_download(timeout=300_000) as download_event:
                 await button.first.click(timeout=30_000)
             download = await download_event.value
