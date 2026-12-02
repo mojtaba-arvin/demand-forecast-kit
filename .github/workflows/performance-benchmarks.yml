@@ -67,6 +67,8 @@ jobs:
         run: python bench/export_bencher_bmf.py artifacts/performance-baseline.json artifacts/bencher-metrics.json
       - name: Install Bencher CLI
         uses: bencherdev/bencher@c1af422ce465c0caec8070ec00e1966ba24c0ef1
+        with:
+          version: 0.6.19
       - name: Publish metrics to the public Bencher project
         env:
           BENCHER_API_KEY: ${{ secrets.BENCHER_API_KEY }}
