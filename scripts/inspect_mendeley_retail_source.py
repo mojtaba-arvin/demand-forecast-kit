@@ -244,6 +244,53 @@ def _comparison_keys(frame: pl.DataFrame) -> pl.DataFrame | None:
     )
 
 
+def _aggregate_measure(
+    frame: pl.DataFrame, measure_aliases: tuple[str, ...]
+) -> pl.DataFrame | None:
+    columns = _normalized_columns(frame)
+    measure_name = next((name for name in measure_aliases if name in columns), None)
+    keys = _comparison_keys(frame)
+    if measure_name is None or keys is None:
+        return None
+    values = frame[columns[measure_name]].cast(pl.Float64, strict=False)
+    keyed = keys.with_columns(values.alias("__value")).drop_nulls("__value")
+    return keyed.group_by("__store", "__product", "__date").agg(
+        pl.col("__value").sum().alias("__value")
+    )
+
+
+def _compare_aggregate_measure(
+    mendeley_sales: pl.DataFrame,
+    zenodo_sales: pl.DataFrame,
+    mendeley_aliases: tuple[str, ...],
+    zenodo_aliases: tuple[str, ...],
+) -> dict[str, Any]:
+    mendeley_values = _aggregate_measure(mendeley_sales, mendeley_aliases)
+    zenodo_values = _aggregate_measure(zenodo_sales, zenodo_aliases)
+    if mendeley_values is None or zenodo_values is None:
+        return {"status": "not-comparable"}
+    joined = mendeley_values.join(
+        zenodo_values,
+        on=["__store", "__product", "__date"],
+        how="inner",
+        suffix="_zenodo",
+    )
+    differences = (pl.col("__value") - pl.col("__value_zenodo")).abs()
+    exact_count = joined.filter(differences <= 1e-9).height
+    mean_difference = joined.select(differences.mean()).item() if joined.height else None
+    return {
+        "status": "compared",
+        "shared_keys_with_values": joined.height,
+        "exact_equal_aggregate_keys": exact_count,
+        "exact_equal_ratio": exact_count / joined.height if joined.height else None,
+        "mean_absolute_difference": mean_difference,
+        "interpretation": (
+            "Mechanical equality of per-key sums only; unit, currency, aggregation and "
+            "business semantics have not been established."
+        ),
+    }
+
+
 def _compare_source_keys(
     mendeley_sales: pl.DataFrame, zenodo_sales: pl.DataFrame
 ) -> dict[str, Any]:
@@ -282,9 +329,23 @@ def _compare_source_keys(
         "zenodo_row_match_ratio": (
             zenodo_rows_matched / zenodo_sales.height if zenodo_sales.height else None
         ),
+        "aggregate_measure_comparisons": {
+            "qty_sold": _compare_aggregate_measure(
+                mendeley_sales, zenodo_sales, ("qty_sold",), ("qty_sold",)
+            ),
+            "sales_amount": _compare_aggregate_measure(
+                mendeley_sales,
+                zenodo_sales,
+                ("sales_amount",),
+                ("sales_amt", "sales_amount"),
+            ),
+            "cogs": _compare_aggregate_measure(
+                mendeley_sales, zenodo_sales, ("cogs",), ("cogs",)
+            ),
+        },
         "interpretation": (
-            "Exact normalized store/product/date key overlap only. It does not prove that "
-            "matching rows share the same business meaning or that the records are independent."
+            "Exact normalized store/product/date key overlap and mechanical per-key sum "
+            "comparisons only. They do not prove semantic equivalence or source independence."
         ),
     }
 
