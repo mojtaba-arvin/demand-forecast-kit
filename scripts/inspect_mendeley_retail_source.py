@@ -393,9 +393,11 @@ def _download_zenodo_reference(root: Path) -> tuple[pl.DataFrame, dict[str, Any]
     last_error = None
     for attempt in range(3):
         try:
-            with urlopen(download_url, timeout=180) as file_response:
-                with path.open("wb") as stream:
-                    while chunk := file_response.read(1024 * 1024):
+            with (
+                urlopen(download_url, timeout=180) as file_response,
+                path.open("wb") as stream,
+            ):
+                while chunk := file_response.read(1024 * 1024):
                         downloaded += len(chunk)
                         if downloaded > expected_size:
                             raise ValueError("Zenodo Parquet exceeded the pinned file size")
