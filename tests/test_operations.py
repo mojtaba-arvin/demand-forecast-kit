@@ -1,5 +1,6 @@
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from threading import Barrier
 
@@ -20,7 +21,7 @@ def create_warehouse(store: OperationalStore, tenant: str = "tenant-a") -> None:
 
 def test_concurrent_initialization_serializes_legacy_schema_migrations(tmp_path) -> None:
     database = tmp_path / "legacy-operations.sqlite"
-    with sqlite3.connect(database) as db:
+    with closing(sqlite3.connect(database)) as db, db:
         db.executescript(
             """
             CREATE TABLE inventory_snapshots (
@@ -61,7 +62,7 @@ def test_concurrent_initialization_serializes_legacy_schema_migrations(tmp_path)
         stores = list(executor.map(initialize, range(workers)))
 
     assert len(stores) == workers
-    with sqlite3.connect(database) as db:
+    with closing(sqlite3.connect(database)) as db, db:
         expected_columns = {
             "inventory_snapshots": "backorders",
             "retraining_requests": "claim_token",

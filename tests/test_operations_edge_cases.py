@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -12,7 +13,7 @@ def _warehouse(store: OperationalStore) -> None:
 
 def test_legacy_inventory_schema_is_migrated_with_backorders(tmp_path) -> None:
     database = tmp_path / "legacy.sqlite"
-    with sqlite3.connect(database) as connection:
+    with closing(sqlite3.connect(database)) as connection, connection:
         connection.execute(
             """CREATE TABLE inventory_snapshots (
                 tenant_id TEXT NOT NULL, warehouse_id TEXT NOT NULL, sku_id TEXT NOT NULL,
@@ -22,14 +23,14 @@ def test_legacy_inventory_schema_is_migrated_with_backorders(tmp_path) -> None:
             )"""
         )
     OperationalStore(database)
-    with sqlite3.connect(database) as connection:
+    with closing(sqlite3.connect(database)) as connection, connection:
         columns = {row[1] for row in connection.execute("PRAGMA table_info(inventory_snapshots)")}
     assert "backorders" in columns
 
 
 def test_legacy_retraining_schema_is_migrated_with_claim_tokens(tmp_path) -> None:
     database = tmp_path / "legacy-retraining.sqlite"
-    with sqlite3.connect(database) as connection:
+    with closing(sqlite3.connect(database)) as connection, connection:
         connection.execute(
             """CREATE TABLE retraining_requests (
                 request_id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL,
@@ -41,7 +42,7 @@ def test_legacy_retraining_schema_is_migrated_with_claim_tokens(tmp_path) -> Non
             )"""
         )
     store = OperationalStore(database)
-    with sqlite3.connect(database) as connection:
+    with closing(sqlite3.connect(database)) as connection, connection:
         columns = {row[1] for row in connection.execute("PRAGMA table_info(retraining_requests)")}
     assert "claim_token" in columns
 
@@ -60,7 +61,7 @@ def test_legacy_retraining_schema_is_migrated_with_claim_tokens(tmp_path) -> Non
 
 def test_legacy_scheduler_schema_is_migrated_with_lease_tokens(tmp_path) -> None:
     database = tmp_path / "legacy-scheduler.sqlite"
-    with sqlite3.connect(database) as connection:
+    with closing(sqlite3.connect(database)) as connection, connection:
         connection.execute(
             """CREATE TABLE scheduled_jobs (
                 tenant_id TEXT NOT NULL, job_id TEXT NOT NULL, job_type TEXT NOT NULL,
@@ -71,7 +72,7 @@ def test_legacy_scheduler_schema_is_migrated_with_lease_tokens(tmp_path) -> None
             )"""
         )
     store = OperationalStore(database)
-    with sqlite3.connect(database) as connection:
+    with closing(sqlite3.connect(database)) as connection, connection:
         columns = {row[1] for row in connection.execute("PRAGMA table_info(scheduled_jobs)")}
     assert "lease_token" in columns
 

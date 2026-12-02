@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 
 import pytest
 
@@ -152,7 +153,7 @@ def test_artifact_metadata_and_activation_history_are_immutable(tmp_path) -> Non
     _register(registry, "v1")
     registry.activate("demand-model", "v1", expected_active_version=None)
 
-    with sqlite3.connect(database) as connection:
+    with closing(sqlite3.connect(database)) as connection, connection:
         with pytest.raises(sqlite3.IntegrityError, match="model artifacts are immutable"):
             connection.execute(
                 "UPDATE model_artifacts SET validation_mae=0 WHERE model_id=?",

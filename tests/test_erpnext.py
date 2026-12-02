@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from contextlib import closing
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -802,7 +803,7 @@ def test_empty_invoice_warehouse_contribution_tombstones_stale_line_replays(tmp_
 
 def test_existing_operational_store_migrates_invoice_inactive_tombstone_column(tmp_path) -> None:
     database = tmp_path / "legacy-erpnext-state.sqlite"
-    with sqlite3.connect(database) as connection:
+    with closing(sqlite3.connect(database)) as connection, connection:
         connection.execute(
             """CREATE TABLE erpnext_sales_invoice_state (
                 tenant_id TEXT NOT NULL,
@@ -817,7 +818,7 @@ def test_existing_operational_store_migrates_invoice_inactive_tombstone_column(t
 
     OperationalStore(database)
 
-    with sqlite3.connect(database) as connection:
+    with closing(sqlite3.connect(database)) as connection, connection:
         columns = {
             row[1] for row in connection.execute("PRAGMA table_info(erpnext_sales_invoice_state)")
         }
