@@ -15,7 +15,7 @@
 - Never fabricate CI, benchmark, provenance, review, approval, or external acceptance evidence.
 - Self-review is not independent peer review.
 - Do not bypass branch protection/rulesets, rewrite history, force-push, or weaken required checks.
-- Preserve dataset licensing/provenance, immutable holdouts, and the rule that CI does not download raw datasets or model weights.
+- Preserve dataset licensing/provenance and immutable holdouts. Default: CI does not download raw datasets or model weights. A dedicated issue-scoped acquisition workflow may perform a one-off ephemeral download only when owner-authorized and explicitly recorded in that issue; raw files must not be cached, uploaded, or committed, and only redacted aggregate diagnostics may be retained.
 - A merged PR is not proof of benchmark quality, independent retailer replication, ERPNext live validation, or production acceptance.
 
 ## Commit messages
