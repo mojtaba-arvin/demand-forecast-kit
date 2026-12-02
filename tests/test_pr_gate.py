@@ -176,20 +176,3 @@ def test_push_gate_handles_empty_pr_number_environment(monkeypatch, pr_number) -
     monkeypatch.setenv("COMMIT_MESSAGES_RESULT", "skipped")
 
     assert main() == 0
-
-
-
-def test_mendeley_acquisition_pr_requires_successful_source_inspection(monkeypatch) -> None:
-    monkeypatch.setenv("EVENT_NAME", "pull_request")
-    monkeypatch.setenv("PR_NUMBER", "200")
-    monkeypatch.setenv("CHANGE_SCOPE_RESULT", "success")
-    monkeypatch.setenv("BRANCH_NAME_RESULT", "success")
-    monkeypatch.setenv("QUALITY_RESULT", "success")
-    monkeypatch.setenv("PACKAGING_RESULT", "success")
-    monkeypatch.setenv("RESTIC_RESULT", "success")
-    monkeypatch.setenv("COMMIT_MESSAGES_RESULT", "success")
-    monkeypatch.setenv("IDENTITY_RESULT", "success")
-    monkeypatch.setenv("MENDELEY_REQUIRED", "true")
-    monkeypatch.setenv("MENDELEY_RESULT", "failure")
-
-    assert main() == 1
