@@ -39,7 +39,7 @@ class TestMendeleyRetailDiagnostics:
                 "Product No": ["P1", "P1", "P2"],
                 "Transaction Date": [
                     date(2026, 1, 5),
-                    pl.date(2026, 2, 5),
+                    date(2026, 2, 5),
                     date(2026, 1, 5),
                 ],
             }
