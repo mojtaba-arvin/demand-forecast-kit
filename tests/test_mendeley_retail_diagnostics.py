@@ -99,7 +99,6 @@ class TestMendeleyRetailDiagnostics:
         assert report["flag_distributions"]["Is Return"]
         assert report["distinct_identifier_counts"]["Store"] == 1
 
-
     def test_cross_source_key_overlap_does_not_claim_independence(self) -> None:
         mendeley = pl.DataFrame(
             {
@@ -134,8 +133,6 @@ class TestMendeleyRetailDiagnostics:
         assert report["zenodo_rows_with_mendeley_key_match"] == 1
         assert "do not prove" in report["interpretation"]
         assert (
-            report["aggregate_measure_comparisons"]["qty_sold"][
-                "exact_equal_aggregate_keys"
-            ]
+            report["aggregate_measure_comparisons"]["qty_sold"]["exact_equal_aggregate_keys"]
             == 1
         )
