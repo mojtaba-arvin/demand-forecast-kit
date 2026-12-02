@@ -1,6 +1,6 @@
-from contextlib import closing
 import json
 import sqlite3
+from contextlib import closing
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
