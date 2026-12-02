@@ -66,7 +66,7 @@ jobs:
       - name: Convert measured results to Bencher Metric Format
         run: python bench/export_bencher_bmf.py artifacts/performance-baseline.json artifacts/bencher-metrics.json
       - name: Install Bencher CLI
-        uses: bencherdev/bencher@f80847436d7157936b40525db4c2a1064124f04a
+        uses: bencherdev/bencher@c1af422ce465c0caec8070ec00e1966ba24c0ef1
       - name: Publish metrics to the public Bencher project
         env:
           BENCHER_API_KEY: ${{ secrets.BENCHER_API_KEY }}
