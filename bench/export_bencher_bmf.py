@@ -68,9 +68,7 @@ def build_bmf(report: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
             "measures": {
                 "median_seconds": _metric(series["median_seconds"], series_samples),
                 "p95_seconds": _metric(series["p95_seconds"]),
-                "series_per_second": _metric(
-                    series["series_per_second"], throughput_samples
-                ),
+                "series_per_second": _metric(series["series_per_second"], throughput_samples),
             }
         }
     ]
@@ -79,9 +77,7 @@ def build_bmf(report: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
     result["demand-forecast::api-forecast-latency"] = [
         {
             "measures": {
-                "median_seconds": _metric(
-                    api["median_seconds"], api.get("samples_seconds")
-                ),
+                "median_seconds": _metric(api["median_seconds"], api.get("samples_seconds")),
                 "p95_seconds": _metric(api["p95_seconds"]),
                 "p99_seconds": _metric(api["p99_seconds"]),
             }
