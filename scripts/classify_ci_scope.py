@@ -1,14 +1,14 @@
+#!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Mojtaba Arvin
 # SPDX-License-Identifier: MIT
-#!/usr/bin/env python3
 """Classify pull-request changes conservatively for CI job selection."""
 
 from __future__ import annotations
 
 import argparse
 import subprocess
-from pathlib import PurePosixPath
 from collections.abc import Iterable
+from pathlib import PurePosixPath
 
 DOC_SUFFIXES = frozenset({".md", ".rst", ".txt"})
 ROOT_DOCUMENT_STEMS = frozenset(
