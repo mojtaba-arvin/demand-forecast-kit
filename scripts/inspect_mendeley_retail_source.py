@@ -42,7 +42,7 @@ EXPECTED_FILES = {
 MAX_ARCHIVE_BYTES = 200_000_000
 MAX_MEMBER_BYTES = 110_000_000
 
-DATE_ALIASES = ("date", "txn_dt", "transaction_date", "business_date", "snapshot_date")
+DATE_ALIASES = ("transaction_date", "txn_dt", "date", "business_date", "snapshot_date")
 STORE_ALIASES = ("store", "store_id", "store_no", "store_number", "store_code")
 PRODUCT_ALIASES = (
     "product_no",
