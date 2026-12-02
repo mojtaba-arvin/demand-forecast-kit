@@ -1,3 +1,4 @@
+from contextlib import closing
 import sqlite3
 
 import pytest
@@ -69,7 +70,7 @@ def test_policy_version_and_activation_history_are_immutable(tmp_path) -> None:
     registry.register_policy("tenant-a", "service-level", "v1", _definition())
     registry.activate("tenant-a", "service-level", "v1", expected_active_version=None)
 
-    with sqlite3.connect(database) as db:
+    with closing(sqlite3.connect(database)) as db, db:
         with pytest.raises(sqlite3.IntegrityError, match="policy versions are immutable"):
             db.execute(
                 "UPDATE replenishment_policy_versions SET definition_json='{}' "
