@@ -66,6 +66,7 @@ See [versioned replenishment policies](policy-lifecycle.md) for validation, acti
 - PR #190: adds conservative docs-only CI classification and skips runtime-heavy jobs only for verified documentation-only changes; closes #188.
 - PR #192: verifies the docs-only path on a real pull request; classifier and `PR gate` passed, with Python quality, package build, and Restic/systemd integration correctly skipped.
 - PR #193: deterministically closes SQLite test connections to remove Python 3.13 ResourceWarnings; exact-head CI #1827 and optional API integration #226 passed; closes #191.
+- PR #195: refreshes this roadmap against the post-PR-193 repository state; documentation-only.
 
 - PR #49: retraining claim fencing and atomic baseline completion.
 - PR #50: ERPNext warehouse/Bin pagination.
