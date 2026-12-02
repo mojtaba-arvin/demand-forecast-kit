@@ -146,10 +146,7 @@ async def _download_all(target: Path) -> dict[str, Any]:
 def _candidate_join_keys(sales: pl.DataFrame, inventory: pl.DataFrame) -> list[list[str]]:
     sales_lookup = {name.casefold(): name for name in sales.columns}
     inventory_lookup = {name.casefold(): name for name in inventory.columns}
-    shared = {
-        name: sales_lookup[name]
-        for name in sales_lookup.keys() & inventory_lookup.keys()
-    }
+    shared = {name: sales_lookup[name] for name in sales_lookup.keys() & inventory_lookup.keys()}
     candidates: list[list[str]] = []
     for date_name in DATE_ALIASES:
         for store_name in STORE_ALIASES:
@@ -160,9 +157,7 @@ def _candidate_join_keys(sales: pl.DataFrame, inventory: pl.DataFrame) -> list[l
     return candidates
 
 
-def _join_coverage(
-    sales: pl.DataFrame, inventory: pl.DataFrame, keys: list[str]
-) -> dict[str, Any]:
+def _join_coverage(sales: pl.DataFrame, inventory: pl.DataFrame, keys: list[str]) -> dict[str, Any]:
     sales_keys = sales.select(keys).drop_nulls().unique()
     inventory_keys = inventory.select(keys).drop_nulls().unique()
     matched_keys = sales_keys.join(inventory_keys, on=keys, how="inner")
@@ -291,10 +286,7 @@ def inspect_archive(
                 table_report["row_grain"] = {
                     "verified": False,
                     "candidate_keys": table_report.get("candidate_key_diagnostics", {}),
-                    "note": (
-                        "Candidate key uniqueness is evidence, not a semantic row-grain "
-                        "definition."
-                    ),
+                    "note": "Candidate key uniqueness is evidence, not a semantic row-grain definition.",
                 }
                 report["tables"].append(table_report)
 
