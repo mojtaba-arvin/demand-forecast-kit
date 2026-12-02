@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import unittest
+from unittest.mock import patch
 
-from bench.run_bencher_benchmark import environment_bmf
+from bench.run_bencher_benchmark import environment_bmf, execution_bmf
 
 
 class BencherEnvironmentMetricsTests(unittest.TestCase):
@@ -28,6 +29,24 @@ class BencherEnvironmentMetricsTests(unittest.TestCase):
 
     def test_missing_environment_fields_are_not_fabricated(self) -> None:
         self.assertEqual(environment_bmf({}, None), {})
+
+    def test_workflow_run_identity_is_exported_as_numeric_provenance(self) -> None:
+        values = {
+            "GITHUB_WORKFLOW": "Reproducible performance benchmarks",
+            "GITHUB_EVENT_NAME": "pull_request",
+            "GITHUB_RUN_ID": "46967512656",
+            "GITHUB_RUN_ATTEMPT": "1",
+        }
+        with patch.dict("os.environ", values, clear=False):
+            result = execution_bmf()
+
+        self.assertEqual(
+            result["demand-forecast::execution::reproducible-performance-benchmarks-pull-request"],
+            {
+                "github_run_id": {"value": 46967512656.0},
+                "github_run_attempt": {"value": 1.0},
+            },
+        )
 
 
 if __name__ == "__main__":
