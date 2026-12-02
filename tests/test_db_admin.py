@@ -1,3 +1,4 @@
+from contextlib import closing
 import json
 import sqlite3
 from pathlib import Path
@@ -14,7 +15,7 @@ from demand_forecast_kit.db_admin import (
 
 
 def _create_database(path, *, child_parent_id=1) -> None:
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection, connection:
         connection.execute("PRAGMA foreign_keys=ON")
         connection.execute("CREATE TABLE parent (id INTEGER PRIMARY KEY, value TEXT NOT NULL)")
         connection.execute(
@@ -38,7 +39,7 @@ def test_online_backup_verify_and_restore_round_trip(tmp_path) -> None:
     assert len(result["sha256"]) == 64
     assert verify_database(backup)["foreign_key_violations"] == 0
 
-    with sqlite3.connect(database) as connection:
+    with closing(sqlite3.connect(database)) as connection, connection:
         connection.execute("UPDATE parent SET value='changed' WHERE id=1")
         connection.execute("INSERT INTO parent (id, value) VALUES (2, 'new')")
 
@@ -48,7 +49,7 @@ def test_online_backup_verify_and_restore_round_trip(tmp_path) -> None:
     restored = restore_database(backup, database, confirm_services_stopped=True)
     assert restored["integrity_check"] == "ok"
     assert all(not Path(f"{database}{suffix}").exists() for suffix in ("-wal", "-shm", "-journal"))
-    with sqlite3.connect(database) as connection:
+    with closing(sqlite3.connect(database)) as connection, connection:
         assert connection.execute("SELECT value FROM parent WHERE id=1").fetchone()[0] == "original"
         assert connection.execute("SELECT COUNT(*) FROM parent").fetchone()[0] == 1
 
@@ -78,7 +79,7 @@ def test_restore_requires_stopped_services_confirmation(tmp_path) -> None:
 def test_verify_detects_foreign_key_violations(tmp_path) -> None:
     database = tmp_path / "broken.sqlite"
     _create_database(database, child_parent_id=None)
-    with sqlite3.connect(database) as connection:
+    with closing(sqlite3.connect(database)) as connection, connection:
         connection.execute("PRAGMA foreign_keys=OFF")
         connection.execute("INSERT INTO child (id, parent_id) VALUES (1, 999)")
 
@@ -114,7 +115,7 @@ def test_online_backup_includes_committed_wal_content(tmp_path) -> None:
 
         backup_database(database, backup)
 
-        with sqlite3.connect(backup) as restored:
+        with closing(sqlite3.connect(backup)) as restored, restored:
             value = restored.execute("SELECT value FROM events").fetchone()[0]
             assert value == "committed-in-wal"
     finally:
@@ -127,7 +128,7 @@ def test_restore_failure_restores_sidecars_and_preserves_database(monkeypatch, t
     _create_database(database)
     backup_database(database, backup)
 
-    with sqlite3.connect(database) as connection:
+    with closing(sqlite3.connect(database)) as connection, connection:
         connection.execute("UPDATE parent SET value='current' WHERE id=1")
 
     sidecars = {
@@ -156,7 +157,7 @@ def test_restore_failure_restores_sidecars_and_preserves_database(monkeypatch, t
 
     for suffix, content in sidecars.items():
         assert Path(f"{database}{suffix}").read_bytes() == content
-    with sqlite3.connect(database) as connection:
+    with closing(sqlite3.connect(database)) as connection, connection:
         value = connection.execute("SELECT value FROM parent WHERE id=1").fetchone()[0]
     assert value == "current"
 
