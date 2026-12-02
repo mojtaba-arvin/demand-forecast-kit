@@ -31,7 +31,9 @@ def _slug(value: str) -> str:
     return normalized[:80] or "unknown"
 
 
-def environment_bmf(environment: dict[str, Any], memory_bytes: int | None) -> dict[str, dict[str, dict[str, float]]]:
+def environment_bmf(
+    environment: dict[str, Any], memory_bytes: int | None
+) -> dict[str, dict[str, dict[str, float]]]:
     cpu_model = str(environment.get("cpu_model") or environment.get("processor") or "unknown")
     machine = str(environment.get("machine") or "unknown")
     cpu_count = environment.get("cpu_count")
