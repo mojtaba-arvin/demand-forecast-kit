@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import date
+
 import polars as pl
 
 from scripts.inspect_mendeley_retail_source import (
@@ -10,21 +12,21 @@ from scripts.inspect_mendeley_retail_source import (
 )
 
 
-class MendeleyRetailDiagnosticsTests:
+class TestMendeleyRetailDiagnostics:
     def test_candidate_join_uses_normalized_published_column_names(self) -> None:
         sales = pl.DataFrame(
             {
                 "Store": ["S1", "S1"],
                 "Product No": ["P1", "P2"],
-                "Transaction Date": [pl.date(2026, 1, 1), pl.date(2026, 1, 2)],
+                "Transaction Date": [date(2026, 1, 1), date(2026, 1, 2)],
             }
         )
         inventory = pl.DataFrame(
             {
                 "Store": ["S1"],
                 "Product No": ["P1"],
-                "Start Date": [pl.date(2026, 1, 1)],
-                "End Date": [pl.date(2026, 1, 31)],
+                "Start Date": [date(2026, 1, 1)],
+                "End Date": [date(2026, 1, 31)],
             }
         )
 
@@ -36,9 +38,9 @@ class MendeleyRetailDiagnosticsTests:
                 "Store": ["S1", "S1", "S2"],
                 "Product No": ["P1", "P1", "P2"],
                 "Transaction Date": [
-                    pl.date(2026, 1, 5),
+                    date(2026, 1, 5),
                     pl.date(2026, 2, 5),
-                    pl.date(2026, 1, 5),
+                    date(2026, 1, 5),
                 ],
             }
         )
@@ -46,8 +48,8 @@ class MendeleyRetailDiagnosticsTests:
             {
                 "Store": ["S1", "S2"],
                 "Product No": ["P1", "P2"],
-                "Start Date": [pl.date(2026, 1, 1), pl.date(2026, 1, 1)],
-                "End Date": [pl.date(2026, 1, 31), pl.date(2026, 1, 31)],
+                "Start Date": [date(2026, 1, 1), date(2026, 1, 1)],
+                "End Date": [date(2026, 1, 31), date(2026, 1, 31)],
             }
         )
 
@@ -64,8 +66,8 @@ class MendeleyRetailDiagnosticsTests:
                 "Store": ["S1", "S1"],
                 "Product No": ["P1", "P1"],
                 "Transaction Date": [
-                    pl.date(2026, 1, 5),
-                    pl.date(2026, 1, 5),
+                    date(2026, 1, 5),
+                    date(2026, 1, 5),
                 ],
             }
         )
