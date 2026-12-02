@@ -325,6 +325,7 @@ jobs:
       - restic-recovery
       - commit-messages
       - commit-identity
+      - mendeley-source-inspection
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -346,4 +347,6 @@ jobs:
           RESTIC_RESULT: ${{ needs['restic-recovery'].result }}
           COMMIT_MESSAGES_RESULT: ${{ needs['commit-messages'].result }}
           IDENTITY_RESULT: ${{ needs['commit-identity'].result }}
+          MENDELEY_RESULT: ${{ needs['mendeley-source-inspection'].result }}
+          MENDELEY_REQUIRED: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'ci/issue-175-mendeley-acquisition-final2' }}
         run: python scripts/check_pr_gate.py
