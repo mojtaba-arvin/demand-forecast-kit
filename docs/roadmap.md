@@ -1,7 +1,7 @@
 # Project roadmap and milestone status
 
 **Status date:** 2026-12-02  
-**Status baseline:** `main` at `5a19637d3233938a4db545a82a90a0b1c0c4c471` (PR #185). This is the latest commit fetched from GitHub before this documentation update; refresh the SHA after any subsequent merge.
+**Status baseline:** `main` at `be922677a2ed9e75ef28b050618d5e1f4f658b62` (PR #193 merge commit), verified on 2026-12-02. Refresh the SHA after any subsequent merge.
 
 This document records implementation boundaries and the next engineering priorities.
 A feature is not considered production-ready merely because its unit tests pass.
@@ -21,7 +21,7 @@ A feature is not considered production-ready merely because its unit tests pass.
 
 ## Current execution waves (2026-12-02)
 
-The live-state snapshot immediately before this documentation branch was created found **14 open issues, 0 open pull requests, and only the `main` remote branch**. PR #183 was superseded (closed without merge) by PR #184; PRs #184 and #185 both merged. The SQLite migration fix #176 was delivered by PR #178, and the 16-source register #173 by PR #179. During this update, #180 was closed as not planned because no legitimate public contact route for the Zenodo creator could be established; #140 remains open with all source semantics unknown. PR #187 is this documentation-only update, tracked by #186. The following workstreams can progress independently:
+The pre-refresh live-state snapshot (before creating this documentation PR) found **13 open issues, 0 open pull requests, and only the `main` remote branch**. PR #183 was superseded (closed without merge) by PR #184; PRs #184 and #185 both merged. The SQLite migration fix #176 was delivered by PR #178, and the 16-source register #173 by PR #179. Issue #180 was closed as not planned because no legitimate public contact route for the Zenodo creator could be established; #140 remains open with source semantics unknown. PR #187 merged and closed #186. PR #190 delivered the documentation-only CI optimization and closed #188; PR #192 verified that docs-only PRs skip Python quality, package build, and Restic/systemd integration while branch, commit, classifier and aggregate-gate checks still pass. PR #193 closed SQLite connections in test contexts and closed #191. Its exact-head CI run #1827 and optional API integration run #226 both completed successfully. No issue-specific implementation branch was waiting to merge; this roadmap-only refresh is tracked separately in PR #195. The following workstreams can progress independently:
 
 | Wave | Parallel work | Dependency / exit condition |
 | --- | --- | --- |
@@ -62,7 +62,11 @@ See [versioned replenishment policies](policy-lifecycle.md) for validation, acti
 - PR #179: 16-source retail dataset candidate register; #173 is closed.
 - PR #184: refreshed roadmap, live issue waves and acceptance boundaries; PR #183 was superseded.
 - PR #185: clarified the single-host implementation versus independent recovery-drill boundary.
-- PR #187: refreshes this roadmap's baseline and execution-wave status; documentation-only, closes #186 when merged.
+- PR #187: refreshed this roadmap's baseline and execution-wave status; merged and closed #186.
+- PR #190: adds conservative docs-only CI classification and skips runtime-heavy jobs only for verified documentation-only changes; closes #188.
+- PR #192: verifies the docs-only path on a real pull request; classifier and `PR gate` passed, with Python quality, package build, and Restic/systemd integration correctly skipped.
+- PR #193: deterministically closes SQLite test connections to remove Python 3.13 ResourceWarnings; exact-head CI #1827 and optional API integration #226 passed; closes #191.
+- PR #195: refreshes this roadmap against the post-PR-193 repository state; documentation-only.
 
 - PR #49: retraining claim fencing and atomic baseline completion.
 - PR #50: ERPNext warehouse/Bin pagination.
