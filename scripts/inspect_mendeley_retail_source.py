@@ -143,18 +143,145 @@ async def _download_all(target: Path) -> dict[str, Any]:
             await browser.close()
 
 
+def _normalized_columns(frame: pl.DataFrame) -> dict[str, str]:
+    return {
+        re.sub(r"[^a-z0-9]+", "_", column.casefold()).strip("_"): column
+        for column in frame.columns
+    }
+
+
 def _candidate_join_keys(sales: pl.DataFrame, inventory: pl.DataFrame) -> list[list[str]]:
-    sales_lookup = {name.casefold(): name for name in sales.columns}
-    inventory_lookup = {name.casefold(): name for name in inventory.columns}
-    shared = {name: sales_lookup[name] for name in sales_lookup.keys() & inventory_lookup.keys()}
+    sales_lookup = _normalized_columns(sales)
+    inventory_lookup = _normalized_columns(inventory)
+    shared = sales_lookup.keys() & inventory_lookup.keys()
     candidates: list[list[str]] = []
+    if {"store", "product_no"}.issubset(shared):
+        candidates.append([sales_lookup["store"], sales_lookup["product_no"]])
     for date_name in DATE_ALIASES:
         for store_name in STORE_ALIASES:
             for product_name in PRODUCT_ALIASES:
                 canonical = (date_name, store_name, product_name)
                 if all(name in shared for name in canonical):
-                    candidates.append([shared[name] for name in canonical])
+                    candidates.append([sales_lookup[name] for name in canonical])
     return candidates
+
+
+def _candidate_row_grain(frame: pl.DataFrame, filename: str) -> dict[str, Any]:
+    columns = _normalized_columns(frame)
+    if filename == "retail_sales_ml_apl.csv":
+        candidate = ["transaction_date", "store", "product_no"]
+    else:
+        candidate = ["start_date", "end_date", "store", "product_no"]
+    if not set(candidate).issubset(columns):
+        return {"verified": False, "candidate_key": None, "reason": "candidate columns unavailable"}
+    keys = [columns[name] for name in candidate]
+    unique_rows = int(frame.select(pl.struct(keys).n_unique()).item())
+    return {
+        "verified": False,
+        "candidate_key": keys,
+        "rows": frame.height,
+        "unique_keys": unique_rows,
+        "duplicate_rows": frame.height - unique_rows,
+        "note": "Candidate uniqueness is diagnostic evidence, not a semantic row-grain definition.",
+    }
+
+
+def _add_semantic_diagnostics(frame: pl.DataFrame, report: dict[str, Any]) -> None:
+    columns = _normalized_columns(frame)
+    date_ranges = report.setdefault("date_ranges", {})
+    for canonical in ("transaction_date", "start_date", "end_date"):
+        column = columns.get(canonical)
+        if column is None:
+            continue
+        values = frame[column].cast(pl.String, strict=False)
+        date_ranges[column] = {"min": values.min(), "max": values.max()}
+
+    distinct_counts = report.setdefault("distinct_identifier_counts", {})
+    for canonical in ("store", "product_no", "supplier"):
+        column = columns.get(canonical)
+        if column is not None:
+            distinct_counts[column] = int(frame[column].n_unique())
+
+    numeric = report.setdefault("numeric_diagnostics", {})
+    for canonical in ("sales_amount", "qty_sold", "cogs", "number_of_transactions", "qty_on_hand"):
+        column = columns.get(canonical)
+        if column is None:
+            continue
+        values = frame[column].cast(pl.Float64, strict=False)
+        numeric[column] = {
+            "min": values.min(),
+            "max": values.max(),
+            "negative_rows": int((values < 0).sum()),
+            "zero_rows": int((values == 0).sum()),
+            "positive_rows": int((values > 0).sum()),
+        }
+
+    flags = report.setdefault("flag_distributions", {})
+    for canonical in ("is_return", "sales_type", "stock_status"):
+        column = columns.get(canonical)
+        if column is None:
+            continue
+        flags[column] = [
+            {key: value for key, value in row.items()}
+            for row in frame.group_by(column).len().sort("len", descending=True).head(20).to_dicts()
+        ]
+
+
+def _interval_join_coverage(
+    sales: pl.DataFrame, inventory: pl.DataFrame
+) -> dict[str, Any] | None:
+    sales_columns = _normalized_columns(sales)
+    inventory_columns = _normalized_columns(inventory)
+    required_sales = ("store", "product_no", "transaction_date")
+    required_inventory = ("store", "product_no", "start_date", "end_date")
+    if not set(required_sales).issubset(sales_columns):
+        return None
+    if not set(required_inventory).issubset(inventory_columns):
+        return None
+
+    sales_view = sales.select(
+        pl.col(sales_columns["store"]).alias("__store"),
+        pl.col(sales_columns["product_no"]).alias("__product"),
+        pl.col(sales_columns["transaction_date"]).alias("__sales_date"),
+    ).with_row_index("__sales_row")
+    inventory_view = inventory.select(
+        pl.col(inventory_columns["store"]).alias("__store"),
+        pl.col(inventory_columns["product_no"]).alias("__product"),
+        pl.col(inventory_columns["start_date"]).alias("__inventory_start"),
+        pl.col(inventory_columns["end_date"]).alias("__inventory_end"),
+    ).with_row_index("__inventory_row")
+
+    joined = sales_view.join(inventory_view, on=["__store", "__product"], how="inner")
+    matched = joined.filter(
+        (pl.col("__sales_date") >= pl.col("__inventory_start"))
+        & (pl.col("__sales_date") <= pl.col("__inventory_end"))
+    )
+    matched_sales_rows = matched.select("__sales_row").n_unique()
+    matched_inventory_rows = matched.select("__inventory_row").n_unique()
+    sales_pairs = sales_view.select("__store", "__product").unique().height
+    inventory_pairs = inventory_view.select("__store", "__product").unique().height
+    matched_pairs = matched.select("__store", "__product").unique().height
+    return {
+        "join_columns": ["Store", "Product No"],
+        "date_condition": "inventory Start Date <= sales Transaction Date <= inventory End Date",
+        "sales_rows": sales.height,
+        "inventory_rows": inventory.height,
+        "sales_store_product_pairs": sales_pairs,
+        "inventory_store_product_pairs": inventory_pairs,
+        "matched_store_product_pairs": matched_pairs,
+        "matched_sales_rows": matched_sales_rows,
+        "sales_rows_without_inventory_window_match": sales.height - matched_sales_rows,
+        "sales_row_match_ratio": matched_sales_rows / sales.height if sales.height else None,
+        "inventory_rows_with_sales_in_window": matched_inventory_rows,
+        "inventory_row_match_ratio": (
+            matched_inventory_rows / inventory.height if inventory.height else None
+        ),
+        "matched_sales_inventory_interval_pairs": matched.height,
+        "interpretation": (
+            "Mechanical interval join using the published date and identifier columns; "
+            "column semantics, stock snapshot meaning, and causal availability remain unverified."
+        ),
+    }
 
 
 def _join_coverage(sales: pl.DataFrame, inventory: pl.DataFrame, keys: list[str]) -> dict[str, Any]:
@@ -283,17 +410,17 @@ def inspect_archive(
                     }
                     for column, count in null_counts.items()
                 }
-                table_report["row_grain"] = {
-                    "verified": False,
-                    "candidate_keys": table_report.get("candidate_key_diagnostics", {}),
-                    "note": "Candidate key uniqueness does not establish semantic row grain.",
-                }
+                _add_semantic_diagnostics(frame, table_report)
+                table_report["row_grain"] = _candidate_row_grain(frame, filename)
                 report["tables"].append(table_report)
 
             sales = frames["retail_sales_ml_apl.csv"]
             inventory = frames["retail_inventory_ml_apl.csv"]
             for keys in _candidate_join_keys(sales, inventory):
                 report["candidate_join_coverage"].append(_join_coverage(sales, inventory, keys))
+            interval_coverage = _interval_join_coverage(sales, inventory)
+            if interval_coverage is not None:
+                report["interval_join_coverage"] = interval_coverage
 
     output.parent.mkdir(parents=True, exist_ok=True)
     serialized = json.dumps(report, indent=2, sort_keys=True, default=str)
