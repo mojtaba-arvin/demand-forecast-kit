@@ -41,7 +41,9 @@ class BencherEnvironmentMetricsTests(unittest.TestCase):
             result = execution_bmf()
 
         self.assertEqual(
-            result["demand-forecast::execution::reproducible-performance-benchmarks-pull-request"][0]["measures"],
+            result["demand-forecast::execution::reproducible-performance-benchmarks-pull-request"][
+                0
+            ]["measures"],
             {
                 "github_run_id": {"value": 46967512656.0},
                 "github_run_attempt": {"value": 1.0},
