@@ -349,7 +349,8 @@ def _compare_source_keys(
 
 
 def _download_zenodo_reference(root: Path) -> tuple[pl.DataFrame, dict[str, Any]]:
-    import requests
+    from urllib.error import URLError
+    from urllib.request import Request, urlopen
 
     record_id = 19784493
     expected_sha256 = "bed632b98325d8c5f9c16a489cc2d5841d1e3e31a6977401662133b778f9e22e"
@@ -359,15 +360,14 @@ def _download_zenodo_reference(root: Path) -> tuple[pl.DataFrame, dict[str, Any]
     last_error: Exception | None = None
     for attempt in range(3):
         try:
-            response = requests.get(
+            request = Request(
                 f"https://zenodo.org/api/records/{record_id}",
                 headers={"Accept": "application/json"},
-                timeout=(15, 90),
             )
-            response.raise_for_status()
-            metadata = response.json()
+            with urlopen(request, timeout=90) as response:
+                metadata = json.load(response)
             break
-        except (requests.RequestException, ValueError) as error:
+        except (URLError, TimeoutError, OSError, json.JSONDecodeError) as error:
             last_error = error
             if attempt < 2:
                 time.sleep(2 * (attempt + 1))
@@ -393,16 +393,9 @@ def _download_zenodo_reference(root: Path) -> tuple[pl.DataFrame, dict[str, Any]
     last_error = None
     for attempt in range(3):
         try:
-            with requests.get(
-                download_url,
-                stream=True,
-                timeout=(15, 180),
-            ) as file_response:
-                file_response.raise_for_status()
+            with urlopen(download_url, timeout=180) as file_response:
                 with path.open("wb") as stream:
-                    for chunk in file_response.iter_content(chunk_size=1024 * 1024):
-                        if not chunk:
-                            continue
+                    while chunk := file_response.read(1024 * 1024):
                         downloaded += len(chunk)
                         if downloaded > expected_size:
                             raise ValueError("Zenodo Parquet exceeded the pinned file size")
@@ -410,7 +403,7 @@ def _download_zenodo_reference(root: Path) -> tuple[pl.DataFrame, dict[str, Any]
                         md5.update(chunk)
                         stream.write(chunk)
             break
-        except (requests.RequestException, OSError, ValueError) as error:
+        except (URLError, TimeoutError, OSError, ValueError) as error:
             last_error = error
             path.unlink(missing_ok=True)
             if attempt < 2:
@@ -432,10 +425,10 @@ def _download_zenodo_reference(root: Path) -> tuple[pl.DataFrame, dict[str, Any]
     return _read_frame(path), {
         "record_id": record_id,
         "doi": metadata.get("doi"),
-        "title": metadata.get("metadata", {}).get("title"),
+        "title": zenodo_metadata.get("title"),
         "creators": [item.get("name") for item in creators],
         "license": license_id,
-        "publication_date": metadata.get("metadata", {}).get("publication_date"),
+        "publication_date": zenodo_metadata.get("publication_date"),
         "file": {
             "name": "sales_txn.parquet",
             "size_bytes": downloaded,
