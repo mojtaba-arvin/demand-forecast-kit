@@ -54,4 +54,4 @@ def test_empty_change_set_does_not_skip_heavy_jobs() -> None:
 
 
 def test_path_separators_are_normalized() -> None:
-    assert is_documentation_path(r"docs\\roadmap.md")
+    assert is_documentation_path(r"docs\roadmap.md")
