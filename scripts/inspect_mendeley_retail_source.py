@@ -654,9 +654,7 @@ def inspect_archive(
                 "same_title_as_mendeley": (
                     zenodo_metadata.get("title") == report["dataset"]["title"]
                 ),
-                "same_creator_identity": (
-                    _person_key(mendeley_contributor) in zenodo_creator_keys
-                ),
+                "same_creator_identity": (_person_key(mendeley_contributor) in zenodo_creator_keys),
                 "mendeley_license": report["dataset"]["license"],
                 "same_license": (
                     _license_key(report["dataset"]["license"])
