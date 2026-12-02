@@ -27,12 +27,12 @@ def build_bmf(report: dict[str, Any]) -> dict[str, dict[str, dict[str, float]]]:
     workloads = report["workloads"]
     result: dict[str, dict[str, dict[str, float]]] = {}
 
-    for source_key, benchmark_name in (
-        ("cli_cold_start", "demand-forecast::cli-cold-start"),
-        ("parquet_scan_validation", "demand-forecast::parquet-scan-validation"),
-        ("statistical_series_throughput", "demand-forecast::statistical-series-throughput"),
-        ("api_forecast_latency", "demand-forecast::api-forecast-latency"),
-        ("streaming_scan_memory", "demand-forecast::streaming-scan-memory"),
+    for source_key in (
+        "cli_cold_start",
+        "parquet_scan_validation",
+        "statistical_series_throughput",
+        "api_forecast_latency",
+        "streaming_scan_memory",
     ):
         if source_key not in workloads:
             raise ValueError(f"missing workload: {source_key}")
