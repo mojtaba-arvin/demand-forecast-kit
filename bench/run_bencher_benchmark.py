@@ -38,10 +38,7 @@ def environment_bmf(
     machine = str(environment.get("machine") or "unknown")
     cpu_count = environment.get("cpu_count")
     testbed = str(environment.get("bencher_testbed") or "unassigned")
-    name = (
-        f"demand-forecast::environment::{_slug(testbed)}-"
-        f"{_slug(cpu_model)}-{_slug(machine)}"
-    )
+    name = f"demand-forecast::environment::{_slug(testbed)}-{_slug(cpu_model)}-{_slug(machine)}"
     measures: dict[str, dict[str, float]] = {}
     if cpu_count is not None:
         measures["cpu_count"] = {"value": float(cpu_count)}
