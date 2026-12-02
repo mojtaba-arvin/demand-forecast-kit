@@ -19,7 +19,7 @@ class BencherEnvironmentMetricsTests(unittest.TestCase):
         )
 
         self.assertEqual(
-            result["demand-forecast::environment::bencher-cloud-intel-v1-shared-intel-xeon-platinum-x86-64"]["cpu_count"],
+            result["demand-forecast::environment::bencher-cloud-intel-v1-shared-intel-xeon-platinum-x86-64"][0]["measures"]["cpu_count"],
             {"value": 4.0},
         )
         self.assertEqual(
@@ -41,7 +41,7 @@ class BencherEnvironmentMetricsTests(unittest.TestCase):
             result = execution_bmf()
 
         self.assertEqual(
-            result["demand-forecast::execution::reproducible-performance-benchmarks-pull-request"],
+            result["demand-forecast::execution::reproducible-performance-benchmarks-pull-request"][0]["measures"],
             {
                 "github_run_id": {"value": 46967512656.0},
                 "github_run_attempt": {"value": 1.0},
