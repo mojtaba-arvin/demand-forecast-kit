@@ -132,7 +132,7 @@ class TestMendeleyRetailDiagnostics:
         assert report["mendeley_rows_with_zenodo_key_match"] == 1
         assert report["zenodo_rows_with_mendeley_key_match"] == 1
         assert "do not prove" in report["interpretation"]
-        assert (
-            report["aggregate_measure_comparisons"]["qty_sold"]["exact_equal_aggregate_keys"]
-            == 1
-        )
+        exact_qty_matches = report["aggregate_measure_comparisons"]["qty_sold"][
+            "exact_equal_aggregate_keys"
+        ]
+        assert exact_qty_matches == 1
