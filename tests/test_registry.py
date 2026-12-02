@@ -1,3 +1,4 @@
+from contextlib import closing
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -193,7 +194,7 @@ def test_inventory_decisions_cannot_be_mutated_or_deleted_via_sql(tmp_path: Path
         decision={"sku": "sku-1", "quantity": 12},
     )
 
-    with sqlite3.connect(database) as connection:
+    with closing(sqlite3.connect(database)) as connection, connection:
         with pytest.raises(sqlite3.IntegrityError, match="inventory decisions are immutable"):
             connection.execute(
                 "UPDATE inventory_decisions SET decision_json = ? WHERE decision_id = ?",
