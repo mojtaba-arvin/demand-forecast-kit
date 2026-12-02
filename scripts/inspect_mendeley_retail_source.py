@@ -18,7 +18,10 @@ from typing import Any
 import polars as pl
 from playwright.async_api import async_playwright
 
-from scripts.inspect_zenodo_retail_source import _read_frame, inspect_frame
+try:
+    from scripts.inspect_zenodo_retail_source import _read_frame, inspect_frame
+except ModuleNotFoundError:
+    from inspect_zenodo_retail_source import _read_frame, inspect_frame
 
 DATASET_ID = "27x8mjm8k4"
 DATASET_VERSION = 1
