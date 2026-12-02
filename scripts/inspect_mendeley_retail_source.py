@@ -663,9 +663,9 @@ def inspect_archive(
                 "sales_key_overlap": _compare_source_keys(sales, zenodo_frame),
                 "independence_verified": False,
                 "note": (
-                    "The records share the same title, creator attribution and license. "
-                    "Treat them as potentially related until direct key overlap and source "
-                    "lineage are assessed; neither record is counted as independent evidence."
+                    "No exact normalized Store/Product/Date key overlap was found. The records "
+                    "still share title, creator and license; retailer identity and identifier "
+                    "namespace semantics remain unknown, so source independence is unverified."
                 ),
             }
 
