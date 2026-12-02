@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from contextlib import closing
+
 from demand_forecast_kit.run_service import RunService
 
 
