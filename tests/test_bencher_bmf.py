@@ -9,8 +9,16 @@ class BencherBmfTests(unittest.TestCase):
     def setUp(self) -> None:
         self.report = {
             "workloads": {
-                "cli_cold_start": {"median_seconds": 1.0, "p95_seconds": 1.2, "samples_seconds": [0.8, 1.0, 1.2]},
-                "parquet_scan_validation": {"median_seconds": 2.0, "p95_seconds": 2.4, "samples_seconds": [1.8, 2.0, 2.4]},
+                "cli_cold_start": {
+                    "median_seconds": 1.0,
+                    "p95_seconds": 1.2,
+                    "samples_seconds": [0.8, 1.0, 1.2],
+                },
+                "parquet_scan_validation": {
+                    "median_seconds": 2.0,
+                    "p95_seconds": 2.4,
+                    "samples_seconds": [1.8, 2.0, 2.4],
+                },
                 "statistical_series_throughput": {
                     "median_seconds": 3.0, "p95_seconds": 3.4, "series_count": 300,
                     "series_per_second": 100.0, "samples_seconds": [2.8, 3.0, 3.4],
