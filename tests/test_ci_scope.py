@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from scripts.classify_ci_scope import is_documentation_path, is_docs_only
+from scripts.classify_ci_scope import is_docs_only, is_documentation_path
 
 
 @pytest.mark.parametrize(
