@@ -17,7 +17,6 @@ from pathlib import Path
 from typing import Any
 
 import polars as pl
-from playwright.async_api import async_playwright
 
 try:
     from scripts.inspect_zenodo_retail_source import _read_frame, inspect_frame
@@ -71,6 +70,8 @@ def _md5(path: Path) -> str:
 
 
 async def _download_all(target: Path) -> dict[str, Any]:
+    from playwright.async_api import async_playwright
+
     async with async_playwright() as playwright:
         browser = await playwright.chromium.launch(headless=True)
         try:
