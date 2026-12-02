@@ -110,6 +110,42 @@ jobs:
             --env "BENCHER_TESTBED=bencher-cloud-intel-v1-shared" \
             "python bench/run_bencher_benchmark.py --profile smoke --repeats 3"
 
+  bencher-full-profile-probe:
+    name: Probe Full Profile within Bencher Free limit
+    needs: bencher-smoke
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'ci/issue-123-bencher-free-integration' && needs.bencher-smoke.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Install current Bencher CLI
+        uses: bencherdev/bencher@c1af422ce465c0caec8070ec00e1966ba24c0ef1
+        with:
+          version: 0.6.19
+      - name: Probe one Full Profile on Bencher Free Bare Metal
+        env:
+          BENCHER_API_KEY: ${{ secrets.BENCHER_API_KEY }}
+          BENCHER_SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+          BENCHER_SOURCE_BRANCH: ${{ github.head_ref }}
+        run: |
+          bencher run \
+            --project demand-forecast-kit \
+            --key "$BENCHER_API_KEY" \
+            --branch "$BENCHER_SOURCE_BRANCH" \
+            --hash "$BENCHER_SOURCE_SHA" \
+            --testbed bencher-cloud-intel-v1-shared \
+            --spec intel-v1 \
+            --image "demand-forecast-kit:$BENCHER_SOURCE_SHA" \
+            --job-timeout 300 \
+            --adapter json_v1 \
+            --env "GITHUB_SHA=$BENCHER_SOURCE_SHA" \
+            --env "GITHUB_RUN_ID=$GITHUB_RUN_ID" \
+            --env "GITHUB_RUN_ATTEMPT=$GITHUB_RUN_ATTEMPT" \
+            --env "GITHUB_WORKFLOW=$GITHUB_WORKFLOW" \
+            --env "GITHUB_EVENT_NAME=$GITHUB_EVENT_NAME" \
+            --env "GITHUB_REF=$GITHUB_REF" \
+            --env "BENCHER_TESTBED=bencher-cloud-intel-v1-shared" \
+            "python bench/run_bencher_benchmark.py --profile full --repeats 3"
+
   benchmark:
     if: github.event_name != 'pull_request'
     runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.runner_class == 'reference-self-hosted' && fromJSON('["self-hosted","linux","x64","demand-forecast-reference"]') || 'ubuntu-24.04' }}
