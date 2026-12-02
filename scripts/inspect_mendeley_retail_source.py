@@ -11,6 +11,7 @@ import json
 import re
 import shutil
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -226,6 +227,164 @@ def _add_semantic_diagnostics(frame: pl.DataFrame, report: dict[str, Any]) -> No
         ]
 
 
+def _comparison_keys(frame: pl.DataFrame) -> pl.DataFrame | None:
+    columns = _normalized_columns(frame)
+    date_name = next(
+        (name for name in DATE_ALIASES if name in columns),
+        None,
+    )
+    store_name = next((name for name in STORE_ALIASES if name in columns), None)
+    product_name = next((name for name in PRODUCT_ALIASES if name in columns), None)
+    if date_name is None or store_name is None or product_name is None:
+        return None
+    return frame.select(
+        pl.col(columns[store_name]).cast(pl.String).str.strip_chars().alias("__store"),
+        pl.col(columns[product_name]).cast(pl.String).str.strip_chars().alias("__product"),
+        pl.col(columns[date_name]).cast(pl.Date, strict=False).alias("__date"),
+    )
+
+
+def _compare_source_keys(
+    mendeley_sales: pl.DataFrame, zenodo_sales: pl.DataFrame
+) -> dict[str, Any]:
+    mendeley_keys = _comparison_keys(mendeley_sales)
+    zenodo_keys = _comparison_keys(zenodo_sales)
+    if mendeley_keys is None or zenodo_keys is None:
+        return {
+            "status": "not-comparable",
+            "reason": "one source is missing a normalized store/product/date key",
+        }
+
+    mendeley_unique = mendeley_keys.unique()
+    zenodo_unique = zenodo_keys.unique()
+    matched = mendeley_unique.join(
+        zenodo_unique, on=["__store", "__product", "__date"], how="inner"
+    )
+    mendeley_rows_matched = mendeley_keys.join(
+        zenodo_unique, on=["__store", "__product", "__date"], how="semi"
+    ).height
+    zenodo_rows_matched = zenodo_keys.join(
+        mendeley_unique, on=["__store", "__product", "__date"], how="semi"
+    ).height
+    return {
+        "status": "compared",
+        "candidate_key": ["Store", "Product No", "Transaction Date / txn_dt"],
+        "mendeley_sales_rows": mendeley_sales.height,
+        "zenodo_sales_rows": zenodo_sales.height,
+        "mendeley_unique_keys": mendeley_unique.height,
+        "zenodo_unique_keys": zenodo_unique.height,
+        "shared_unique_keys": matched.height,
+        "mendeley_rows_with_zenodo_key_match": mendeley_rows_matched,
+        "zenodo_rows_with_mendeley_key_match": zenodo_rows_matched,
+        "mendeley_row_match_ratio": (
+            mendeley_rows_matched / mendeley_sales.height if mendeley_sales.height else None
+        ),
+        "zenodo_row_match_ratio": (
+            zenodo_rows_matched / zenodo_sales.height if zenodo_sales.height else None
+        ),
+        "interpretation": (
+            "Exact normalized store/product/date key overlap only. It does not prove that "
+            "matching rows share the same business meaning or that the records are independent."
+        ),
+    }
+
+
+def _download_zenodo_reference(root: Path) -> tuple[pl.DataFrame, dict[str, Any]]:
+    import requests
+
+    record_id = 19784493
+    expected_sha256 = "bed632b98325d8c5f9c16a489cc2d5841d1e3e31a6977401662133b778f9e22e"
+    expected_md5 = "dcf18a0112798694be9263c78cad6cdd"
+    expected_size = 8_040_154
+    metadata: dict[str, Any] | None = None
+    last_error: Exception | None = None
+    for attempt in range(3):
+        try:
+            response = requests.get(
+                f"https://zenodo.org/api/records/{record_id}",
+                headers={"Accept": "application/json"},
+                timeout=(15, 90),
+            )
+            response.raise_for_status()
+            metadata = response.json()
+            break
+        except (requests.RequestException, ValueError) as error:
+            last_error = error
+            if attempt < 2:
+                time.sleep(2 * (attempt + 1))
+    if metadata is None:
+        raise RuntimeError(f"Zenodo record metadata could not be retrieved: {last_error}")
+
+    files = metadata.get("files", [])
+    entry = next((item for item in files if item.get("key") == "sales_txn.parquet"), None)
+    if entry is None:
+        raise RuntimeError("Zenodo record no longer exposes the pinned sales_txn.parquet file")
+    if int(entry.get("size", 0)) != expected_size:
+        raise RuntimeError("Zenodo Parquet file size changed from the pinned source")
+
+    links = entry.get("links", {})
+    download_url = links.get("content") or links.get("download") or links.get("self")
+    if not download_url:
+        raise RuntimeError("Zenodo Parquet file has no public download URL")
+
+    path = root / "zenodo-sales-txn.parquet"
+    sha = hashlib.sha256()
+    md5 = hashlib.md5(usedforsecurity=False)
+    downloaded = 0
+    last_error = None
+    for attempt in range(3):
+        try:
+            with requests.get(
+                download_url,
+                stream=True,
+                timeout=(15, 180),
+            ) as file_response:
+                file_response.raise_for_status()
+                with path.open("wb") as stream:
+                    for chunk in file_response.iter_content(chunk_size=1024 * 1024):
+                        if not chunk:
+                            continue
+                        downloaded += len(chunk)
+                        if downloaded > expected_size:
+                            raise ValueError("Zenodo Parquet exceeded the pinned file size")
+                        sha.update(chunk)
+                        md5.update(chunk)
+                        stream.write(chunk)
+            break
+        except (requests.RequestException, OSError, ValueError) as error:
+            last_error = error
+            path.unlink(missing_ok=True)
+            if attempt < 2:
+                time.sleep(2 * (attempt + 1))
+                sha = hashlib.sha256()
+                md5 = hashlib.md5(usedforsecurity=False)
+                downloaded = 0
+    if not path.exists():
+        raise RuntimeError(f"Zenodo Parquet download failed: {last_error}")
+    actual_sha = sha.hexdigest()
+    actual_md5 = md5.hexdigest()
+    if downloaded != expected_size or actual_md5 != expected_md5 or actual_sha != expected_sha256:
+        raise ValueError("Zenodo Parquet size or pinned source checksum mismatch")
+
+    creators = metadata.get("metadata", {}).get("creators", [])
+    return _read_frame(path), {
+        "record_id": record_id,
+        "doi": metadata.get("doi"),
+        "title": metadata.get("metadata", {}).get("title"),
+        "creators": [item.get("name") for item in creators],
+        "license": metadata.get("metadata", {}).get("license", {}).get("id"),
+        "publication_date": metadata.get("metadata", {}).get("publication_date"),
+        "file": {
+            "name": "sales_txn.parquet",
+            "size_bytes": downloaded,
+            "md5": actual_md5,
+            "sha256": actual_sha,
+            "md5_verified": True,
+            "sha256_matches_pinned_source": True,
+        },
+    }
+
+
 def _interval_join_coverage(sales: pl.DataFrame, inventory: pl.DataFrame) -> dict[str, Any] | None:
     sales_columns = _normalized_columns(sales)
     inventory_columns = _normalized_columns(inventory)
@@ -418,6 +577,25 @@ def inspect_archive(
             interval_coverage = _interval_join_coverage(sales, inventory)
             if interval_coverage is not None:
                 report["interval_join_coverage"] = interval_coverage
+
+            zenodo_frame, zenodo_metadata = _download_zenodo_reference(root)
+            report["zenodo_cross_source"] = {
+                "source": zenodo_metadata,
+                "same_title_as_mendeley": (
+                    zenodo_metadata.get("title") == report["dataset"]["title"]
+                ),
+                "same_creator_identity": (
+                    zenodo_metadata.get("creators") == ["Smith, Jimmy"]
+                ),
+                "same_license": zenodo_metadata.get("license") == "cc-by-4.0",
+                "sales_key_overlap": _compare_source_keys(sales, zenodo_frame),
+                "independence_verified": False,
+                "note": (
+                    "The records share the same title, creator attribution and license. "
+                    "Treat them as potentially related until direct key overlap and source "
+                    "lineage are assessed; neither record is counted as independent evidence."
+                ),
+            }
 
     output.parent.mkdir(parents=True, exist_ok=True)
     serialized = json.dumps(report, indent=2, sort_keys=True, default=str)
