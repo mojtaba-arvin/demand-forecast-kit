@@ -23,6 +23,4 @@ backups
 tests
 evals
 bench
-!bench/
-!bench/**
 docs
