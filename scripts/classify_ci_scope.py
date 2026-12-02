@@ -11,9 +11,7 @@ from collections.abc import Iterable
 from pathlib import PurePosixPath
 
 DOC_SUFFIXES = frozenset({".md", ".rst"})
-ROOT_DOCUMENT_STEMS = frozenset(
-    {"changelog", "contributing", "code_of_conduct", "security"}
-)
+ROOT_DOCUMENT_STEMS = frozenset({"changelog", "contributing", "code_of_conduct", "security"})
 
 
 def is_documentation_path(path: str) -> bool:
