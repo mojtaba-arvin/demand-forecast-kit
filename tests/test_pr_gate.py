@@ -12,6 +12,7 @@ from scripts.check_pr_gate import gate_errors, main
 
 def successful_pr_results() -> dict[str, str]:
     return {
+        "change-scope": "success",
         "branch-name": "success",
         "quality": "success",
         "packaging": "success",
@@ -54,6 +55,44 @@ def test_pull_request_gate_rejects_skipped_required_job() -> None:
     results["quality"] = "skipped"
 
     assert any("quality must succeed" in error for error in gate_errors("pull_request", results))
+
+
+def test_docs_only_pull_request_may_skip_heavy_jobs() -> None:
+    results = successful_pr_results()
+    results["quality"] = "skipped"
+    results["packaging"] = "skipped"
+    results["restic-recovery"] = "skipped"
+
+    assert gate_errors("pull_request", results, docs_only=True) == []
+
+
+def test_docs_only_pull_request_still_rejects_failed_heavy_job() -> None:
+    results = successful_pr_results()
+    results["quality"] = "skipped"
+    results["packaging"] = "failure"
+    results["restic-recovery"] = "skipped"
+
+    errors = gate_errors("pull_request", results, docs_only=True)
+    assert any("packaging must succeed or be intentionally skipped" in error for error in errors)
+
+
+def test_docs_only_pull_request_still_requires_lightweight_checks() -> None:
+    results = successful_pr_results()
+    results["quality"] = "skipped"
+    results["packaging"] = "skipped"
+    results["restic-recovery"] = "skipped"
+    results["branch-name"] = "skipped"
+
+    errors = gate_errors("pull_request", results, docs_only=True)
+    assert any("branch-name must succeed" in error for error in errors)
+
+
+def test_pull_request_gate_requires_successful_change_scope() -> None:
+    results = successful_pr_results()
+    results["change-scope"] = "failure"
+
+    errors = gate_errors("pull_request", results)
+    assert any("change-scope must succeed" in error for error in errors)
 
 
 def test_pull_request_gate_rejects_cancelled_branch_validation() -> None:
@@ -129,6 +168,7 @@ def test_push_gate_handles_empty_pr_number_environment(monkeypatch, pr_number) -
         monkeypatch.delenv("PR_NUMBER", raising=False)
     else:
         monkeypatch.setenv("PR_NUMBER", pr_number)
+    monkeypatch.setenv("CHANGE_SCOPE_RESULT", "success")
     monkeypatch.setenv("BRANCH_NAME_RESULT", "skipped")
     monkeypatch.setenv("QUALITY_RESULT", "success")
     monkeypatch.setenv("PACKAGING_RESULT", "success")
