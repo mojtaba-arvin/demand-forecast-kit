@@ -95,7 +95,7 @@ def test_pr_accepts_github_generated_sync_commit_only_when_subject_matches_both_
         [{"sha": "b" * 40}, {"sha": "a" * 40}, {"sha": "d" * 40}],
     ],
 )
-def test_pr_rejects_github_sync_subject_when_parent_structure_does_not_match(parents: list[dict]) -> None:
+def test_pr_rejects_github_sync_subject_for_invalid_parents(parents: list[dict]) -> None:
     head_sha = "a" * 40
     base_sha = "b" * 40
     pr = {"title": "ci(governance): allow verified github sync commits", "body": ""}
