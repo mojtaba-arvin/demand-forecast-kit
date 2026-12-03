@@ -1,0 +1,81 @@
+# Single-host operational SLO and capacity profile
+
+**Status:** proposed measurement contract; no production SLO or capacity claim is approved yet.
+
+Issue #205 defines the evidence needed before the supported single-host Compose profile can be described as production-capable. The profile is one API process, one tenant-scoped worker, and one host-local SQLite state directory. Multi-host operation, HA, and horizontally scaled workers are excluded.
+
+## Workload envelope to measure
+
+The first acceptance profile is intentionally bounded and must be recorded with every run:
+
+| Dimension | Initial profile | Required provenance |
+| --- | ---: | --- |
+| Tenants | 1 | tenant count and isolation fixture |
+| Active series | 10,000 | generated/fixture dataset fingerprint |
+| Forecast horizon | 14 days | API request payload |
+| Refresh cadence | 15 minutes | scheduler configuration |
+| Concurrent API requests | 8 | client concurrency |
+| Retention | 30 days of operational history | database row counts and configured policy |
+| API/worker processes | 1 API + 1 worker | deployment revision and process inventory |
+| Host | single Linux x64 host | CPU, memory, kernel, storage and container limits |
+
+This is a test target, not a claim that the current implementation can sustain it. Record deviations rather than silently shrinking the workload.
+
+## Candidate objectives (not yet enforced)
+
+The following are proposed acceptance objectives for the initial profile. They become release SLOs only after repeatable measurements and failure testing justify them.
+
+| Signal | Candidate objective | Measurement |
+| --- | --- | --- |
+| API availability | >= 99.5% successful requests during a 24-hour steady-state run | successful 2xx responses / all requests |
+| Read API latency | p95 <= 500 ms; p99 <= 1,000 ms | per-request wall-clock latency |
+| Worker freshness | heartbeat age <= 90 seconds while worker is healthy | tenant-scoped worker status |
+| Scheduler lateness | p95 <= 60 seconds; no silently lost durable jobs | scheduled due time versus claim/start time |
+| API error rate | < 0.5% excluding expected client 4xx responses | status-classified request outcomes |
+| Resource headroom | CPU < 80% sustained; memory < 80% of configured limit | host/container telemetry |
+| Recovery | no acknowledged durable job silently lost or duplicated after restart | job IDs, lease transitions and result audit |
+
+Do not treat HTTP readiness as worker health. The API's `/health/ready` checks local registry/database/artifact dependencies only. The tenant-scoped `/v1/ops/worker/status` endpoint requires an `ops:read` bearer token and reports worker heartbeat freshness. Neither endpoint currently provides scheduler queue lag or resource saturation telemetry; those measurements remain implementation work in #205.
+
+## Reproducible load/soak probe
+
+The dependency-free probe sends bounded concurrent GET requests and emits JSON with p50/p95/p99 latency, status counts, throughput, target, request profile, Python/platform/CPU/host provenance, and an explicit `thresholds_enforced: false` marker.
+
+Run from a checked-out source tree after installing the project's API extra:
+
+```bash
+python bench/run_operations_load.py \
+  --base-url http://127.0.0.1:8000 \
+  --path /health/ready \
+  --duration-seconds 300 \
+  --concurrency 8 \
+  --timeout-seconds 5 \
+  --output artifacts/operations-readiness.json
+```
+
+For worker heartbeat observation, supply a token with `ops:read` and use the worker status route:
+
+```bash
+DEMAND_FORECAST_API_TOKEN='...' python bench/run_operations_load.py \
+  --base-url http://127.0.0.1:8000 \
+  --path /v1/ops/worker/status?stale_after_seconds=90 \
+  --duration-seconds 300 \
+  --concurrency 2 \
+  --output artifacts/worker-heartbeat-load.json
+```
+
+Because the runner deliberately rejects query strings in `--path`, use the default stale threshold on that route or extend the runner through a reviewed change; do not put tokens in URLs. The bearer token is read from the environment and is never written to the report. The runner is a GET-only client and does not create, mutate, or delete operational data.
+
+Repeat a 5-minute smoke, 1-hour steady-state, and 24-hour soak with the same workload and host profile. Preserve raw JSON artifacts, deployment commit SHA, container image digest, database size before/after, and host monitoring exports. Run one target at a time to avoid conflating readiness and worker route contention.
+
+## Acceptance gaps
+
+- Add scheduler due/claim/start/finish timestamps and tenant-safe lag summaries; validate delayed, retried, expired and permanently failed jobs.
+- Export CPU, resident memory, disk capacity/IO and SQLite size/transaction health from the host/container monitor. Do not infer host saturation from API latency alone.
+- Exercise worker crash/restart, API restart, SQLite busy/locked behavior, disk-full and dependency-unavailable cases. Confirm durable jobs remain idempotent and recover through lease fencing.
+- Collect repeated measurements on a documented reference host before converting candidate objectives into enforced CI or release gates.
+- Document the measured safe operating envelope and saturation behavior; do not extrapolate beyond the tested host and workload.
+
+## Evidence boundaries
+
+GitHub-hosted CI, synthetic fixtures, short smoke runs, and shared benchmark runners are correctness/feasibility evidence only. They do not establish the 24-hour SLO, physical-host capacity, independent recovery, multi-host support, or business forecasting quality. Performance enforcement remains disabled until repeated measurements justify environment-matched thresholds.
