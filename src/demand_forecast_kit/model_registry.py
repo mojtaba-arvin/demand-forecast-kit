@@ -118,9 +118,7 @@ class ModelArtifactRegistry:
                         "legacy model registry rows are unscoped; set "
                         "DEMAND_FORECAST_LEGACY_MODEL_TENANT_ID explicitly before migration"
                     )
-                tenant = self._required(
-                    legacy_tenant_id or "legacy", "legacy_tenant_id"
-                )
+                tenant = self._required(legacy_tenant_id or "legacy", "legacy_tenant_id")
                 for table in (
                     "model_artifacts",
                     "active_models",
@@ -397,9 +395,7 @@ class ModelArtifactRegistry:
             raise KeyError("model artifact not found")
         return self._record(row)
 
-    def list_artifacts(
-        self, tenant_id: str, model_id: str
-    ) -> tuple[ModelArtifactRecord, ...]:
+    def list_artifacts(self, tenant_id: str, model_id: str) -> tuple[ModelArtifactRecord, ...]:
         """List only versions owned by the supplied tenant."""
         with self._connect() as connection:
             rows = connection.execute(
@@ -420,9 +416,7 @@ class ModelArtifactRegistry:
         record = self.get_artifact(tenant_id, model_id, model_version)
         return self.artifacts.get(record.artifact_sha256)
 
-    def read_evaluation_report(
-        self, tenant_id: str, model_id: str, model_version: str
-    ) -> bytes:
+    def read_evaluation_report(self, tenant_id: str, model_id: str, model_version: str) -> bytes:
         """Read evaluation evidence only after tenant ownership is verified."""
         record = self.get_artifact(tenant_id, model_id, model_version)
         return self.artifacts.get(record.evaluation_sha256)
@@ -556,9 +550,7 @@ class ModelArtifactRegistry:
                 activated_at=activated_at,
             )
 
-    def activation_history(
-        self, tenant_id: str, model_id: str
-    ) -> tuple[ModelActivation, ...]:
+    def activation_history(self, tenant_id: str, model_id: str) -> tuple[ModelActivation, ...]:
         """Return append-only activation history for one tenant and model."""
         with self._connect() as connection:
             rows = connection.execute(
