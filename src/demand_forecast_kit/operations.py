@@ -1549,6 +1549,8 @@ class OperationalStore:
                 record["resource_usage"] = json.loads(
                     record.pop("resource_usage_json") or "{}"
                 )
+                if record["cancel_requested_at"] is not None and record["finalizing_at"] is None:
+                    record["status"] = "cancel_requested"
                 return record
             request_id = str(uuid4())
             db.execute(
