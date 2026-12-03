@@ -57,7 +57,8 @@ def newsvendor_order(
         raise ValueError("supplier_moq must be a positive integer when provided")
     if (
         isinstance(safety_stock_multiplier, bool)
-        or not isfinite(safety_stock_multiplier)
+        or not isinstance(safety_stock_multiplier, (int, float))
+        or not isfinite(float(safety_stock_multiplier))
         or safety_stock_multiplier < 0
         or safety_stock_multiplier > 10
     ):
@@ -97,6 +98,7 @@ def newsvendor_order(
         return values[lower] + weight * (values[upper] - values[lower])
 
     target_stock_level = interpolate(target_service_level)
+    safety_stock_multiplier = float(safety_stock_multiplier)
     if safety_stock_multiplier != 1.0:
         if target_service_level < 0.5 or levels[0] > 0.5 or levels[-1] < 0.5:
             raise ValueError(
