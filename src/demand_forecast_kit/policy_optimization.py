@@ -317,7 +317,7 @@ def optimize_replenishment_policy(
         pack_size=selected[2],
         review_period_days=selected[3],
         safety_stock_multiplier=selected[4],
-        supplier_constraints=supplier_constraints,
+        supplier_constraints=effective_supplier_constraints,
     )
     rng = random.Random(seed)
     bootstrap_means = [
