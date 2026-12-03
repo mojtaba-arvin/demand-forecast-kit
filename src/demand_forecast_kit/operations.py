@@ -1911,7 +1911,12 @@ class OperationalStore:
         )
 
     def begin_retraining_finalization(
-        self, tenant_id: str, request_id: str, *, claim_token: str
+        self,
+        tenant_id: str,
+        request_id: str,
+        *,
+        claim_token: str,
+        resource_usage: dict[str, Any] | None = None,
     ) -> bool:
         """Atomically fence cancellation before any candidate artifact is registered."""
         now = _now().isoformat()
@@ -1939,9 +1944,22 @@ class OperationalStore:
                 db.execute(
                     """UPDATE retraining_requests
                        SET status='failed', cancelled_at=?, finished_at=?, claim_token=NULL,
-                           last_error='cancelled', updated_at=?
+                           resource_usage_json=?, last_error='cancelled', updated_at=?
                        WHERE tenant_id=? AND request_id=? AND status='claimed' AND claim_token=?""",
-                    (now, now, now, tenant, request_id, claim_token),
+                    (
+                        now,
+                        now,
+                        json.dumps(
+                            resource_usage or {},
+                            sort_keys=True,
+                            separators=(",", ":"),
+                            allow_nan=False,
+                        ),
+                        now,
+                        tenant,
+                        request_id,
+                        claim_token,
+                    ),
                 )
                 return False
             raise ValueError("retraining request could not enter finalization")
