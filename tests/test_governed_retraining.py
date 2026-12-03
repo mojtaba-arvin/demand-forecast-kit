@@ -96,7 +96,13 @@ def test_activated_candidate_loads_only_matching_immutable_artifact(tmp_path) ->
     adapter = worker._load_trained_seasonal_naive(payload, record)
     assert adapter.model_id == "seasonal-naive"
     assert adapter.model_version == version
-    assert adapter.predict(
-        "SKU-1", [float(index % 7) for index in range(21)], horizon=3,
-        quantile_levels=(0.5,), seed=0,
-    ).horizon == 3
+    assert (
+        adapter.predict(
+            "SKU-1",
+            [float(index % 7) for index in range(21)],
+            horizon=3,
+            quantile_levels=(0.5,),
+            seed=0,
+        ).horizon
+        == 3
+    )
