@@ -56,7 +56,7 @@ def _policy_costs(
             pack_size=pack_size,
             review_period_days=review_period_days,
             safety_stock_multiplier=safety_stock_multiplier,
-            supplier_constraints=supplier_constraints,
+            supplier_constraints=effective_supplier_constraints,
         ).average_cost_per_scenario
         for scenario in scenarios
     )
@@ -124,7 +124,19 @@ def optimize_replenishment_policy(
     baseline_pack_size = baseline["pack_size"]
     baseline_review_period_days = int(baseline.get("review_period_days", 0))
     baseline_safety_stock_multiplier = float(baseline.get("safety_stock_multiplier", 1.0))
-    baseline_supplier_constraints = baseline.get("supplier_constraints") or supplier_constraints or {}
+    active_supplier_constraints = baseline.get("supplier_constraints") or {}
+    if (
+        active_supplier_constraints
+        and supplier_constraints
+        and dict(active_supplier_constraints) != dict(supplier_constraints)
+    ):
+        raise ValueError(
+            "optimizer cannot change supplier terms; baseline and candidate must use identical terms"
+        )
+    effective_supplier_constraints = (
+        active_supplier_constraints or supplier_constraints or {}
+    )
+    baseline_supplier_constraints = effective_supplier_constraints
 
     holding = float(holding_cost_per_unit)
     shortage = float(shortage_cost_per_unit)
@@ -350,7 +362,7 @@ def optimize_replenishment_policy(
             "pack_size": selected[2],
             "review_period_days": selected[3],
             "safety_stock_multiplier": selected[4],
-            "supplier_constraints": supplier_constraints or {},
+            "supplier_constraints": effective_supplier_constraints,
         },
         "calibration_average_cost": selected_score,
         "holdout_baseline_average_cost": fmean(baseline_holdout),
