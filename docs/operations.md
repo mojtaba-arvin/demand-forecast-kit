@@ -575,3 +575,12 @@ parameter tuning and policy activation remain outside this release.
 
 
 The owner-operated full ERPNext snapshot validation procedure, including the mandatory five-resource expected-count manifest, read-only permission preflight, and redacted evidence template, is documented in [docs/erpnext-reconciliation-validation.md](erpnext-reconciliation-validation.md). Live acceptance still requires a disposable site and dedicated read-only credentials.
+
+
+## Governed seasonal-naive retraining
+
+When the standard `demand-forecast-worker` CLI starts, it opens the model artifact registry at `state/models.sqlite` with immutable blobs under `state/model-artifacts/`. This enables the built-in deterministic seasonal-naive trainer. The trainer requires at least 35 tenant-scoped observations, chooses a seasonal period from 1, 7, or 14 using a chronological calibration window, and evaluates the selected candidate on a later expanding-window holdout. The report records the dataset fingerprint, training cutoff, calibration scores, holdout score, and sample count.
+
+A successful retraining request registers an immutable candidate artifact and its evaluation report, then records the candidate's validation baseline. It does **not** activate the candidate. The existing model registry compare-and-swap activation and rollback methods remain the only activation path. The default trainer is deliberately limited to the deterministic seasonal-naive adapter; statistical and externally weighted adapters require separately reviewed model-specific trainers.
+
+The candidate artifact contains only the adapter configuration, not the tenant's raw history. The evaluation report contains a dataset fingerprint and time cutoff, not source rows. Treat the registry database and artifact directory as operational state and include them in the same backup/restore unit. Do not expose the registry filesystem to untrusted tenants.
