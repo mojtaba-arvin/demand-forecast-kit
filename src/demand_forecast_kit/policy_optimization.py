@@ -133,8 +133,6 @@ def optimize_replenishment_policy(
     if not candidate_grid:
         raise ValueError("candidate search space must not be empty")
     candidate_grid = sorted(set(candidate_grid))
-    if len(candidate_grid) > max_candidates:
-        candidate_grid = random.Random(seed).sample(candidate_grid, max_candidates)
 
     count = len(scenarios)
     calibration_start = int(count * 0.60)
@@ -143,6 +141,38 @@ def optimize_replenishment_policy(
     holdout = scenarios[holdout_start:]
     if len(calibration) < 10 or len(holdout) < 10:
         raise ValueError("chronological calibration and holdout windows must each contain >= 10")
+
+    evaluation_scenarios = (*calibration, *holdout)
+
+    def supports_service_level(scenario: InventoryScenario, service_level: float) -> bool:
+        levels = scenario.lead_time_demand_quantiles
+        return bool(levels) and min(levels) <= service_level <= max(levels)
+
+    baseline_service_level = baseline_underage / (baseline_underage + baseline_overage)
+    if not all(
+        supports_service_level(scenario, baseline_service_level)
+        for scenario in evaluation_scenarios
+    ):
+        raise ValueError("active baseline target service level is not bracketed by scenario quantiles")
+
+    candidate_count_before_filter = len(candidate_grid)
+    candidate_grid = [
+        candidate
+        for candidate in candidate_grid
+        if all(
+            supports_service_level(
+                scenario, candidate[0] / (candidate[0] + candidate[1])
+            )
+            for scenario in evaluation_scenarios
+        )
+    ]
+    candidate_count_outside_quantile_support = (
+        candidate_count_before_filter - len(candidate_grid)
+    )
+    if not candidate_grid:
+        raise ValueError("no candidate target service levels are bracketed by scenario quantiles")
+    if len(candidate_grid) > max_candidates:
+        candidate_grid = random.Random(seed).sample(candidate_grid, max_candidates)
 
     scored: list[tuple[float, tuple[float, float, int]]] = []
     for candidate in candidate_grid:
@@ -255,6 +285,8 @@ def optimize_replenishment_policy(
         "calibration_scenario_count": len(calibration),
         "holdout_scenario_count": len(holdout),
         "candidate_count": len(candidate_grid),
+        "candidate_count_before_quantile_filter": candidate_count_before_filter,
+        "candidate_count_outside_quantile_support": candidate_count_outside_quantile_support,
         "dataset_fingerprint": dataset_fingerprint,
         "source_kind": source_kind,
         "evidence_reference": evidence_reference,
