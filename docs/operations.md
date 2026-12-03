@@ -591,7 +591,7 @@ The candidate artifact contains only the adapter configuration, not the tenant's
 Retraining requests are tenant-scoped and carry an auditable resource-limit and
 resource-usage record. Defaults are 2,048 history rows, 300 seconds wall time,
 and 120 seconds process CPU time. The request can lower or raise those values
-within the store's validated bounds. History is queried with one extra row so
+up to the built-in trainer's hard cap of 2,048 rows. History is queried with one extra row so
 the worker can reject an over-limit dataset before passing it to a trainer.
 
 ### Cancellation state and finalization boundary
