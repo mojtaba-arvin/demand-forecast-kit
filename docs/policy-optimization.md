@@ -5,7 +5,7 @@ The first optimizer slice searches the currently supported Newsvendor policy dim
 ## Evaluation contract
 
 - Input scenarios are already tenant-scoped and contain a timestamp, a cumulative lead-time demand quantile curve, realized lead-time demand, and inventory position.
-- At least 25 timezone-aware, uniquely timestamped scenarios are required.
+- At least 50 timezone-aware, uniquely timestamped scenarios are required; the calibration and holdout windows each contain at least 10 scenarios.
 - The first 60% is reserved as the chronological training window, the next 20% is used to compare bounded candidates, and the final 20% is an untouched holdout.
 - Candidate search is a deterministic Cartesian grid. When the grid exceeds the configured candidate cap, a fixed seed selects a reproducible subset.
 - Candidate ranking uses average realized holding plus shortage cost on calibration scenarios.
