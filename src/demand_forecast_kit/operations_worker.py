@@ -259,7 +259,9 @@ class OperationalWorker:
                 adapter = self._resolve_selected_adapter(tenant_id, selected, fallback)
                 selection["adapter_fallback"] = False
                 if self.model_artifact_registry is not None:
-                    active = self.model_artifact_registry.get_active(tenant_id, str(selected["model_id"]))
+                    active = self.model_artifact_registry.get_active(
+                        tenant_id, str(selected["model_id"])
+                    )
                     if active is not None:
                         selection["active_artifact_version"] = active.model_version
                         selection["active_artifact_sha256"] = active.artifact_sha256
