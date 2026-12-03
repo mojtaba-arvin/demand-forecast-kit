@@ -58,7 +58,7 @@ For worker heartbeat observation, supply a token with `ops:read` and use the wor
 ```bash
 DEMAND_FORECAST_API_TOKEN='...' python bench/run_operations_load.py \
   --base-url http://127.0.0.1:8000 \
-  --path /v1/ops/worker/status?stale_after_seconds=90 \
+  --path /v1/ops/worker/status \
   --duration-seconds 300 \
   --concurrency 2 \
   --output artifacts/worker-heartbeat-load.json
