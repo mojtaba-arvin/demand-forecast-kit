@@ -91,8 +91,8 @@ def optimize_replenishment_policy(
     assumptions = tuple(item.strip() for item in source_assumptions if item.strip())
     if not assumptions:
         raise ValueError("source_assumptions must explain the data-generating assumptions")
-    if len(dated_scenarios) < 25:
-        raise ValueError("at least 25 dated scenarios are required for chronological holdout")
+    if len(dated_scenarios) < 50:
+        raise ValueError("at least 50 dated scenarios are required for chronological holdout")
     if any(item[0].tzinfo is None for item in dated_scenarios):
         raise ValueError("scenario timestamps must be timezone-aware")
 
@@ -138,8 +138,8 @@ def optimize_replenishment_policy(
     holdout_start = int(count * 0.80)
     calibration = scenarios[calibration_start:holdout_start]
     holdout = scenarios[holdout_start:]
-    if len(calibration) < 5 or len(holdout) < 5:
-        raise ValueError("chronological calibration and holdout windows must each contain >= 5")
+    if len(calibration) < 10 or len(holdout) < 10:
+        raise ValueError("chronological calibration and holdout windows must each contain >= 10")
 
     scored: list[tuple[float, tuple[float, float, int]]] = []
     for candidate in candidate_grid:
