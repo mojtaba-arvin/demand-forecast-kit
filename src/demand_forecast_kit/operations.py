@@ -1522,7 +1522,7 @@ class OperationalStore:
         tenant = self._tenant(tenant_id)
         if not reason.strip():
             raise ValueError("reason must not be blank")
-        limits = self._validate_retraining_resource_limits(resource_limits)
+        limits = self.validate_retraining_resource_limits(resource_limits)
         limits_json = json.dumps(limits, sort_keys=True, separators=(",", ":"), allow_nan=False)
         now = _now().isoformat()
         with self._connect() as db:
@@ -1832,8 +1832,8 @@ class OperationalStore:
         return cancelled + requeued
 
     @staticmethod
-    def _validate_retraining_resource_limits(
-        limits: dict[str, Any] | None,
+    def validate_retraining_resource_limits(
+        limits: object | None,
     ) -> dict[str, Any]:
         normalized: dict[str, Any] = {
             "max_history_rows": 2048,
