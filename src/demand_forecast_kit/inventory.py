@@ -126,8 +126,8 @@ def evaluate_inventory_policy(
                 or horizon not in scenario.realized_protection_period_demand
             ):
                 raise ValueError(
-                    f"scenario {scenario.scenario_id} lacks observed/forecast protection-period data "
-                    f"for {horizon} days"
+                    f"scenario {scenario.scenario_id} lacks observed/forecast "
+                    f"protection-period data for {horizon} days"
                 )
             quantiles = scenario.protection_period_demand_quantiles[horizon]
             realized_demand = float(scenario.realized_protection_period_demand[horizon])
