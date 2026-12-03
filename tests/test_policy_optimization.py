@@ -120,12 +120,13 @@ def test_optimizer_rejects_naive_timestamps_and_empty_assumptions(tmp_path) -> N
         "shortage_cost_per_unit": 5.0,
         "seed": 1,
         "source_kind": "observed",
-        "source_assumptions": [],
+        "source_assumptions": ["Owner-verified observed inventory records"],
         "evidence_reference": "test://dataset",
     }
     with pytest.raises(ValueError, match="timezone-aware"):
         optimize_replenishment_policy(**kwargs)
     kwargs["dated_scenarios"] = scenarios
+    kwargs["source_assumptions"] = []
     with pytest.raises(ValueError, match="source_assumptions"):
         optimize_replenishment_policy(**kwargs)
 
