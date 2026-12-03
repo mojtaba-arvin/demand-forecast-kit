@@ -56,6 +56,8 @@ def test_worker_trains_and_registers_tenant_scoped_candidate_without_activation(
     assert evaluation["holdout_sample_count"] == 14
     assert evaluation["dataset_fingerprint"] == record.metadata["dataset_fingerprint"]
     assert evaluation["training_cutoff"] == record.metadata["training_cutoff"]
+    assert evaluation["resource_usage"]["wall_seconds"] >= 0
+    assert evaluation["resource_usage"]["process_cpu_seconds"] >= 0
 
 
 def test_activated_candidate_loads_only_matching_immutable_artifact(tmp_path) -> None:
