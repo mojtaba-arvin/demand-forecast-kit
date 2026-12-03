@@ -15,8 +15,9 @@ from demand_forecast_kit.decisions import OrderRecommendation, newsvendor_order
 class InventoryScenario:
     """One independent replenishment opportunity at a forecast origin.
 
-    Quantiles must describe cumulative demand over the complete replenishment
-    lead time. They must not be assembled by summing marginal daily quantiles.
+    Quantiles and realized demand describe cumulative demand over the complete
+    protection period (lead time plus review cadence). They must not be assembled
+    by summing marginal daily quantiles.
     """
 
     scenario_id: str
@@ -79,9 +80,11 @@ def evaluate_inventory_policy(
 ) -> InventoryEvaluationReport:
     """Evaluate a newsvendor replenishment policy on realized lead-time outcomes.
 
-    Inventory position is treated as the available supply for the complete
-    lead-time window (on-hand + confirmed inbound - backorders). The evaluator
-    assumes no intra-window replenishment or salvage value. It reports
+    Inventory position is treated as available supply for the complete protection
+    period (on-hand + confirmed inbound - backorders). For periodic review,
+    scenario metadata must prove protection_period_days = lead_time_days +
+    review_period_days. The evaluator assumes no intra-window replenishment or
+    salvage value. It reports
     cycle-service and unit fill-rate separately; neither is a substitute for
     the other. Scenario costs use explicit realized holding/shortage rates,
     while underage/overage costs determine the policy's target quantile.
