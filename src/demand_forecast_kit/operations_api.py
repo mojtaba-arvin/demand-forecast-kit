@@ -157,6 +157,9 @@ def build_operations_router(service: Any) -> Any:
         success: bool
         claim_token: str = Field(min_length=1)
 
+    class RetrainingClaimInput(StrictModel):
+        claim_token: str = Field(min_length=1)
+
     class HealthInput(StrictModel):
         warehouse_id: str = Field(min_length=1)
         sku_id: str = Field(min_length=1)
@@ -386,6 +389,29 @@ def build_operations_router(service: Any) -> Any:
     ) -> dict[str, Any]:
         tenant = authorize(user, "ops:admin")
         return call(store.claim_retraining, tenant, request_id)
+
+    @router.post("/retraining-requests/{request_id}/cancel")
+    def cancel_retraining(
+        request_id: str, user: dict[str, Any] = Depends(principal)
+    ) -> dict[str, Any]:
+        tenant = authorize(user, "ops:admin")
+        return call(store.cancel_retraining, tenant, request_id)
+
+    @router.post("/retraining-requests/{request_id}/begin-finalization")
+    def begin_retraining_finalization(
+        request_id: str,
+        request: RetrainingClaimInput,
+        user: dict[str, Any] = Depends(principal),
+    ) -> dict[str, Any]:
+        tenant = authorize(user, "ops:admin")
+        return {
+            "finalization_started": call(
+                store.begin_retraining_finalization,
+                tenant,
+                request_id,
+                claim_token=request.claim_token,
+            )
+        }
 
     @router.post("/retraining-requests/{request_id}/finish")
     def finish_retraining(

@@ -584,3 +584,102 @@ When the standard `demand-forecast-worker` CLI starts, it opens the model artifa
 A successful retraining request registers an immutable candidate artifact and its evaluation report, then records the candidate's validation baseline. It does **not** activate the candidate. The existing model registry compare-and-swap activation and rollback methods remain the only activation path. The default trainer is deliberately limited to the deterministic seasonal-naive adapter; statistical and externally weighted adapters require separately reviewed model-specific trainers.
 
 The candidate artifact contains only the adapter configuration, not the tenant's raw history. The evaluation report contains a dataset fingerprint and time cutoff, not source rows. Treat the registry database and artifact directory as operational state and include them in the same backup/restore unit. Do not expose the registry filesystem to untrusted tenants.
+
+
+## Retraining cancellation and resource budgets
+
+Retraining requests are tenant-scoped and carry an auditable resource-limit and
+resource-usage record. Defaults are 2,048 history rows, 300 seconds wall time,
+and 120 seconds process CPU time. The request can lower or raise those values
+up to the built-in trainer's hard cap of 2,048 rows. History is queried with one extra row so
+the worker can reject an over-limit dataset before passing it to a trainer.
+
+### Cancellation state and finalization boundary
+
+- A queued request can be cancelled immediately.
+- A claimed request records `cancel_requested_at`; a context-aware trainer
+  observes it at its next checkpoint and stops cooperatively.
+- The worker atomically enters finalization before registering any candidate
+  artifact or persisting a successful baseline.
+- Once `finalizing_at` is set, cancellation returns `too_late`. This is the
+  linearization point that prevents a request from being reported cancelled
+  after candidate registration has begun.
+- A cancellation that wins before finalization prevents artifact registration
+  and baseline persistence. A stale claim token cannot finish or cancel a
+  newer worker's claim.
+- Stale claimed work is requeued after its lease; a stale cancellation request
+  becomes terminal `cancelled`. Finalizing work is recoverable and candidate
+  registration is idempotent by immutable model version.
+
+The API exposes tenant-authorized `POST /v1/ops/retraining-requests/{request_id}/cancel`,
+`POST .../begin-finalization`, and `POST .../finish` operations. They require
+the `ops:admin` permission. The list endpoint reports public statuses
+`queued`, `claimed`, `cancel_requested`, `finalizing` (represented by
+`claimed` plus a finalization timestamp), `completed`, `failed`, and
+`cancelled`; claim tokens are never returned by list operations.
+
+### Context-aware trainers
+
+A trainer must explicitly opt into the cooperative context contract:
+
+```python
+def train(request, history, context):
+    for window in validation_windows:
+        context.checkpoint()  # cancellation, wall-time, CPU-time, memory
+        ...
+    return TrainingResult(...)
+
+
+worker.register_trainer("my-model", train, supports_context=True)
+```
+
+A trainer that has not opted into the context contract is not executed and the
+request remains queued with `trainer_context_unsupported`. Context-aware
+trainers must checkpoint inside long-running loops; the coordinator also
+checks before loading history, before and after the trainer, and before
+finalization.
+
+Wall-time and process-CPU budgets are cooperatively enforced at checkpoints.
+A hard memory budget is accepted only when the runtime exposes an enforceable
+cgroup memory ceiling no greater than the requested `max_memory_bytes`.
+If the cgroup limit cannot enforce the requested ceiling, worker initialization
+of that training context fails closed. No process-wide RLIMIT or silent
+best-effort memory limit is used. Current cgroup memory and limit are recorded
+when available; unavailable memory telemetry is represented as null.
+
+Example request limits:
+
+```python
+store.queue_retraining(
+    "tenant-a",
+    warehouse_id="WH-1",
+    sku_id="SKU-1",
+    model_id="seasonal-naive",
+    model_version="v1",
+    reason="rolling_mae_degradation",
+    resource_limits={
+        "max_history_rows": 2048,
+        "max_wall_seconds": 300,
+        "max_cpu_seconds": 120,
+        "max_memory_bytes": None,
+    },
+)
+```
+
+The built-in seasonal-naive trainer checks cancellation and budgets during
+each calibration/holdout validation step. Custom trainers are trusted code and
+must implement the same checkpoint discipline before declaring
+`supports_context=True`.
+
+Worker-level ceilings can be set with:
+
+- `DEMAND_FORECAST_RETRAINING_MAX_HISTORY_ROWS` (default `2048`, hard cap `2048`)
+- `DEMAND_FORECAST_RETRAINING_MAX_WALL_SECONDS` (default `300`)
+- `DEMAND_FORECAST_RETRAINING_MAX_CPU_SECONDS` (default `120`)
+- `DEMAND_FORECAST_RETRAINING_MAX_MEMORY_BYTES` (unset by default)
+
+Worker-level values are ceilings: the effective limit is the stricter of the
+worker setting and the request's persisted limit. A configured memory ceiling
+is accepted only when the container cgroup already enforces a limit no greater
+than the requested value; unsupported runtimes fail the training request
+before the trainer runs.

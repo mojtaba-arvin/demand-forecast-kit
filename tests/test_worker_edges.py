@@ -77,10 +77,11 @@ def test_worker_catches_registered_trainer_failure(tmp_path) -> None:
     )
     worker = OperationalWorker(service, store)
 
-    def fail(_request, _history):
+    def fail(_request, _history, context):
+        context.checkpoint()
         raise RuntimeError("trainer unavailable at runtime")
 
-    worker.register_trainer("model-a", fail)
+    worker.register_trainer("model-a", fail, supports_context=True)
     report = worker.run_once("tenant-a")
     assert report["retraining"] == []
     assert report["failed"][0]["job_id"] == request["request_id"]
