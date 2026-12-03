@@ -151,7 +151,15 @@ def test_periodic_review_uses_protection_period_and_supplier_constraints() -> No
 def test_periodic_review_rejects_missing_protection_period_data() -> None:
     with pytest.raises(ValueError, match="lacks observed/forecast protection-period data"):
         evaluate_inventory_policy(
-            [_scenario("missing-period", actual=8)],
+            [
+                InventoryScenario(
+                    scenario_id="missing-period",
+                    lead_time_demand_quantiles={0.1: 5.0, 0.5: 10.0, 0.9: 15.0},
+                    realized_lead_time_demand=8.0,
+                    inventory_position=0.0,
+                    lead_time_days=2,
+                )
+            ],
             underage_cost=9.0,
             overage_cost=1.0,
             holding_cost_per_unit=1.0,
