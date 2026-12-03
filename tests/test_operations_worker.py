@@ -564,6 +564,7 @@ def test_worker_applies_periodic_review_safety_stock_moq_and_pack_constraints(tm
         "periodic-policy",
         "v1",
         {
+            "schema_version": 2,
             "policy_type": "newsvendor",
             "underage_cost": 9,
             "overage_cost": 1,
@@ -620,6 +621,7 @@ def test_worker_rejects_mismatched_periodic_review_horizon(tmp_path) -> None:
         "periodic-policy",
         "v1",
         {
+            "schema_version": 2,
             "policy_type": "newsvendor",
             "underage_cost": 9,
             "overage_cost": 1,
