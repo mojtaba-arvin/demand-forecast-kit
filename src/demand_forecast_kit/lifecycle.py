@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import math
@@ -401,7 +402,7 @@ class ModelLifecycle:
                 "activated": False,
             }
         except Exception as exc:
-            try:
+            with contextlib.suppress(ValueError):
                 self.store.finish_retraining(
                     tenant_id,
                     request_id,
@@ -410,8 +411,6 @@ class ModelLifecycle:
                     resource_usage={} if context is None else context.resource_usage(),
                     error=f"{type(exc).__name__}: {exc}"[:500],
                 )
-            except ValueError:
-                pass
             raise
         return {
             "status": finished["status"],
