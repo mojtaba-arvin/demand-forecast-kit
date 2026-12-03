@@ -177,6 +177,23 @@ def optimize_replenishment_policy(
         candidate_cost - baseline_cost
         for candidate_cost, baseline_cost in zip(candidate_holdout, baseline_holdout, strict=True)
     ]
+
+    baseline_metrics = evaluate_inventory_policy(
+        holdout,
+        underage_cost=baseline_underage,
+        overage_cost=baseline_overage,
+        holding_cost_per_unit=holding,
+        shortage_cost_per_unit=shortage,
+        pack_size=baseline_pack_size,
+    )
+    candidate_metrics = evaluate_inventory_policy(
+        holdout,
+        underage_cost=selected[0],
+        overage_cost=selected[1],
+        holding_cost_per_unit=holding,
+        shortage_cost_per_unit=shortage,
+        pack_size=selected[2],
+    )
     rng = random.Random(seed)
     bootstrap_means = [
         fmean(rng.choices(paired_deltas, k=len(paired_deltas)))
@@ -219,6 +236,10 @@ def optimize_replenishment_policy(
         "calibration_average_cost": selected_score,
         "holdout_baseline_average_cost": fmean(baseline_holdout),
         "holdout_candidate_average_cost": fmean(candidate_holdout),
+        "holdout_baseline_fill_rate": baseline_metrics.fill_rate,
+        "holdout_candidate_fill_rate": candidate_metrics.fill_rate,
+        "holdout_baseline_cycle_service_level": baseline_metrics.cycle_service_level,
+        "holdout_candidate_cycle_service_level": candidate_metrics.cycle_service_level,
         "holdout_cost_delta_candidate_minus_baseline": fmean(paired_deltas),
         "holdout_cost_delta_bootstrap_95_percent_ci": confidence_interval,
         "holdout_candidate_lower_cost_supported": confidence_interval[1] < 0,
