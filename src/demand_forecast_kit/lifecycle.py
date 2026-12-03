@@ -85,9 +85,7 @@ class TrainingContext:
         self._started_monotonic = time.monotonic()
         self._started_cpu = time.process_time()
         memory = _cgroup_memory()
-        if max_memory_bytes is not None and (
-            memory is None or memory[0] > max_memory_bytes
-        ):
+        if max_memory_bytes is not None and (memory is None or memory[0] > max_memory_bytes):
             raise ValueError(
                 "hard memory budget cannot be enforced: configure a cgroup memory limit "
                 "no greater than max_memory_bytes"
@@ -161,9 +159,7 @@ class ModelLifecycle:
         self.resource_limits = dict(DEFAULT_RETRAINING_RESOURCE_LIMITS)
         if resource_limits is not None:
             self.resource_limits.update(resource_limits)
-        self.resource_limits = self.store._validate_retraining_resource_limits(
-            self.resource_limits
-        )
+        self.resource_limits = self.store._validate_retraining_resource_limits(self.resource_limits)
 
     def register_trainer(
         self, model_id: str, trainer: Trainer, *, supports_context: bool = False
