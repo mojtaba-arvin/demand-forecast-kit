@@ -100,7 +100,7 @@ def optimize_replenishment_policy(
         raise ValueError("scenario timestamps must be timezone-aware")
 
     ordered = sorted(dated_scenarios, key=lambda item: item[0])
-    if any(left[0] == right[0] for left, right in zip(ordered, ordered[1:])):
+    if any(left[0] == right[0] for left, right in zip(ordered, ordered[1:], strict=False)):
         raise ValueError("scenario timestamps must be unique")
     scenarios = tuple(item[1] for item in ordered)
     if len({item.scenario_id for item in scenarios}) != len(scenarios):
