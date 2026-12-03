@@ -8,7 +8,7 @@ from demand_forecast_kit.operations import OperationalStore
 def test_scheduler_history_records_lateness_duration_and_tenant_scope(tmp_path) -> None:
     store = OperationalStore(tmp_path / "operations.sqlite")
     store.create_warehouse("tenant-a", "WH-1", "Main", "main")
-    now = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
+    now = datetime.now(UTC)
     job = store.create_schedule(
         "tenant-a",
         job_type="model_health",
