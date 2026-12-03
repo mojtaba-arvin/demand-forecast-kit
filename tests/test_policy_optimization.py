@@ -117,3 +117,16 @@ def test_optimizer_rejects_naive_timestamps_and_empty_assumptions(tmp_path) -> N
     kwargs["dated_scenarios"] = scenarios
     with pytest.raises(ValueError, match="source_assumptions"):
         optimize_replenishment_policy(**kwargs)
+
+
+def test_observed_scenarios_require_traceable_evidence_reference(tmp_path) -> None:
+    registry = _registry(tmp_path)
+    with pytest.raises(ValueError, match="evidence_reference"):
+        optimize_replenishment_policy(
+            registry, tenant_id="tenant-a", policy_id="service-level",
+            dated_scenarios=[_scenario(index) for index in range(60)],
+            underage_costs=[5.0], overage_costs=[1.0], pack_sizes=[1],
+            holding_cost_per_unit=1.0, shortage_cost_per_unit=5.0,
+            seed=1, source_kind="observed",
+            source_assumptions=["Owner-verified observed inventory records"],
+        )
