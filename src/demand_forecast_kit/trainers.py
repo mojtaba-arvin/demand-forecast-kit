@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import time
 from collections.abc import Sequence
 from math import isfinite
 from typing import Any
@@ -31,6 +32,8 @@ def _mae(history: Sequence[float], season_length: int, start: int, end: int) -> 
 
 def train_seasonal_naive(request: dict[str, Any], history: Sequence[float]) -> TrainingResult:
     """Select a seasonal period on a calibration window and score once on a later holdout."""
+    wall_started = time.perf_counter()
+    cpu_started = time.process_time()
     values = tuple(float(value) for value in history)
     if len(values) < 35:
         raise ValueError("seasonal-naive retraining requires at least 35 observations")
@@ -55,8 +58,13 @@ def train_seasonal_naive(request: dict[str, Any], history: Sequence[float]) -> T
     dataset_bytes = json.dumps(values, separators=(",", ":"), allow_nan=False).encode("utf-8")
     dataset_fingerprint = hashlib.sha256(dataset_bytes).hexdigest()
     training_cutoff = str(request.get("training_cutoff", "unknown"))
+    resource_usage = {
+        "wall_seconds": time.perf_counter() - wall_started,
+        "process_cpu_seconds": time.process_time() - cpu_started,
+    }
     evaluation = {
         "schema_version": 1,
+        "resource_usage": resource_usage,
         "method": "expanding_window_one_step_prequential",
         "selection_window": {"start_index": train_end, "end_index_exclusive": calibration_end},
         "holdout_window": {"start_index": holdout_start, "end_index_exclusive": len(values)},
@@ -102,5 +110,6 @@ def train_seasonal_naive(request: dict[str, Any], history: Sequence[float]) -> T
             "season_length": selected_period,
             "holdout_sample_count": sample_count,
             "trainer_version": "seasonal-naive-governed-v1",
+            "resource_usage": resource_usage,
         },
     )
