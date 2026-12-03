@@ -1,0 +1,119 @@
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from demand_forecast_kit.inventory import InventoryScenario
+from demand_forecast_kit.policy_optimization import optimize_replenishment_policy
+from demand_forecast_kit.policy_registry import ReplenishmentPolicyRegistry
+
+
+def _scenario(index: int) -> tuple[datetime, InventoryScenario]:
+    day = datetime(2026, 1, 1, tzinfo=UTC) + timedelta(days=index)
+    return (
+        day,
+        InventoryScenario(
+            scenario_id=f"origin-{index:03d}",
+            lead_time_demand_quantiles={0.1: 5.0, 0.5: 10.0, 0.9: 18.0},
+            realized_lead_time_demand=float(8 + (index % 9)),
+            inventory_position=4.0,
+        ),
+    )
+
+
+def _registry(tmp_path: object) -> ReplenishmentPolicyRegistry:
+    registry = ReplenishmentPolicyRegistry(tmp_path / "policies.sqlite")
+    registry.register_policy(
+        "tenant-a",
+        "service-level",
+        "v1",
+        {
+            "policy_type": "newsvendor",
+            "underage_cost": 9.0,
+            "overage_cost": 1.0,
+            "pack_size": 2,
+        },
+    )
+    registry.activate("tenant-a", "service-level", "v1", expected_active_version=None)
+    return registry
+
+
+def test_optimizer_registers_deterministic_candidate_without_activation(tmp_path) -> None:
+    registry = _registry(tmp_path)
+    scenarios = [_scenario(index) for index in range(40)]
+    kwargs = {
+        "registry": registry,
+        "tenant_id": "tenant-a",
+        "policy_id": "service-level",
+        "dated_scenarios": scenarios,
+        "underage_costs": [2.0, 5.0, 9.0, 15.0],
+        "overage_costs": [1.0, 2.0],
+        "pack_sizes": [1, 2, 4],
+        "holding_cost_per_unit": 1.0,
+        "shortage_cost_per_unit": 5.0,
+        "seed": 42,
+        "max_candidates": 8,
+        "bootstrap_samples": 200,
+        "source_kind": "simulated",
+        "source_assumptions": ["Lead-time delay is simulator-defined"],
+    }
+
+    first = optimize_replenishment_policy(**kwargs)
+    second = optimize_replenishment_policy(**kwargs)
+
+    assert first["candidate_policy_version"] == second["candidate_policy_version"]
+    assert first["dataset_fingerprint"] == second["dataset_fingerprint"]
+    assert first["candidate_count"] == 8
+    assert first["holdout_scenario_count"] == 8
+    assert first["activation_performed"] is False
+    assert first["activated"] is False
+    assert registry.get_active("tenant-a", "service-level").policy_version == "v1"
+    assert registry.get_policy(
+        "tenant-a", "service-level", first["candidate_policy_version"]
+    ).definition_sha256 == first["candidate_definition_sha256"]
+
+
+def test_optimizer_is_tenant_scoped_and_requires_active_baseline(tmp_path) -> None:
+    registry = _registry(tmp_path)
+    with pytest.raises(ValueError, match="active baseline"):
+        optimize_replenishment_policy(
+            registry,
+            tenant_id="tenant-b",
+            policy_id="service-level",
+            dated_scenarios=[_scenario(index) for index in range(40)],
+            underage_costs=[5.0],
+            overage_costs=[1.0],
+            pack_sizes=[1],
+            holding_cost_per_unit=1.0,
+            shortage_cost_per_unit=5.0,
+            seed=1,
+            source_kind="observed",
+            source_assumptions=["Source events are owner-verified"],
+        )
+
+
+def test_optimizer_rejects_naive_timestamps_and_empty_assumptions(tmp_path) -> None:
+    registry = _registry(tmp_path)
+    scenarios = [_scenario(index) for index in range(40)]
+    naive = list(scenarios)
+    naive[0] = (datetime(2026, 1, 1), scenarios[0][1])
+    kwargs = {
+        "registry": registry,
+        "tenant_id": "tenant-a",
+        "policy_id": "service-level",
+        "dated_scenarios": naive,
+        "underage_costs": [5.0],
+        "overage_costs": [1.0],
+        "pack_sizes": [1],
+        "holding_cost_per_unit": 1.0,
+        "shortage_cost_per_unit": 5.0,
+        "seed": 1,
+        "source_kind": "observed",
+        "source_assumptions": [],
+    }
+    with pytest.raises(ValueError, match="timezone-aware"):
+        optimize_replenishment_policy(**kwargs)
+    kwargs["dated_scenarios"] = scenarios
+    with pytest.raises(ValueError, match="source_assumptions"):
+        optimize_replenishment_policy(**kwargs)
