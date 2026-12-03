@@ -188,9 +188,23 @@ class OperationalStore:
                     interval_seconds INTEGER NOT NULL CHECK(interval_seconds > 0),
                     next_run_at TEXT NOT NULL, last_run_at TEXT,
                     lease_until TEXT, lease_token TEXT,
+                    last_started_at TEXT, last_completed_at TEXT,
+                    last_lateness_seconds REAL, last_execution_seconds REAL,
+                    current_run_id TEXT,
                     enabled INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL,
                     PRIMARY KEY(tenant_id, job_id)
                 );
+                CREATE TABLE IF NOT EXISTS scheduler_run_history (
+                    tenant_id TEXT NOT NULL, run_id TEXT NOT NULL, job_id TEXT NOT NULL,
+                    scheduled_for TEXT NOT NULL, claimed_at TEXT NOT NULL,
+                    completed_at TEXT, lateness_seconds REAL NOT NULL,
+                    execution_seconds REAL, status TEXT NOT NULL CHECK(
+                      status IN ('running','completed','failed','expired')
+                    ),
+                    PRIMARY KEY(tenant_id, run_id)
+                );
+                CREATE INDEX IF NOT EXISTS scheduler_history_recent
+                  ON scheduler_run_history(tenant_id, claimed_at DESC);
                 CREATE TABLE IF NOT EXISTS worker_heartbeats (
                     tenant_id TEXT NOT NULL,
                     worker_id TEXT NOT NULL,
@@ -220,8 +234,16 @@ class OperationalStore:
             schedule_columns = {
                 str(row["name"]) for row in db.execute("PRAGMA table_info(scheduled_jobs)")
             }
-            if "lease_token" not in schedule_columns:
-                db.execute("ALTER TABLE scheduled_jobs ADD COLUMN lease_token TEXT")
+            for column, sql_type in (
+                ("lease_token", "TEXT"),
+                ("last_started_at", "TEXT"),
+                ("last_completed_at", "TEXT"),
+                ("last_lateness_seconds", "REAL"),
+                ("last_execution_seconds", "REAL"),
+                ("current_run_id", "TEXT"),
+            ):
+                if column not in schedule_columns:
+                    db.execute(f"ALTER TABLE scheduled_jobs ADD COLUMN {column} {sql_type}")
             purchase_order_columns = {
                 str(row["name"]) for row in db.execute("PRAGMA table_info(purchase_orders)")
             }
@@ -2007,6 +2029,77 @@ class OperationalStore:
             ).fetchall()
         return [self._schedule_record(row) for row in rows]
 
+    def scheduler_status(self, tenant_id: str, *, history_limit: int = 100) -> dict[str, Any]:
+        """Return tenant-scoped scheduler lag, execution, and recovery summaries."""
+        if type(history_limit) is not int or not 1 <= history_limit <= 1000:
+            raise ValueError("history_limit must be between 1 and 1000")
+        tenant = self._tenant(tenant_id)
+        now = _now().astimezone(UTC).isoformat()
+        with self._connect() as db:
+            jobs = db.execute(
+                """SELECT job_id, job_type, next_run_at, lease_until, enabled,
+                          last_started_at, last_completed_at, last_lateness_seconds,
+                          last_execution_seconds
+                   FROM scheduled_jobs WHERE tenant_id=? ORDER BY next_run_at""",
+                (tenant,),
+            ).fetchall()
+            history = db.execute(
+                """SELECT status, lateness_seconds, execution_seconds
+                   FROM scheduler_run_history WHERE tenant_id=?
+                   ORDER BY claimed_at DESC LIMIT ?""",
+                (tenant, history_limit),
+            ).fetchall()
+        lateness = sorted(float(row["lateness_seconds"]) for row in history)
+        durations = sorted(
+            float(row["execution_seconds"])
+            for row in history
+            if row["execution_seconds"] is not None
+        )
+
+        def percentile(values: list[float], quantile: float) -> float | None:
+            if not values:
+                return None
+            index = min(len(values) - 1, max(0, round((len(values) - 1) * quantile)))
+            return values[index]
+
+        return {
+            "tenant_id": tenant,
+            "job_count": len(jobs),
+            "enabled_job_count": sum(bool(row["enabled"]) for row in jobs),
+            "overdue_job_count": sum(
+                bool(row["enabled"])
+                and row["next_run_at"] <= now
+                and (row["lease_until"] is None or row["lease_until"] <= now)
+                for row in jobs
+            ),
+            "running_job_count": sum(row["status"] == "running" for row in history),
+            "failed_run_count": sum(row["status"] == "failed" for row in history),
+            "expired_run_count": sum(row["status"] == "expired" for row in history),
+            "history_sample_count": len(history),
+            "lateness_seconds": {
+                "p50": percentile(lateness, 0.50),
+                "p95": percentile(lateness, 0.95),
+                "max": max(lateness) if lateness else None,
+            },
+            "execution_seconds": {
+                "p50": percentile(durations, 0.50),
+                "p95": percentile(durations, 0.95),
+                "max": max(durations) if durations else None,
+            },
+            "jobs": [dict(row) for row in jobs],
+        }
+
+    def list_scheduler_runs(self, tenant_id: str, *, limit: int = 100) -> list[dict[str, Any]]:
+        if type(limit) is not int or not 1 <= limit <= 1000:
+            raise ValueError("limit must be between 1 and 1000")
+        with self._connect() as db:
+            rows = db.execute(
+                """SELECT * FROM scheduler_run_history WHERE tenant_id=?
+                   ORDER BY claimed_at DESC LIMIT ?""",
+                (self._tenant(tenant_id), limit),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
     def claim_due_schedules(
         self,
         tenant_id: str,
@@ -2033,23 +2126,64 @@ class OperationalStore:
             ).fetchall()
             lease = (current + timedelta(seconds=lease_seconds)).astimezone(UTC).isoformat()
             for row in rows:
+                tenant = self._tenant(tenant_id)
+                now_iso = current.astimezone(UTC).isoformat()
+                previous_run_id = row["current_run_id"]
+                if previous_run_id:
+                    db.execute(
+                        """UPDATE scheduler_run_history
+                           SET status='expired', completed_at=?
+                           WHERE tenant_id=? AND run_id=? AND status='running'""",
+                        (now_iso, tenant, previous_run_id),
+                    )
+                scheduled_for = datetime.fromisoformat(str(row["next_run_at"]))
+                lateness = max(0.0, (current - scheduled_for).total_seconds())
+                run_id = str(uuid4())
                 lease_token = secrets.token_urlsafe(32)
                 cursor = db.execute(
-                    """UPDATE scheduled_jobs SET lease_until=?, lease_token=?
+                    """UPDATE scheduled_jobs
+                       SET lease_until=?, lease_token=?, last_started_at=?,
+                           last_lateness_seconds=?, current_run_id=?
                        WHERE tenant_id=? AND job_id=?
                          AND (lease_until IS NULL OR lease_until<=?)""",
                     (
                         lease,
                         lease_token,
-                        self._tenant(tenant_id),
+                        now_iso,
+                        lateness,
+                        run_id,
+                        tenant,
                         row["job_id"],
-                        current.astimezone(UTC).isoformat(),
+                        now_iso,
                     ),
                 )
                 if cursor.rowcount:
+                    db.execute(
+                        """INSERT INTO scheduler_run_history
+                           (tenant_id, run_id, job_id, scheduled_for, claimed_at,
+                            lateness_seconds, status)
+                           VALUES (?, ?, ?, ?, ?, ?, 'running')""",
+                        (
+                            tenant,
+                            run_id,
+                            row["job_id"],
+                            row["next_run_at"],
+                            now_iso,
+                            lateness,
+                        ),
+                    )
+                    db.execute(
+                        """DELETE FROM scheduler_run_history
+                           WHERE tenant_id=? AND status!='running'
+                             AND run_id NOT IN (
+                               SELECT run_id FROM scheduler_run_history
+                               WHERE tenant_id=? ORDER BY claimed_at DESC LIMIT 10000
+                             )""",
+                        (tenant, tenant),
+                    )
                     claimed_row = db.execute(
                         "SELECT * FROM scheduled_jobs WHERE tenant_id=? AND job_id=?",
-                        (self._tenant(tenant_id), row["job_id"]),
+                        (tenant, row["job_id"]),
                     ).fetchone()
                     assert claimed_row is not None
                     claimed.append(self._schedule_record(claimed_row, include_lease_token=True))
@@ -2074,12 +2208,22 @@ class OperationalStore:
             if row is None:
                 raise KeyError("scheduled job not found")
             next_run = (current + timedelta(seconds=int(row["interval_seconds"]))).astimezone(UTC)
+            completed_iso = current.astimezone(UTC).isoformat()
+            started_at = (
+                datetime.fromisoformat(str(row["last_started_at"]))
+                if row["last_started_at"]
+                else current
+            )
+            execution_seconds = max(0.0, (current - started_at).total_seconds())
             cursor = db.execute(
                 """UPDATE scheduled_jobs
-                   SET last_run_at=?, next_run_at=?, lease_until=NULL, lease_token=NULL
+                   SET last_run_at=?, last_completed_at=?, last_execution_seconds=?,
+                       next_run_at=?, lease_until=NULL, lease_token=NULL, current_run_id=NULL
                    WHERE tenant_id=? AND job_id=? AND lease_until IS NOT NULL AND lease_token=?""",
                 (
-                    current.astimezone(UTC).isoformat(),
+                    completed_iso,
+                    completed_iso,
+                    execution_seconds,
                     next_run.isoformat(),
                     self._tenant(tenant_id),
                     job_id,
@@ -2088,6 +2232,18 @@ class OperationalStore:
             )
             if cursor.rowcount != 1:
                 raise ValueError("scheduled job has no active lease owned by this worker")
+            if row["current_run_id"]:
+                db.execute(
+                    """UPDATE scheduler_run_history SET status='completed',
+                       completed_at=?, execution_seconds=?
+                       WHERE tenant_id=? AND run_id=? AND status='running'""",
+                    (
+                        completed_iso,
+                        execution_seconds,
+                        self._tenant(tenant_id),
+                        row["current_run_id"],
+                    ),
+                )
             updated = db.execute(
                 "SELECT * FROM scheduled_jobs WHERE tenant_id=? AND job_id=?",
                 (self._tenant(tenant_id), job_id),
@@ -2105,16 +2261,49 @@ class OperationalStore:
     ) -> dict[str, Any]:
         if type(retry_after_seconds) is not int or retry_after_seconds < 1:
             raise ValueError("retry_after_seconds must be a positive integer")
-        retry_at = (_now() + timedelta(seconds=retry_after_seconds)).isoformat()
+        current = _now().astimezone(UTC)
+        retry_at = (current + timedelta(seconds=retry_after_seconds)).isoformat()
         with self._connect() as db:
+            row = db.execute(
+                "SELECT * FROM scheduled_jobs WHERE tenant_id=? AND job_id=?",
+                (self._tenant(tenant_id), job_id),
+            ).fetchone()
+            if row is None:
+                raise KeyError("scheduled job not found")
+            started_at = (
+                datetime.fromisoformat(str(row["last_started_at"]))
+                if row["last_started_at"]
+                else current
+            )
+            execution_seconds = max(0.0, (current - started_at).total_seconds())
             cursor = db.execute(
                 """UPDATE scheduled_jobs
-                   SET next_run_at=?, lease_until=NULL, lease_token=NULL
+                   SET next_run_at=?, last_completed_at=?, last_execution_seconds=?,
+                       lease_until=NULL, lease_token=NULL, current_run_id=NULL
                    WHERE tenant_id=? AND job_id=? AND lease_until IS NOT NULL AND lease_token=?""",
-                (retry_at, self._tenant(tenant_id), job_id, lease_token),
+                (
+                    retry_at,
+                    current.isoformat(),
+                    execution_seconds,
+                    self._tenant(tenant_id),
+                    job_id,
+                    lease_token,
+                ),
             )
             if cursor.rowcount != 1:
                 raise ValueError("scheduled job has no active lease owned by this worker")
+            if row["current_run_id"]:
+                db.execute(
+                    """UPDATE scheduler_run_history SET status='failed',
+                       completed_at=?, execution_seconds=?
+                       WHERE tenant_id=? AND run_id=? AND status='running'""",
+                    (
+                        current.isoformat(),
+                        execution_seconds,
+                        self._tenant(tenant_id),
+                        row["current_run_id"],
+                    ),
+                )
             row = db.execute(
                 "SELECT * FROM scheduled_jobs WHERE tenant_id=? AND job_id=?",
                 (self._tenant(tenant_id), job_id),
