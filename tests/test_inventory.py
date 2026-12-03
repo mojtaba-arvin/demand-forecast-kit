@@ -110,3 +110,69 @@ def test_empty_scenarios_are_rejected() -> None:
             holding_cost_per_unit=0,
             shortage_cost_per_unit=1,
         )
+
+
+def test_periodic_review_uses_protection_period_and_supplier_constraints() -> None:
+    scenario = InventoryScenario(
+        scenario_id="periodic-1",
+        lead_time_demand_quantiles={0.1: 2.0, 0.5: 4.0, 0.9: 8.0},
+        realized_lead_time_demand=7.0,
+        inventory_position=0.0,
+        lead_time_days=2,
+        protection_period_demand_quantiles={
+            4: {0.1: 4.0, 0.5: 10.0, 0.9: 20.0}
+        },
+        realized_protection_period_demand={4: 18.0},
+        supplier_id="supplier-a",
+    )
+    report = evaluate_inventory_policy(
+        [scenario],
+        underage_cost=9.0,
+        overage_cost=1.0,
+        holding_cost_per_unit=1.0,
+        shortage_cost_per_unit=5.0,
+        pack_size=6,
+        review_period_days=2,
+        safety_stock_multiplier=0.5,
+        supplier_constraints={
+            "supplier-a": {
+                "minimum_order_quantity": 17,
+                "pack_size": 4,
+                "evidence_reference": "contract://supplier-a/terms-v1",
+            }
+        },
+    )
+
+    assert report.scenarios[0].recommendation.target_stock_level == pytest.approx(15.0)
+    assert report.scenarios[0].recommendation.quantity == 24
+    assert report.scenarios[0].realized_demand == 18.0
+
+
+def test_periodic_review_rejects_missing_protection_period_data() -> None:
+    with pytest.raises(ValueError, match="lacks observed/forecast protection-period data"):
+        evaluate_inventory_policy(
+            [_scenario("missing-period", actual=8)],
+            underage_cost=9.0,
+            overage_cost=1.0,
+            holding_cost_per_unit=1.0,
+            shortage_cost_per_unit=5.0,
+            review_period_days=3,
+        )
+
+
+def test_supplier_constraints_reject_missing_supplier_identity_or_terms() -> None:
+    with pytest.raises(ValueError, match="supplier_id"):
+        evaluate_inventory_policy(
+            [_scenario("missing-supplier", actual=8)],
+            underage_cost=9.0,
+            overage_cost=1.0,
+            holding_cost_per_unit=1.0,
+            shortage_cost_per_unit=5.0,
+            supplier_constraints={
+                "supplier-a": {
+                    "minimum_order_quantity": 10,
+                    "pack_size": 2,
+                    "evidence_reference": "contract://supplier-a/v1",
+                }
+            },
+        )
