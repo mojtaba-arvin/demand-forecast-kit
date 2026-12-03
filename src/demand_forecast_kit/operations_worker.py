@@ -12,7 +12,7 @@ import threading
 from collections.abc import Callable
 from datetime import UTC, datetime
 from types import FrameType
-from typing import Any
+from typing import Any, cast
 
 from demand_forecast_kit.decisions import newsvendor_order
 from demand_forecast_kit.lifecycle import ModelLifecycle
@@ -84,11 +84,12 @@ class OperationalWorker:
             raise ValueError("invalid seasonal-naive candidate artifact") from exc
         if not isinstance(value, dict):
             raise ValueError("seasonal-naive candidate artifact identity or schema mismatch")
-        season_length = value.get("season_length")
+        artifact = cast(dict[str, Any], value)
+        season_length = artifact.get("season_length")
         if (
-            value.get("schema_version") != 1
-            or value.get("model_id") != record.model_id
-            or value.get("model_version") != record.model_version
+            artifact.get("schema_version") != 1
+            or artifact.get("model_id") != record.model_id
+            or artifact.get("model_version") != record.model_version
             or type(season_length) is not int
         ):
             raise ValueError("seasonal-naive candidate artifact identity or schema mismatch")
