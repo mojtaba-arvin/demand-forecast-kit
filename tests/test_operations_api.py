@@ -86,6 +86,13 @@ def test_retraining_api_requires_current_claim_token_to_finish(client: TestClien
     )
     assert missing_token.status_code == 422
 
+    finalizing = client.post(
+        f"/v1/ops/retraining-requests/{request_id}/begin-finalization",
+        json={"claim_token": token},
+    )
+    assert finalizing.status_code == 200
+    assert finalizing.json()["finalization_started"] is True
+
     finished = client.post(
         f"/v1/ops/retraining-requests/{request_id}/finish",
         json={"success": True, "claim_token": token},
