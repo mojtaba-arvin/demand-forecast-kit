@@ -200,7 +200,6 @@ class ReplenishmentPolicyRegistry:
         normalized = {
             **definition,
             "pack_size": supplier_pack_size,
-            "supplier_pack_size": supplier_pack_size,
             "supplier_moq": supplier_moq,
             "supplier_constraint_reference": supplier_reference,
             "review_period_days": review_period_days,
