@@ -14,7 +14,7 @@ from contextlib import contextmanager
 from datetime import UTC, date, datetime, timedelta
 from math import isfinite
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from uuid import uuid4
 
 
@@ -1845,10 +1845,11 @@ class OperationalStore:
             return normalized
         if not isinstance(limits, dict):
             raise ValueError("resource_limits must be an object")
-        unknown = set(limits) - set(normalized)
+        resource_limits = cast(dict[str, Any], limits)
+        unknown = set(resource_limits) - set(normalized)
         if unknown:
             raise ValueError(f"unsupported retraining resource limits: {sorted(unknown)}")
-        normalized.update(limits)
+        normalized.update(resource_limits)
         rows = normalized["max_history_rows"]
         if type(rows) is not int or not 1 <= rows <= 2048:
             raise ValueError("max_history_rows must be between 1 and 2048")
