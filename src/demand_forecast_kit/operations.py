@@ -2250,16 +2250,49 @@ class OperationalStore:
     ) -> dict[str, Any]:
         if type(retry_after_seconds) is not int or retry_after_seconds < 1:
             raise ValueError("retry_after_seconds must be a positive integer")
-        retry_at = (_now() + timedelta(seconds=retry_after_seconds)).isoformat()
+        current = _now().astimezone(UTC)
+        retry_at = (current + timedelta(seconds=retry_after_seconds)).isoformat()
         with self._connect() as db:
+            row = db.execute(
+                "SELECT * FROM scheduled_jobs WHERE tenant_id=? AND job_id=?",
+                (self._tenant(tenant_id), job_id),
+            ).fetchone()
+            if row is None:
+                raise KeyError("scheduled job not found")
+            started_at = (
+                datetime.fromisoformat(str(row["last_started_at"]))
+                if row["last_started_at"]
+                else current
+            )
+            execution_seconds = max(0.0, (current - started_at).total_seconds())
             cursor = db.execute(
                 """UPDATE scheduled_jobs
-                   SET next_run_at=?, lease_until=NULL, lease_token=NULL
+                   SET next_run_at=?, last_completed_at=?, last_execution_seconds=?,
+                       lease_until=NULL, lease_token=NULL, current_run_id=NULL
                    WHERE tenant_id=? AND job_id=? AND lease_until IS NOT NULL AND lease_token=?""",
-                (retry_at, self._tenant(tenant_id), job_id, lease_token),
+                (
+                    retry_at,
+                    current.isoformat(),
+                    execution_seconds,
+                    self._tenant(tenant_id),
+                    job_id,
+                    lease_token,
+                ),
             )
             if cursor.rowcount != 1:
                 raise ValueError("scheduled job has no active lease owned by this worker")
+            if row["current_run_id"]:
+                db.execute(
+                    """UPDATE scheduler_run_history SET status='failed',
+                       completed_at=?, execution_seconds=?
+                       WHERE tenant_id=? AND run_id=? AND status='running'""",
+                    (
+                        current.isoformat(),
+                        execution_seconds,
+                        self._tenant(tenant_id),
+                        row["current_run_id"],
+                    ),
+                )
             row = db.execute(
                 "SELECT * FROM scheduled_jobs WHERE tenant_id=? AND job_id=?",
                 (self._tenant(tenant_id), job_id),
