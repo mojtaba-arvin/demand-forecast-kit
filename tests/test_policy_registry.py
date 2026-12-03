@@ -78,3 +78,68 @@ def test_policy_version_and_activation_history_are_immutable(tmp_path) -> None:
             )
         with pytest.raises(sqlite3.IntegrityError, match="policy events are immutable"):
             db.execute("DELETE FROM replenishment_policy_events")
+
+
+def test_policy_schema_accepts_review_safety_stock_and_evidenced_supplier_terms(tmp_path) -> None:
+    registry = ReplenishmentPolicyRegistry(tmp_path / "policy-extension.sqlite")
+    record = registry.register_policy(
+        "tenant-a",
+        "periodic-policy",
+        "v1",
+        {
+            **_definition(),
+            "review_period_days": 7,
+            "safety_stock_multiplier": 0.75,
+            "supplier_constraints": {
+                "supplier-a": {
+                    "minimum_order_quantity": 24,
+                    "pack_size": 6,
+                    "evidence_reference": "contract://supplier-a/terms-v1",
+                    "source_kind": "contract",
+                }
+            },
+        },
+    )
+
+    assert record.definition["review_period_days"] == 7
+    assert record.definition["safety_stock_multiplier"] == 0.75
+    assert record.definition["supplier_constraints"]["supplier-a"]["minimum_order_quantity"] == 24
+
+
+@pytest.mark.parametrize(
+    "constraint",
+    [
+        {
+            "minimum_order_quantity": 10,
+            "pack_size": 2,
+            "evidence_reference": "",
+            "source_kind": "contract",
+        },
+        {
+            "minimum_order_quantity": -1,
+            "pack_size": 2,
+            "evidence_reference": "contract://supplier-a/v1",
+            "source_kind": "contract",
+        },
+        {
+            "minimum_order_quantity": 10,
+            "pack_size": 0,
+            "evidence_reference": "contract://supplier-a/v1",
+            "source_kind": "contract",
+        },
+        {
+            "minimum_order_quantity": 10,
+            "pack_size": 2,
+            "evidence_reference": "scenario://synthetic",
+            "source_kind": "simulated",
+        },
+    ],
+)
+def test_policy_schema_rejects_unproven_supplier_constraints(tmp_path, constraint) -> None:
+    registry = ReplenishmentPolicyRegistry(tmp_path / "invalid-policy.sqlite")
+    definition = {
+        **_definition(),
+        "supplier_constraints": {"supplier-a": constraint},
+    }
+    with pytest.raises(ValueError):
+        registry.register_policy("tenant-a", "bad-policy", "v1", definition)
