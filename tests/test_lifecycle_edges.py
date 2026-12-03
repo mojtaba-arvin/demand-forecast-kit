@@ -22,7 +22,10 @@ def test_lifecycle_validation_and_healthy_assessment(tmp_path) -> None:
     store = _store_with_warehouse(tmp_path)
     lifecycle = ModelLifecycle(store)
     with pytest.raises(ValueError, match="model_id"):
-        lifecycle.register_trainer(" ", lambda _request, _history, _context: TrainingResult("v2", 1, 1))
+        lifecycle.register_trainer(
+            " ",
+            lambda _request, _history, _context: TrainingResult("v2", 1, 1),
+        )
     store.set_model_baseline(
         "tenant-a",
         warehouse_id="WH-1",
@@ -183,7 +186,10 @@ def test_claimed_retraining_cancellation_prevents_baseline_persistence(tmp_path)
         reason="drift",
     )
     claim = store.claim_retraining("tenant-a", request["request_id"])
-    assert store.cancel_retraining("tenant-a", request["request_id"])["status"] == "cancel_requested"
+    assert (
+        store.cancel_retraining("tenant-a", request["request_id"])["status"]
+        == "cancel_requested"
+    )
     assert store.retraining_cancellation_requested(
         "tenant-a", request["request_id"], claim["claim_token"]
     )
@@ -335,7 +341,10 @@ def test_legacy_trainer_without_context_is_not_executed(tmp_path) -> None:
         reason="drift",
     )
     lifecycle = ModelLifecycle(store)
-    lifecycle.register_trainer("model-a", lambda _request, _history, _context: TrainingResult("v2", 1, 1))
+    lifecycle.register_trainer(
+        "model-a",
+        lambda _request, _history, _context: TrainingResult("v2", 1, 1),
+    )
     result = lifecycle.process_retraining_request("tenant-a", request["request_id"])
     assert result["status"] == "trainer_context_unsupported"
     assert store.list_retraining_requests("tenant-a")[0]["status"] == "queued"
