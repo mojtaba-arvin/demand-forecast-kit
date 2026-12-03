@@ -47,11 +47,11 @@ def test_worker_trains_and_registers_tenant_scoped_candidate_without_activation(
     assert result["activated"] is False
     assert store.list_retraining_requests("tenant-a")[0]["status"] == "completed"
 
-    record = registry.get_artifact("seasonal-naive", result["new_model_version"])
+    record = registry.get_artifact("tenant-a", "seasonal-naive", result["new_model_version"])
     assert record.validation_sample_count == 14
     assert record.validation_mae == result["baseline_mae"]
-    assert registry.get_active("seasonal-naive") is None
-    evaluation = json.loads(registry.read_evaluation_report("seasonal-naive", record.model_version))
+    assert registry.get_active("tenant-a", "seasonal-naive") is None
+    evaluation = json.loads(registry.read_evaluation_report("tenant-a", "seasonal-naive", record.model_version))
     assert evaluation["holdout_used_for_selection"] is False
     assert evaluation["holdout_sample_count"] == 14
     assert evaluation["dataset_fingerprint"] == record.metadata["dataset_fingerprint"]
@@ -91,11 +91,11 @@ def test_activated_candidate_loads_only_matching_immutable_artifact(tmp_path) ->
     worker = OperationalWorker(service, store, model_artifact_registry=registry)
     result = worker.run_once("tenant-a")["retraining"][0]
     version = result["new_model_version"]
-    registry.activate("seasonal-naive", version, expected_active_version=None)
+    registry.activate("tenant-a", "seasonal-naive", version, expected_active_version=None)
     record = registry.get_active("seasonal-naive")
     assert record is not None
 
-    payload = registry.read_artifact("seasonal-naive", version)
+    payload = registry.read_artifact("tenant-a", "seasonal-naive", version)
     adapter = worker._load_trained_seasonal_naive(payload, record)
     assert adapter.model_id == "seasonal-naive"
     assert adapter.model_version == version
