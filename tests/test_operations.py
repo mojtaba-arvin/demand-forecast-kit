@@ -284,6 +284,9 @@ def test_retraining_worker_registers_new_version_and_baseline(store: Operational
     result = lifecycle.process_retraining_request("tenant-a", request["request_id"])
     assert result["status"] == "completed"
     assert result["new_model_version"] == "v2"
+    assert result["resource_usage"]["wall_seconds"] >= 0
+    assert result["resource_usage"]["process_cpu_seconds"] >= 0
+    assert store.list_retraining_requests("tenant-a")[0]["resource_usage"]["wall_seconds"] >= 0
     health = store.model_health(
         "tenant-a",
         warehouse_id="WH-1",
