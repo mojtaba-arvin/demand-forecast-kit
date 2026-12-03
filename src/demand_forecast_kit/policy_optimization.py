@@ -124,7 +124,7 @@ def optimize_replenishment_policy(
     baseline_pack_size = baseline["pack_size"]
     baseline_review_period_days = int(baseline.get("review_period_days", 0))
     baseline_safety_stock_multiplier = float(baseline.get("safety_stock_multiplier", 1.0))
-    baseline_supplier_constraints = baseline.get("supplier_constraints", {})
+    baseline_supplier_constraints = baseline.get("supplier_constraints") or supplier_constraints or {}
 
     holding = float(holding_cost_per_unit)
     shortage = float(shortage_cost_per_unit)
