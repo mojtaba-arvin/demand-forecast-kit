@@ -26,6 +26,8 @@ class TrainingResult:
     metadata: dict[str, Any] | None = None
 
 
+MAX_RETRAINING_HISTORY_ROWS = 2048
+
 Trainer = Callable[[dict[str, Any], Sequence[float]], TrainingResult]
 
 
@@ -133,7 +135,7 @@ class ModelLifecycle:
         claimed = self.store.claim_retraining(tenant_id, request_id)
         try:
             history_rows = self.store.demand_history(
-                tenant_id, str(request["warehouse_id"]), str(request["sku_id"]), limit=100_000
+                tenant_id, str(request["warehouse_id"]), str(request["sku_id"]), limit=MAX_RETRAINING_HISTORY_ROWS
             )
             history = tuple(float(row["demand"]) for row in history_rows)
             if not history:
@@ -143,6 +145,7 @@ class ModelLifecycle:
                 **claimed,
                 "training_cutoff": str(history_rows[-1]["observed_at"]),
                 "dataset_fingerprint": hashlib.sha256(history_bytes).hexdigest(),
+                "history_limit": MAX_RETRAINING_HISTORY_ROWS,
             }
             result = trainer(trainer_request, history)
             if not result.model_version.strip():
