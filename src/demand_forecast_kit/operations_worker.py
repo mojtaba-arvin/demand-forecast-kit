@@ -41,6 +41,7 @@ class OperationalWorker:
         retraining_stale_after_seconds: int = 3600,
         model_artifact_registry: ModelArtifactRegistry | None = None,
         policy_registry: ReplenishmentPolicyRegistry | None = None,
+        retraining_resource_limits: dict[str, Any] | None = None,
     ) -> None:
         if type(retraining_stale_after_seconds) is not int or retraining_stale_after_seconds < 1:
             raise ValueError("retraining_stale_after_seconds must be a positive integer")
@@ -50,7 +51,9 @@ class OperationalWorker:
         self.worker_id = f"{self.hostname}:{os.getpid()}"
         self.started_at = datetime.now(UTC)
         self.lifecycle = lifecycle or ModelLifecycle(
-            store, artifact_registry=model_artifact_registry
+            store,
+            artifact_registry=model_artifact_registry,
+            resource_limits=retraining_resource_limits,
         )
         if model_artifact_registry is not None and self.lifecycle.artifact_registry is None:
             self.lifecycle.artifact_registry = model_artifact_registry
@@ -475,7 +478,28 @@ def main() -> None:
         service.state_dir / "model-artifacts",
         legacy_tenant_id=os.environ.get("DEMAND_FORECAST_LEGACY_MODEL_TENANT_ID"),
     )
-    worker = OperationalWorker(service, store, model_artifact_registry=model_registry)
+    resource_limits = {
+        "max_history_rows": int(
+            os.environ.get("DEMAND_FORECAST_RETRAINING_MAX_HISTORY_ROWS", "2048")
+        ),
+        "max_wall_seconds": float(
+            os.environ.get("DEMAND_FORECAST_RETRAINING_MAX_WALL_SECONDS", "300")
+        ),
+        "max_cpu_seconds": float(
+            os.environ.get("DEMAND_FORECAST_RETRAINING_MAX_CPU_SECONDS", "120")
+        ),
+        "max_memory_bytes": (
+            int(os.environ["DEMAND_FORECAST_RETRAINING_MAX_MEMORY_BYTES"])
+            if os.environ.get("DEMAND_FORECAST_RETRAINING_MAX_MEMORY_BYTES")
+            else None
+        ),
+    }
+    worker = OperationalWorker(
+        service,
+        store,
+        model_artifact_registry=model_registry,
+        retraining_resource_limits=resource_limits,
+    )
     shutdown_event = threading.Event()
     heartbeat_stop_event = threading.Event()
 
