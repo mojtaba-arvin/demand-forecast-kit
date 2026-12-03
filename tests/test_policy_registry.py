@@ -150,3 +150,32 @@ def test_policy_registry_rejects_invalid_extended_constraints(tmp_path, extra) -
         definition["supplier_constraint_reference"] = "vendor-contract:v1"
     with pytest.raises(ValueError):
         registry.register_policy("tenant-a", "policy", "v1", definition)
+
+
+def test_policy_schema_version_guards_extended_fields(tmp_path) -> None:
+    registry = ReplenishmentPolicyRegistry(tmp_path / "schema.sqlite")
+    with pytest.raises(ValueError, match="schema_version=2"):
+        registry.register_policy(
+            "tenant-a",
+            "policy",
+            "legacy-with-v2-field",
+            {
+                "schema_version": 1,
+                "policy_type": "newsvendor",
+                "underage_cost": 9,
+                "overage_cost": 1,
+                "review_period_days": 7,
+            },
+        )
+    with pytest.raises(ValueError, match="schema_version must be 1 or 2"):
+        registry.register_policy(
+            "tenant-a",
+            "policy",
+            "unsupported-schema",
+            {
+                "schema_version": 3,
+                "policy_type": "newsvendor",
+                "underage_cost": 9,
+                "overage_cost": 1,
+            },
+        )
