@@ -72,6 +72,7 @@ def optimize_replenishment_policy(
     bootstrap_samples: int = 1000,
     source_kind: str,
     source_assumptions: Sequence[str],
+    evidence_reference: str | None = None,
 ) -> dict[str, Any]:
     """Tune a bounded newsvendor grid on calibration data and score untouched holdout.
 
@@ -88,6 +89,8 @@ def optimize_replenishment_policy(
         raise ValueError("bootstrap_samples must be between 100 and 20000")
     if source_kind not in {"observed", "simulated"}:
         raise ValueError("source_kind must be observed or simulated")
+    if source_kind == "observed" and (evidence_reference is None or not evidence_reference.strip()):
+        raise ValueError("observed evidence requires a non-blank evidence_reference")
     assumptions = tuple(item.strip() for item in source_assumptions if item.strip())
     if not assumptions:
         raise ValueError("source_assumptions must explain the data-generating assumptions")
@@ -231,7 +234,9 @@ def optimize_replenishment_policy(
         "candidate_count": len(candidate_grid),
         "dataset_fingerprint": dataset_fingerprint,
         "source_kind": source_kind,
+        "evidence_reference": evidence_reference,
         "source_assumptions": list(assumptions),
+        "empirical_improvement_claim_allowed": source_kind == "observed" and bool(evidence_reference),
         "activation_performed": False,
     }
     definition = {
@@ -245,6 +250,7 @@ def optimize_replenishment_policy(
             "seed": seed,
             "dataset_fingerprint": dataset_fingerprint,
             "source_kind": source_kind,
+            "evidence_reference": evidence_reference,
             "holdout_cost_delta_candidate_minus_baseline": report[
                 "holdout_cost_delta_candidate_minus_baseline"
             ],
