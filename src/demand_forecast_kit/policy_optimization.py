@@ -130,6 +130,10 @@ def optimize_replenishment_policy(
     baseline_supplier_reference = baseline.get("supplier_constraint_reference")
     explicit_supplier_pack = supplier_pack_sizes is not None or "supplier_pack_size" in baseline
     supplier_reference = supplier_constraint_reference or baseline_supplier_reference
+    if supplier_reference is not None and (
+        not isinstance(supplier_reference, str) or not supplier_reference.strip()
+    ):
+        raise ValueError("supplier_constraint_reference must be a non-blank string")
 
     holding = float(holding_cost_per_unit)
     shortage = float(shortage_cost_per_unit)
