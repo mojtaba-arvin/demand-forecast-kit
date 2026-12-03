@@ -5,7 +5,7 @@ import polars as pl
 from scripts.inspect_mendeley_retail_source import _candidate_join_keys, _join_coverage
 
 
-def test_candidate_join_keys_requires_exact_shared_date_store_product_columns() -> None:
+def test_candidate_join_keys_reports_store_product_and_exact_date_candidates() -> None:
     sales = pl.DataFrame(
         {
             "TXN_DT": ["2026-01-01", "2026-01-01"],
@@ -23,7 +23,10 @@ def test_candidate_join_keys_requires_exact_shared_date_store_product_columns() 
         }
     )
 
-    assert _candidate_join_keys(sales, inventory) == [["TXN_DT", "STORE", "PRODUCT_NO"]]
+    assert _candidate_join_keys(sales, inventory) == [
+        ["STORE", "PRODUCT_NO"],
+        ["TXN_DT", "STORE", "PRODUCT_NO"],
+    ]
 
 
 def test_join_coverage_reports_exact_row_and_unique_key_match_rates() -> None:
