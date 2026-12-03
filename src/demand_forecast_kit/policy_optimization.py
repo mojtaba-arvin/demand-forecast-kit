@@ -242,27 +242,49 @@ def optimize_replenishment_policy(
         levels = scenario.lead_time_demand_quantiles
         return bool(levels) and min(levels) <= service_level <= max(levels)
 
+    def supports_review_period(scenario: InventoryScenario, review_days: int) -> bool:
+        if scenario.lead_time_days is None and scenario.protection_period_days is None:
+            return review_days == 0
+        return (
+            type(scenario.lead_time_days) is int
+            and scenario.lead_time_days >= 1
+            and type(scenario.protection_period_days) is int
+            and scenario.protection_period_days == scenario.lead_time_days + review_days
+        )
+
     baseline_service_level = baseline_underage / (baseline_underage + baseline_overage)
     if not all(
         supports_service_level(scenario, baseline_service_level)
+        and supports_review_period(scenario, baseline_review_period)
         for scenario in evaluation_scenarios
     ):
         raise ValueError(
-            "active baseline target service level is not bracketed by scenario quantiles"
+            "active baseline service level or protection period is unsupported by scenarios"
         )
 
     candidate_count_before_filter = len(candidate_grid)
-    candidate_grid = [
+    review_feasible_grid = [
         candidate
         for candidate in candidate_grid
+        if all(
+            supports_review_period(scenario, candidate[3])
+            for scenario in evaluation_scenarios
+        )
+    ]
+    candidate_count_infeasible_constraints = (
+        candidate_count_before_filter - len(review_feasible_grid)
+    )
+    candidate_grid = [
+        candidate
+        for candidate in review_feasible_grid
         if all(
             supports_service_level(scenario, candidate[0] / (candidate[0] + candidate[1]))
             for scenario in evaluation_scenarios
         )
     ]
-    candidate_count_outside_quantile_support = candidate_count_before_filter - len(candidate_grid)
+    candidate_count_outside_quantile_support = len(review_feasible_grid) - len(candidate_grid)
     if not candidate_grid:
-        raise ValueError("no candidate target service levels are bracketed by scenario quantiles")
+        raise ValueError("no candidate satisfies the protection-period and quantile constraints")
     if len(candidate_grid) > max_candidates:
         candidate_grid = random.Random(seed).sample(candidate_grid, max_candidates)
 
