@@ -215,7 +215,7 @@ def test_cross_tenant_artifact_access_and_activation_are_denied(tmp_path) -> Non
         registry.activate("tenant-b", "demand-model", "v1", expected_active_version=None)
     with pytest.raises(KeyError, match="not found"):
         registry.rollback(
-            "tenant-b", "demand-model", "v1", expected_active_version=None
+            "tenant-b", "demand-model", "v1", expected_active_version="v1"
         )
     assert registry.activation_history("tenant-b", "demand-model") == ()
 
