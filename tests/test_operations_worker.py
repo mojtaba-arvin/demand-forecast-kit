@@ -549,3 +549,100 @@ def test_worker_uses_active_versioned_policy_instead_of_schedule_costs(tmp_path)
     assert decision["policy_definition_sha256"]
     assert run.model_id == "replenishment-policy:service-level-90"
     assert run.model_version == "v2"
+
+
+def test_worker_applies_periodic_review_safety_stock_moq_and_pack_constraints(tmp_path) -> None:
+    from demand_forecast_kit.policy_registry import ReplenishmentPolicyRegistry
+
+    service = RunService(tmp_path / "state")
+    store = OperationalStore(service.state_dir / "operations.sqlite")
+    store.create_warehouse("tenant-a", "WH-1", "Main", "main")
+    store.record_inventory("tenant-a", "WH-1", "SKU-1", 10, reserved=2)
+    policies = ReplenishmentPolicyRegistry(service.state_dir / "policies.sqlite")
+    policies.register_policy(
+        "tenant-a",
+        "periodic-policy",
+        "v1",
+        {
+            "policy_type": "newsvendor",
+            "underage_cost": 9,
+            "overage_cost": 1,
+            "pack_size": 6,
+            "supplier_pack_size": 6,
+            "supplier_moq": 18,
+            "supplier_constraint_reference": "vendor-contract:v1",
+            "review_period_days": 7,
+            "safety_stock_multiplier": 0.5,
+        },
+    )
+    policies.activate("tenant-a", "periodic-policy", "v1", expected_active_version=None)
+    store.create_schedule(
+        "tenant-a",
+        job_type="replenishment_review",
+        payload={
+            "warehouse_id": "WH-1",
+            "sku_id": "SKU-1",
+            "policy_id": "periodic-policy",
+            "lead_time_demand_quantiles": {"0.1": 10, "0.5": 20, "0.9": 40},
+            "lead_time_days": 3,
+            "protection_period_days": 10,
+            "review_period_days": 7,
+            "underage_cost": 1,
+            "overage_cost": 99,
+            "pack_size": 1,
+        },
+        interval_seconds=300,
+        first_run_at=datetime.now(UTC) - timedelta(seconds=1),
+    )
+
+    report = OperationalWorker(service, store, policy_registry=policies).run_once("tenant-a")
+    assert report["failed"] == []
+    decision = report["completed"][0]["result"]["decision"]
+    assert decision["quantity"] == 24
+    assert decision["target_stock_level"] == 30
+    assert decision["review_period_days"] == 7
+    assert decision["protection_period_days"] == 10
+    assert decision["supplier_moq"] == 18
+    assert decision["supplier_pack_size"] == 6
+    assert decision["supplier_constraint_reference"] == "vendor-contract:v1"
+
+
+def test_worker_rejects_mismatched_periodic_review_horizon(tmp_path) -> None:
+    from demand_forecast_kit.policy_registry import ReplenishmentPolicyRegistry
+
+    service = RunService(tmp_path / "state")
+    store = OperationalStore(service.state_dir / "operations.sqlite")
+    store.create_warehouse("tenant-a", "WH-1", "Main", "main")
+    store.record_inventory("tenant-a", "WH-1", "SKU-1", 10)
+    policies = ReplenishmentPolicyRegistry(service.state_dir / "policies.sqlite")
+    policies.register_policy(
+        "tenant-a",
+        "periodic-policy",
+        "v1",
+        {
+            "policy_type": "newsvendor",
+            "underage_cost": 9,
+            "overage_cost": 1,
+            "review_period_days": 7,
+        },
+    )
+    policies.activate("tenant-a", "periodic-policy", "v1", expected_active_version=None)
+    store.create_schedule(
+        "tenant-a",
+        job_type="replenishment_review",
+        payload={
+            "warehouse_id": "WH-1",
+            "sku_id": "SKU-1",
+            "policy_id": "periodic-policy",
+            "lead_time_demand_quantiles": {"0.1": 10, "0.5": 20, "0.9": 40},
+            "lead_time_days": 3,
+            "protection_period_days": 9,
+        },
+        interval_seconds=300,
+        first_run_at=datetime.now(UTC) - timedelta(seconds=1),
+    )
+
+    report = OperationalWorker(service, store, policy_registry=policies).run_once("tenant-a")
+    assert len(report["failed"]) == 1
+    assert "protection_period_days" in report["failed"][0]["error"]
+    assert report["completed"] == []
