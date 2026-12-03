@@ -174,7 +174,7 @@ def main() -> int:
     os.makedirs(os.path.dirname(output), exist_ok=True)
     with open(output, "w", encoding="utf-8") as handle:
         json.dump(report, handle, indent=2, sort_keys=True, allow_nan=False)
-        handle.write("\\n")
+        handle.write("\n")
     print(json.dumps({"report": output, "results": report["results"]}, sort_keys=True))
     return 0
 
