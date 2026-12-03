@@ -143,9 +143,7 @@ def evaluate_inventory_policy(
         minimum_order_quantity = 0
         supplier_pack_size = 1
         if scenario.supplier_id and not constraints:
-            raise ValueError(
-                f"supplier terms are required for supplier {scenario.supplier_id!r}"
-            )
+            raise ValueError(f"supplier terms are required for supplier {scenario.supplier_id!r}")
         if constraints:
             if not scenario.supplier_id:
                 raise ValueError("supplier constraints require supplier_id on every scenario")
