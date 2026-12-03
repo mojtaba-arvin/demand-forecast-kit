@@ -153,6 +153,7 @@ def test_observed_scenarios_require_traceable_evidence_reference(tmp_path) -> No
 def test_optimizer_models_periodic_review_and_supplier_constraints(tmp_path) -> None:
     registry = ReplenishmentPolicyRegistry(tmp_path / "periodic-policies.sqlite")
     baseline = {
+        "schema_version": 2,
         "policy_type": "newsvendor",
         "underage_cost": 9.0,
         "overage_cost": 1.0,
