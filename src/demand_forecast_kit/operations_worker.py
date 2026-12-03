@@ -16,10 +16,10 @@ from typing import Any
 
 from demand_forecast_kit.decisions import newsvendor_order
 from demand_forecast_kit.lifecycle import ModelLifecycle
-from demand_forecast_kit.models.trained_seasonal_naive import TrainedSeasonalNaiveAdapter
 from demand_forecast_kit.model_registry import ModelArtifactRecord, ModelArtifactRegistry
 from demand_forecast_kit.models.base import ForecastAdapter
 from demand_forecast_kit.models.seasonal_naive import SeasonalNaiveAdapter
+from demand_forecast_kit.models.trained_seasonal_naive import TrainedSeasonalNaiveAdapter
 from demand_forecast_kit.operations import OperationalStore
 from demand_forecast_kit.policy_registry import (
     ReplenishmentPolicyRecord,
@@ -49,7 +49,9 @@ class OperationalWorker:
         self.hostname = socket.gethostname()
         self.worker_id = f"{self.hostname}:{os.getpid()}"
         self.started_at = datetime.now(UTC)
-        self.lifecycle = lifecycle or ModelLifecycle(store, artifact_registry=model_artifact_registry)
+        self.lifecycle = lifecycle or ModelLifecycle(
+            store, artifact_registry=model_artifact_registry
+        )
         if model_artifact_registry is not None and self.lifecycle.artifact_registry is None:
             self.lifecycle.artifact_registry = model_artifact_registry
         self.retraining_stale_after_seconds = retraining_stale_after_seconds
@@ -65,7 +67,9 @@ class OperationalWorker:
             (fallback.model_id, fallback.model_version): fallback
         }
         if model_artifact_registry is not None:
-            self.register_artifact_loader(SEASONAL_NAIVE_MEDIA_TYPE, self._load_trained_seasonal_naive)
+            self.register_artifact_loader(
+                SEASONAL_NAIVE_MEDIA_TYPE, self._load_trained_seasonal_naive
+            )
             if "seasonal-naive" not in self.lifecycle.trainers:
                 self.register_trainer("seasonal-naive", train_seasonal_naive)
 
