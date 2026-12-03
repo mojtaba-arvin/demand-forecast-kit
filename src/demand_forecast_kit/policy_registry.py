@@ -129,6 +129,11 @@ class ReplenishmentPolicyRegistry:
             "underage_cost",
             "overage_cost",
             "pack_size",
+            "supplier_pack_size",
+            "supplier_moq",
+            "supplier_constraint_reference",
+            "review_period_days",
+            "safety_stock_multiplier",
             "description",
             "metadata",
         }
@@ -142,9 +147,49 @@ class ReplenishmentPolicyRegistry:
                 raise ValueError(f"{field} must be a finite positive number")
             if not math.isfinite(float(value)) or float(value) <= 0:
                 raise ValueError(f"{field} must be a finite positive number")
-        pack_size = definition.get("pack_size", 1)
-        if type(pack_size) is not int or pack_size < 1:
+        legacy_pack_size = definition.get("pack_size")
+        supplier_pack_size = definition.get("supplier_pack_size", legacy_pack_size or 1)
+        if type(supplier_pack_size) is not int or supplier_pack_size < 1:
+            raise ValueError("supplier_pack_size must be a positive integer")
+        if legacy_pack_size is not None and (
+            type(legacy_pack_size) is not int or legacy_pack_size < 1
+        ):
             raise ValueError("pack_size must be a positive integer")
+        if (
+            legacy_pack_size is not None
+            and "supplier_pack_size" in definition
+            and legacy_pack_size != supplier_pack_size
+        ):
+            raise ValueError("pack_size and supplier_pack_size must not contradict each other")
+        supplier_moq = definition.get("supplier_moq")
+        if supplier_moq is not None and (
+            type(supplier_moq) is not int or supplier_moq < 1
+        ):
+            raise ValueError("supplier_moq must be a positive integer when provided")
+        supplier_reference = definition.get("supplier_constraint_reference")
+        if supplier_reference is not None and (
+            not isinstance(supplier_reference, str) or not supplier_reference.strip()
+        ):
+            raise ValueError("supplier_constraint_reference must be a non-blank string")
+        explicit_supplier_constraint = (
+            supplier_moq is not None
+            or ("supplier_pack_size" in definition and supplier_pack_size > 1)
+        )
+        if explicit_supplier_constraint and supplier_reference is None:
+            raise ValueError(
+                "explicit supplier MOQ/pack constraints require supplier_constraint_reference"
+            )
+        review_period_days = definition.get("review_period_days", 0)
+        if type(review_period_days) is not int or not 0 <= review_period_days <= 365:
+            raise ValueError("review_period_days must be an integer between 0 and 365")
+        safety_stock_multiplier = definition.get("safety_stock_multiplier", 1.0)
+        if (
+            isinstance(safety_stock_multiplier, bool)
+            or not isinstance(safety_stock_multiplier, (int, float))
+            or not math.isfinite(float(safety_stock_multiplier))
+            or not 0 <= float(safety_stock_multiplier) <= 10
+        ):
+            raise ValueError("safety_stock_multiplier must be finite and between 0 and 10")
         description = definition.get("description")
         if description is not None and (
             not isinstance(description, str) or not description.strip()
@@ -152,7 +197,15 @@ class ReplenishmentPolicyRegistry:
             raise ValueError("description must be a non-blank string when provided")
         if not isinstance(definition.get("metadata", {}), dict):
             raise ValueError("metadata must be a JSON object")
-        normalized = {**definition, "pack_size": pack_size}
+        normalized = {
+            **definition,
+            "pack_size": supplier_pack_size,
+            "supplier_pack_size": supplier_pack_size,
+            "supplier_moq": supplier_moq,
+            "supplier_constraint_reference": supplier_reference,
+            "review_period_days": review_period_days,
+            "safety_stock_multiplier": float(safety_stock_multiplier),
+        }
         try:
             return json.dumps(normalized, sort_keys=True, separators=(",", ":"), allow_nan=False)
         except (TypeError, ValueError) as exc:
