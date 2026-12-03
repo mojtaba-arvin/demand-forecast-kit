@@ -52,7 +52,7 @@ def test_scheduler_reclaims_expired_run_and_records_failed_attempt(tmp_path) -> 
         interval_seconds=300,
         first_run_at=now - timedelta(seconds=10),
     )
-    first = store.claim_due_schedules("tenant-a", now=now)
+    store.claim_due_schedules("tenant-a", now=now)
     second = store.claim_due_schedules("tenant-a", now=now + timedelta(seconds=301))
 
     history = store.list_scheduler_runs("tenant-a")
