@@ -78,3 +78,74 @@ def test_policy_version_and_activation_history_are_immutable(tmp_path) -> None:
             )
         with pytest.raises(sqlite3.IntegrityError, match="policy events are immutable"):
             db.execute("DELETE FROM replenishment_policy_events")
+
+
+def test_policy_registry_requires_supplier_evidence_and_rejects_contradictory_constraints(
+    tmp_path,
+) -> None:
+    registry = ReplenishmentPolicyRegistry(tmp_path / "policies.sqlite")
+    base = {"policy_type": "newsvendor", "underage_cost": 9, "overage_cost": 1}
+    with pytest.raises(ValueError, match="supplier_constraint_reference"):
+        registry.register_policy(
+            "tenant-a", "policy", "missing-moq-source", {**base, "supplier_moq": 12}
+        )
+    with pytest.raises(ValueError, match="supplier_constraint_reference"):
+        registry.register_policy(
+            "tenant-a", "policy", "missing-pack-source", {**base, "supplier_pack_size": 6}
+        )
+    with pytest.raises(ValueError, match="must not contradict"):
+        registry.register_policy(
+            "tenant-a",
+            "policy",
+            "contradictory-pack",
+            {
+                **base,
+                "pack_size": 6,
+                "supplier_pack_size": 12,
+                "supplier_constraint_reference": "vendor-contract:v1",
+            },
+        )
+
+    valid = registry.register_policy(
+        "tenant-a",
+        "policy",
+        "v1",
+        {
+            **base,
+            "supplier_pack_size": 6,
+            "supplier_moq": 12,
+            "supplier_constraint_reference": "vendor-contract:v1",
+            "review_period_days": 7,
+            "safety_stock_multiplier": 0.5,
+        },
+    )
+    assert valid.definition["supplier_pack_size"] == 6
+    assert valid.definition["supplier_moq"] == 12
+    assert valid.definition["review_period_days"] == 7
+    assert valid.definition["safety_stock_multiplier"] == 0.5
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"review_period_days": -1},
+        {"review_period_days": True},
+        {"review_period_days": 366},
+        {"safety_stock_multiplier": -0.1},
+        {"safety_stock_multiplier": float("nan")},
+        {"supplier_moq": True},
+        {"supplier_pack_size": 0},
+    ],
+)
+def test_policy_registry_rejects_invalid_extended_constraints(tmp_path, extra) -> None:
+    registry = ReplenishmentPolicyRegistry(tmp_path / "policies.sqlite")
+    definition = {
+        "policy_type": "newsvendor",
+        "underage_cost": 9,
+        "overage_cost": 1,
+        **extra,
+    }
+    if "supplier_moq" in extra or extra.get("supplier_pack_size", 1) not in (0, 1):
+        definition["supplier_constraint_reference"] = "vendor-contract:v1"
+    with pytest.raises(ValueError):
+        registry.register_policy("tenant-a", "policy", "v1", definition)
