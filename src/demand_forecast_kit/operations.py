@@ -250,9 +250,7 @@ class OperationalStore:
                 ("last_error", "TEXT"),
             ):
                 if column not in retraining_columns:
-                    db.execute(
-                        f"ALTER TABLE retraining_requests ADD COLUMN {column} {sql_type}"
-                    )
+                    db.execute(f"ALTER TABLE retraining_requests ADD COLUMN {column} {sql_type}")
             schedule_columns = {
                 str(row["name"]) for row in db.execute("PRAGMA table_info(scheduled_jobs)")
             }
@@ -1543,12 +1541,8 @@ class OperationalStore:
             if existing:
                 record = dict(existing)
                 record.pop("claim_token", None)
-                record["resource_limits"] = json.loads(
-                    record.pop("resource_limits_json") or "{}"
-                )
-                record["resource_usage"] = json.loads(
-                    record.pop("resource_usage_json") or "{}"
-                )
+                record["resource_limits"] = json.loads(record.pop("resource_limits_json") or "{}")
+                record["resource_usage"] = json.loads(record.pop("resource_usage_json") or "{}")
                 if record["cancel_requested_at"] is not None and record["finalizing_at"] is None:
                     record["status"] = "cancel_requested"
                 return record
