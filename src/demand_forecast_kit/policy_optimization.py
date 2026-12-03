@@ -193,14 +193,16 @@ def optimize_replenishment_policy(
         quantiles = scenario.protection_period_demand_quantiles.get(horizon)
         if quantiles is None:
             raise ValueError(
-                f"scenario {scenario.scenario_id} lacks quantiles for {horizon}-day protection period"
+                f"scenario {scenario.scenario_id} lacks quantiles for "
+                f"{horizon}-day protection period"
             )
         if (
             scenario.realized_protection_period_demand is None
             or horizon not in scenario.realized_protection_period_demand
         ):
             raise ValueError(
-                f"scenario {scenario.scenario_id} lacks realized demand for {horizon}-day protection period"
+                f"scenario {scenario.scenario_id} lacks realized demand for "
+                f"{horizon}-day protection period"
             )
         return quantiles
 
