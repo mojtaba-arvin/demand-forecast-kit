@@ -196,8 +196,7 @@ def optimize_replenishment_policy(
     )
     rng = random.Random(seed)
     bootstrap_means = [
-        fmean(rng.choices(paired_deltas, k=len(paired_deltas)))
-        for _ in range(bootstrap_samples)
+        fmean(rng.choices(paired_deltas, k=len(paired_deltas))) for _ in range(bootstrap_samples)
     ]
     confidence_interval = [
         _percentile(bootstrap_means, 0.025),
@@ -261,9 +260,7 @@ def optimize_replenishment_policy(
         "evidence_reference": evidence_reference,
         "source_assumptions": list(assumptions),
         "empirical_improvement_claim_allowed": (
-            source_kind == "observed"
-            and bool(evidence_reference)
-            and confidence_interval[1] < 0
+            source_kind == "observed" and bool(evidence_reference) and confidence_interval[1] < 0
         ),
         "activation_performed": False,
     }
