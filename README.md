@@ -245,6 +245,7 @@ python -m pip install ".[dev]"
 - [Single-host operational SLO and capacity evidence profile](docs/operations-slo.md)
 - [Persistent model artifacts, explicit activation, and rollback](docs/model-artifacts.md)
 - [Versioned replenishment policies, activation, and rollback](docs/policy-lifecycle.md)
+- [Evidence-gated replenishment policy optimization](docs/policy-optimization.md)
 - [Worker registry and model-loader setup](docs/worker-registry-setup.md)
 - [Project roadmap and verified milestone status](docs/roadmap.md)
 - [Expanded UCI Online Retail II benchmark](docs/benchmarks/uci-online-retail-ii.md)
