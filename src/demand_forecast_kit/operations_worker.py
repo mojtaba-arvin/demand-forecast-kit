@@ -347,11 +347,41 @@ class OperationalWorker:
             definition = active_policy.definition
             underage_cost = float(definition["underage_cost"])
             overage_cost = float(definition["overage_cost"])
-            pack_size = int(definition["pack_size"])
+            pack_size = int(definition.get("supplier_pack_size", definition["pack_size"]))
+            supplier_moq = definition.get("supplier_moq")
+            safety_stock_multiplier = float(definition.get("safety_stock_multiplier", 1.0))
+            review_period_days = int(definition.get("review_period_days", 0))
+            supplier_constraint_reference = definition.get("supplier_constraint_reference")
+            if (
+                (supplier_moq is not None or (
+                    "supplier_pack_size" in definition and pack_size > 1
+                ))
+                and not supplier_constraint_reference
+            ):
+                raise ValueError("supplier constraints lack an explicit source reference")
         else:
             underage_cost = float(payload["underage_cost"])
             overage_cost = float(payload["overage_cost"])
             pack_size = int(payload.get("pack_size", 1))
+            supplier_moq = None
+            safety_stock_multiplier = 1.0
+            review_period_days = 0
+            supplier_constraint_reference = None
+        lead_time_days = payload.get("lead_time_days")
+        protection_period_days = payload.get("protection_period_days")
+        payload_review_period = payload.get("review_period_days")
+        if payload_review_period is not None and payload_review_period != review_period_days:
+            raise ValueError("payload review_period_days contradicts the active policy")
+        if review_period_days > 0 or lead_time_days is not None or protection_period_days is not None:
+            if (
+                type(lead_time_days) is not int
+                or lead_time_days < 1
+                or type(protection_period_days) is not int
+                or protection_period_days != lead_time_days + review_period_days
+            ):
+                raise ValueError(
+                    "protection_period_days must equal lead_time_days + review_period_days"
+                )
         recommendation = newsvendor_order(
             {
                 float(level): float(value)
@@ -361,6 +391,8 @@ class OperationalWorker:
             overage_cost=overage_cost,
             inventory_position=float(position["inventory_position"]),
             pack_size=pack_size,
+            supplier_moq=supplier_moq,
+            safety_stock_multiplier=safety_stock_multiplier,
         )
         decision = {
             "tenant_id": tenant_id,
@@ -370,6 +402,12 @@ class OperationalWorker:
             "quantity": recommendation.quantity,
             "target_stock_level": recommendation.target_stock_level,
             "target_service_level": recommendation.target_service_level,
+            "review_period_days": review_period_days,
+            "protection_period_days": protection_period_days,
+            "safety_stock_multiplier": safety_stock_multiplier,
+            "supplier_moq": supplier_moq,
+            "supplier_pack_size": pack_size,
+            "supplier_constraint_reference": supplier_constraint_reference,
             "policy": active_policy.policy_id if active_policy is not None else "newsvendor",
         }
         if active_policy is not None:
@@ -383,6 +421,12 @@ class OperationalWorker:
             "underage_cost": underage_cost,
             "overage_cost": overage_cost,
             "pack_size": pack_size,
+            "supplier_moq": supplier_moq,
+            "safety_stock_multiplier": safety_stock_multiplier,
+            "review_period_days": review_period_days,
+            "lead_time_days": lead_time_days,
+            "protection_period_days": protection_period_days,
+            "supplier_constraint_reference": supplier_constraint_reference,
             "inventory_position": position["inventory_position"],
         }
         if active_policy is not None:
