@@ -141,7 +141,12 @@ def test_worker_runs_registered_model_retraining_plugin(tmp_path) -> None:
     )
     worker = OperationalWorker(service, store)
     worker.register_trainer(
-        "model-a", lambda _request, history: TrainingResult("v2", 0.5, len(history))
+        "model-a",
+        lambda _request, history, context: (
+            context.checkpoint(),
+            TrainingResult("v2", 0.5, len(history)),
+        )[1],
+        supports_context=True,
     )
 
     report = worker.run_once("tenant-a")
