@@ -243,6 +243,7 @@ python -m pip install ".[dev]"
 - [Independent UCI Electricity benchmark](docs/benchmarks/uci-electricity-load.md)
 - [Operational planning API, ERPNext connector, scheduler, and model lifecycle](docs/operations.md)
 - [Single-host operational SLO and capacity evidence profile](docs/operations-slo.md)
+- [Evidence-gated replenishment policy optimization](docs/policy-optimization.md)
 - [Persistent model artifacts, explicit activation, and rollback](docs/model-artifacts.md)
 - [Versioned replenishment policies, activation, and rollback](docs/policy-lifecycle.md)
 - [Worker registry and model-loader setup](docs/worker-registry-setup.md)
