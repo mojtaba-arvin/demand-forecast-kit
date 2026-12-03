@@ -8,7 +8,11 @@ from collections.abc import Sequence
 from math import isfinite
 from typing import Any
 
-from demand_forecast_kit.lifecycle import MAX_RETRAINING_HISTORY_ROWS, TrainingContext, TrainingResult
+from demand_forecast_kit.lifecycle import (
+    MAX_RETRAINING_HISTORY_ROWS,
+    TrainingContext,
+    TrainingResult,
+)
 from demand_forecast_kit.models.seasonal_naive import SeasonalNaiveAdapter
 
 SEASONAL_NAIVE_MEDIA_TYPE = "application/vnd.demand-forecast-kit.seasonal-naive+json"
