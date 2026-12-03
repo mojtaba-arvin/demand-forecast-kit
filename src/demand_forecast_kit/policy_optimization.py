@@ -198,11 +198,21 @@ def optimize_replenishment_policy(
         if moq is not None and (type(moq) is not int or moq < 1):
             raise ValueError("supplier_moqs must contain positive integers or None")
         normalized_moqs.append(moq)
-    if (
-        any(moq is not None for moq in normalized_moqs)
-        or (explicit_supplier_pack and any(pack > 1 for pack in normalized_packs))
-    ) and (supplier_reference is None or not supplier_reference.strip()):
+    has_explicit_supplier_constraints = any(
+        moq is not None for moq in normalized_moqs
+    ) or (explicit_supplier_pack and any(pack > 1 for pack in normalized_packs))
+    if has_explicit_supplier_constraints and (
+        supplier_reference is None or not supplier_reference.strip()
+    ):
         raise ValueError("supplier constraints require an explicit supplier_constraint_reference")
+    if (
+        has_explicit_supplier_constraints
+        and source_kind == "simulated"
+        and not supplier_reference.startswith("assumption:")
+    ):
+        raise ValueError(
+            "simulated supplier constraints require an assumption: supplier_constraint_reference"
+        )
 
     candidate_grid: list[tuple[float, float, int, int, float, int | None]] = []
     for underage, overage, pack_size, review_days, safety_multiplier, moq in itertools.product(
