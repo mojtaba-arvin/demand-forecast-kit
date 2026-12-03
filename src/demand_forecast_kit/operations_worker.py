@@ -71,7 +71,7 @@ class OperationalWorker:
                 SEASONAL_NAIVE_MEDIA_TYPE, self._load_trained_seasonal_naive
             )
             if "seasonal-naive" not in self.lifecycle.trainers:
-                self.register_trainer("seasonal-naive", train_seasonal_naive)
+                self.register_trainer("seasonal-naive", train_seasonal_naive, supports_context=True)
 
     @staticmethod
     def _load_trained_seasonal_naive(
@@ -167,9 +167,11 @@ class OperationalWorker:
             self._artifact_adapter_cache[cache_key] = adapter
         return adapter
 
-    def register_trainer(self, model_id: str, trainer: Any) -> None:
-        """Register the model-specific trainer used for queued automatic retraining."""
-        self.lifecycle.register_trainer(model_id, trainer)
+    def register_trainer(
+        self, model_id: str, trainer: Any, *, supports_context: bool = False
+    ) -> None:
+        """Register a trainer and explicitly declare cooperative budget support."""
+        self.lifecycle.register_trainer(model_id, trainer, supports_context=supports_context)
 
     def run_once(self, tenant_id: str, *, limit: int = 20) -> dict[str, Any]:
         self.heartbeat(tenant_id)
