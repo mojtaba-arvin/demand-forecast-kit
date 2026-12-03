@@ -125,6 +125,7 @@ class ReplenishmentPolicyRegistry:
     @staticmethod
     def _encode_definition(definition: dict[str, Any]) -> str:
         allowed = {
+            "schema_version",
             "policy_type",
             "underage_cost",
             "overage_cost",
@@ -139,6 +140,18 @@ class ReplenishmentPolicyRegistry:
         }
         if set(definition) - allowed:
             raise ValueError("policy definition must be an object with supported fields")
+        schema_version = definition.get("schema_version", 1)
+        if type(schema_version) is not int or schema_version not in {1, 2}:
+            raise ValueError("schema_version must be 1 or 2")
+        extended_fields = {
+            "supplier_pack_size",
+            "supplier_moq",
+            "supplier_constraint_reference",
+            "review_period_days",
+            "safety_stock_multiplier",
+        }
+        if schema_version == 1 and extended_fields.intersection(definition):
+            raise ValueError("extended policy fields require schema_version=2")
         if definition.get("policy_type") != "newsvendor":
             raise ValueError("policy_type must be 'newsvendor'")
         for field in ("underage_cost", "overage_cost"):
@@ -199,12 +212,18 @@ class ReplenishmentPolicyRegistry:
             raise ValueError("metadata must be a JSON object")
         normalized = {
             **definition,
+            "schema_version": schema_version,
             "pack_size": supplier_pack_size,
-            "supplier_moq": supplier_moq,
-            "supplier_constraint_reference": supplier_reference,
-            "review_period_days": review_period_days,
-            "safety_stock_multiplier": float(safety_stock_multiplier),
         }
+        if schema_version == 2:
+            normalized.update(
+                {
+                    "supplier_moq": supplier_moq,
+                    "supplier_constraint_reference": supplier_reference,
+                    "review_period_days": review_period_days,
+                    "safety_stock_multiplier": float(safety_stock_multiplier),
+                }
+            )
         try:
             return json.dumps(normalized, sort_keys=True, separators=(",", ":"), allow_nan=False)
         except (TypeError, ValueError) as exc:
