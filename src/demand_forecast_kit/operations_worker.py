@@ -128,7 +128,9 @@ class OperationalWorker:
     ) -> ForecastAdapter:
         model_id = str(selected["model_id"])
         model_version = selected["model_version"]
-        if model_id == fallback.model_id:
+        if model_id == fallback.model_id and (
+            model_version is None or str(model_version) == fallback.model_version
+        ):
             return fallback
         if self.model_artifact_registry is None:
             adapter = self.adapters.get((model_id, str(model_version)))
