@@ -495,6 +495,7 @@ def optimize_replenishment_policy(
         "activation_performed": False,
     }
     definition: dict[str, Any] = {
+        "schema_version": 2,
         "policy_type": "newsvendor",
         "underage_cost": selected[0],
         "overage_cost": selected[1],
