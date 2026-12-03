@@ -373,7 +373,9 @@ class OperationalWorker:
         supplier_evidence_reference = None
         if supplier_constraints:
             if not isinstance(supplier_id, str) or not supplier_id.strip():
-                raise ValueError("supplier_id is required by the active policy supplier constraints")
+                raise ValueError(
+                    "supplier_id is required by the active policy supplier constraints"
+                )
             constraint = supplier_constraints.get(supplier_id)
             if constraint is None:
                 raise ValueError(f"active policy has no constraints for supplier {supplier_id!r}")
