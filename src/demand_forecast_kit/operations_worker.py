@@ -57,6 +57,10 @@ class OperationalWorker:
         )
         if model_artifact_registry is not None and self.lifecycle.artifact_registry is None:
             self.lifecycle.artifact_registry = model_artifact_registry
+        if lifecycle is not None and retraining_resource_limits is not None:
+            self.lifecycle.resource_limits = store._validate_retraining_resource_limits(
+                retraining_resource_limits
+            )
         self.retraining_stale_after_seconds = retraining_stale_after_seconds
         self.model_artifact_registry = model_artifact_registry
         self.policy_registry = policy_registry
