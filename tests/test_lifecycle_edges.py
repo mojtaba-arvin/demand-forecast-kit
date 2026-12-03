@@ -187,8 +187,7 @@ def test_claimed_retraining_cancellation_prevents_baseline_persistence(tmp_path)
     )
     claim = store.claim_retraining("tenant-a", request["request_id"])
     assert (
-        store.cancel_retraining("tenant-a", request["request_id"])["status"]
-        == "cancel_requested"
+        store.cancel_retraining("tenant-a", request["request_id"])["status"] == "cancel_requested"
     )
     assert store.retraining_cancellation_requested(
         "tenant-a", request["request_id"], claim["claim_token"]
@@ -202,13 +201,16 @@ def test_claimed_retraining_cancellation_prevents_baseline_persistence(tmp_path)
     )
     assert finished["status"] == "cancelled"
     assert store.list_retraining_requests("tenant-a")[0]["status"] == "cancelled"
-    assert store.model_health(
-        "tenant-a",
-        warehouse_id="WH-1",
-        sku_id="SKU-1",
-        model_id="model-a",
-        model_version="v2",
-    )["status"] == "baseline_missing"
+    assert (
+        store.model_health(
+            "tenant-a",
+            warehouse_id="WH-1",
+            sku_id="SKU-1",
+            model_id="model-a",
+            model_version="v2",
+        )["status"]
+        == "baseline_missing"
+    )
 
 
 def test_finalization_is_the_atomic_cancellation_boundary(tmp_path) -> None:
@@ -241,14 +243,17 @@ def test_finalization_is_the_atomic_cancellation_boundary(tmp_path) -> None:
         },
     )
     assert finished["status"] == "completed"
-    assert store.model_health(
-        "tenant-a",
-        warehouse_id="WH-1",
-        sku_id="SKU-1",
-        model_id="model-a",
-        model_version="v2",
-        min_samples=1,
-    )["baseline_mae"] == 0.5
+    assert (
+        store.model_health(
+            "tenant-a",
+            warehouse_id="WH-1",
+            sku_id="SKU-1",
+            model_id="model-a",
+            model_version="v2",
+            min_samples=1,
+        )["baseline_mae"]
+        == 0.5
+    )
 
 
 def test_pending_cancellation_wins_before_finalization(tmp_path) -> None:
@@ -405,11 +410,14 @@ def test_stale_finalization_requeues_idempotently(tmp_path) -> None:
     assert store.begin_retraining_finalization(
         "tenant-a", request["request_id"], claim_token=first_claim["claim_token"]
     )
-    assert store.recover_stale_retraining(
-        "tenant-a",
-        stale_after_seconds=1,
-        now=datetime.now(UTC) + timedelta(days=1),
-    ) == 1
+    assert (
+        store.recover_stale_retraining(
+            "tenant-a",
+            stale_after_seconds=1,
+            now=datetime.now(UTC) + timedelta(days=1),
+        )
+        == 1
+    )
     second_claim = store.claim_retraining("tenant-a", request["request_id"])
     assert second_claim["claim_token"] != first_claim["claim_token"]
     assert store.begin_retraining_finalization(
