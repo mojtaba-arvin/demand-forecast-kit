@@ -527,7 +527,7 @@ def test_worker_uses_active_versioned_policy_instead_of_schedule_costs(tmp_path)
             "overage_cost": 99,
             "pack_size": 1,
         },
-        interval_seconds=300,
+        interval_seconds=172800,
         first_run_at=datetime.now(UTC) - timedelta(seconds=1),
     )
 
