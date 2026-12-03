@@ -350,6 +350,11 @@ class OperationalWorker:
             safety_stock_multiplier = float(payload.get("safety_stock_multiplier", 1.0))
             supplier_constraints = payload.get("supplier_constraints", {})
         if review_period_days:
+            expected_interval_seconds = review_period_days * 86_400
+            if int(job["interval_seconds"]) != expected_interval_seconds:
+                raise ValueError(
+                    "scheduled job interval must match the active policy review_period_days"
+                )
             lead_time_days = payload.get("lead_time_days")
             if type(lead_time_days) is not int or lead_time_days < 1:
                 raise ValueError("periodic review requires a positive lead_time_days")
