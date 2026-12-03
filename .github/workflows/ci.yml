@@ -11,10 +11,13 @@ on:
 permissions:
   contents: read
   pull-requests: read
+  statuses: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.head.ref || github.ref_name }}
-  cancel-in-progress: true
+  # Preserve one complete required-check run per head SHA; cancellation can
+  # otherwise make the always-run aggregate gate publish a false failure.
+  cancel-in-progress: false
 
 jobs:
   change-scope:
@@ -66,6 +69,36 @@ jobs:
 
       - name: Test branch-name validator
         run: python -m unittest discover -s tests -p 'test_branch_name.py' -v
+
+  mendeley-source-inspection:
+    name: Acquire and inspect Mendeley V1 (ephemeral, issue-scoped)
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'ci/issue-175-mendeley-acquisition-final4' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out exact pull-request head
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install source-inspection dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -e . playwright
+      - name: Install headless Chromium
+        run: python -m playwright install --with-deps chromium
+      - name: Download original Mendeley V1 files and inspect in ephemeral storage
+        run: python scripts/inspect_mendeley_retail_source.py --output artifacts/mendeley-retail-source-inspection.json
+      - name: Upload aggregate diagnostics only (never raw data)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mendeley-retail-v1-aggregate-inspection
+          path: artifacts/mendeley-retail-source-inspection.json
+          if-no-files-found: error
+          retention-days: 14
 
   quality:
     name: Python 3.13 quality gates
@@ -295,6 +328,7 @@ jobs:
       - restic-recovery
       - commit-messages
       - commit-identity
+      - mendeley-source-inspection
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -317,3 +351,23 @@ jobs:
           COMMIT_MESSAGES_RESULT: ${{ needs['commit-messages'].result }}
           IDENTITY_RESULT: ${{ needs['commit-identity'].result }}
         run: python scripts/check_pr_gate.py
+      - name: Require Mendeley source acquisition on issue-scoped PR
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'ci/issue-175-mendeley-acquisition-final4'
+        env:
+          MENDELEY_RESULT: ${{ needs['mendeley-source-inspection'].result }}
+        run: |
+          if [ "$MENDELEY_RESULT" != "success" ]; then
+            echo "::error::Mendeley source inspection must succeed before this acquisition PR can pass."
+            exit 1
+          fi
+      - name: Publish required PR gate commit status
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          gh api --method POST "repos/${REPOSITORY}/statuses/${COMMIT_SHA}" \
+            -f state=success \
+            -f context='PR gate' \
+            -f description='All required repository validation jobs passed'
