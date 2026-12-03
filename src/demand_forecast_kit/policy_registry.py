@@ -174,7 +174,8 @@ class ReplenishmentPolicyRegistry:
                 "source_kind",
             }:
                 raise ValueError(
-                    "supplier constraints require MOQ, pack_size, evidence_reference, and source_kind"
+                    "supplier constraints require MOQ, pack_size, evidence_reference, "
+                    "and source_kind"
                 )
             minimum_order_quantity = constraint["minimum_order_quantity"]
             supplier_pack_size = constraint["pack_size"]
