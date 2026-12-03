@@ -217,9 +217,7 @@ def test_cross_tenant_artifact_access_and_activation_are_denied(tmp_path) -> Non
     with pytest.raises(KeyError, match="not found"):
         registry.activate("tenant-b", "demand-model", "v1", expected_active_version=None)
     with pytest.raises(KeyError, match="not found"):
-        registry.rollback(
-            "tenant-b", "demand-model", "v1", expected_active_version="v1"
-        )
+        registry.rollback("tenant-b", "demand-model", "v1", expected_active_version="v1")
     assert registry.activation_history("tenant-b", "demand-model") == ()
 
 
@@ -265,16 +263,15 @@ def test_legacy_registry_migration_requires_explicit_tenant_and_preserves_backup
     with pytest.raises(ValueError, match="legacy_tenant_id"):
         ModelArtifactRegistry(database, tmp_path / "artifacts")
 
-    registry = ModelArtifactRegistry(
-        database, tmp_path / "artifacts", legacy_tenant_id="tenant-a"
-    )
+    registry = ModelArtifactRegistry(database, tmp_path / "artifacts", legacy_tenant_id="tenant-a")
     assert registry.get_active("tenant-a", "legacy-model").model_version == "v1"
     assert registry.get_artifact("tenant-a", "legacy-model", "v1").tenant_id == "tenant-a"
     assert registry.activation_history("tenant-a", "legacy-model")[0].action == "activate"
     with sqlite3.connect(database) as connection:
-        tables = {row[0] for row in connection.execute(
-            "SELECT name FROM sqlite_master WHERE type='table'"
-        )}
+        tables = {
+            row[0]
+            for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
     assert "model_artifacts_legacy_v1" in tables
     assert "active_models_legacy_v1" in tables
     assert "model_activation_events_legacy_v1" in tables
