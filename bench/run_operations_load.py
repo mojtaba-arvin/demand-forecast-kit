@@ -16,14 +16,15 @@ from collections import Counter
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import urlsplit
 
 
 def percentile(values: Sequence[float], quantile: float) -> float | None:
     """Return an interpolated percentile; an empty sample has no percentile."""
-    if not values:
-        return None
     if not 0.0 <= quantile <= 1.0:
         raise ValueError("quantile must be between zero and one")
+    if not values:
+        return None
     ordered = sorted(values)
     position = (len(ordered) - 1) * quantile
     lower = int(position)
@@ -90,8 +91,17 @@ def run_probe(
     token: str | None = None,
 ) -> dict[str, Any]:
     """Run fixed-concurrency GET traffic for a bounded duration."""
-    if not base_url.startswith(("http://", "https://")):
-        raise ValueError("base_url must use http:// or https://")
+    parsed_url = urlsplit(base_url)
+    if (
+        parsed_url.scheme not in {"http", "https"}
+        or not parsed_url.hostname
+        or parsed_url.username is not None
+        or parsed_url.password is not None
+        or parsed_url.path not in {"", "/"}
+        or parsed_url.query
+        or parsed_url.fragment
+    ):
+        raise ValueError("base_url must be an origin URL without credentials, path, query, or fragment")
     if not path.startswith("/") or "?" in path:
         raise ValueError("path must be an absolute URL path without a query string")
     if not 1 <= concurrency <= 128:
@@ -102,6 +112,7 @@ def run_probe(
         raise ValueError("timeout_seconds must be between 0.1 and 300")
 
     url = base_url.rstrip("/") + path
+    started_at = datetime.now(UTC)
     deadline = time.monotonic() + duration_seconds
     samples: list[dict[str, Any]] = []
     lock = threading.Lock()
@@ -126,7 +137,7 @@ def run_probe(
 
     report: dict[str, Any] = {
         "schema_version": 1,
-        "started_at": datetime.now(UTC).isoformat(),
+        "started_at": started_at.isoformat(),
         "target": {"origin": base_url.rstrip("/"), "path": path, "method": "GET"},
         "profile": {
             "duration_seconds": duration_seconds,
