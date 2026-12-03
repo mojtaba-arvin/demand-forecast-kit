@@ -134,9 +134,7 @@ def optimize_replenishment_policy(
             "optimizer cannot change supplier terms; baseline and candidate must use "
             "identical terms"
         )
-    effective_supplier_constraints = (
-        active_supplier_constraints or supplier_constraints or {}
-    )
+    effective_supplier_constraints = active_supplier_constraints or supplier_constraints or {}
     baseline_supplier_constraints = effective_supplier_constraints
 
     holding = float(holding_cost_per_unit)
@@ -227,9 +225,7 @@ def optimize_replenishment_policy(
 
     baseline_service_level = baseline_underage / (baseline_underage + baseline_overage)
     if not all(
-        supports_service_level(
-            scenario, baseline_service_level, baseline_review_period_days
-        )
+        supports_service_level(scenario, baseline_service_level, baseline_review_period_days)
         for scenario in evaluation_scenarios
     ):
         raise ValueError(
