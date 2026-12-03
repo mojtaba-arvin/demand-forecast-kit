@@ -204,6 +204,8 @@ def test_optimizer_models_periodic_review_and_supplier_constraints(tmp_path) -> 
     assert report["candidate_parameters"]["review_period_days"] == 7
     assert report["candidate_parameters"]["supplier_pack_size"] == 6
     assert report["candidate_parameters"]["supplier_moq"] in {12, 18}
+    assert report["supplier_constraint_source_kind"] == "assumed"
+    assert report["empirical_improvement_claim_allowed"] is False
     assert report["candidate_count"] == 4
     assert report["candidate_count_infeasible_constraints"] == 0
     candidate = registry.get_policy("tenant-a", "periodic", report["candidate_policy_version"])
