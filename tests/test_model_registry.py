@@ -6,9 +6,11 @@ import pytest
 from demand_forecast_kit.model_registry import ModelArtifactRegistry
 
 
-def _register(registry: ModelArtifactRegistry, version: str) -> None:
+def _register(
+    registry: ModelArtifactRegistry, version: str, *, tenant_id: str = "tenant-a"
+) -> None:
     registry.register_artifact(
-        "tenant-a",
+        tenant_id,
         "demand-model",
         version,
         f"opaque-model-bytes:{version}".encode(),
