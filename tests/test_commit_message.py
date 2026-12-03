@@ -69,6 +69,45 @@ def test_main_sync_merge_commit_subject_has_a_narrow_exception() -> None:
     assert validate_message(subject, allow_merge=True) == []
 
 
+def test_github_generated_sync_subject_requires_parent_validation_context() -> None:
+    subject = f"Merge {'a' * 40} into {'b' * 40}"
+    assert validate_message(subject, allow_merge=True)
+    assert validate_message(subject, allow_merge=True, allow_github_sync=True) == []
+
+
+def test_pr_accepts_github_generated_sync_commit_only_when_subject_matches_both_parents() -> None:
+    head_sha = "a" * 40
+    base_sha = "b" * 40
+    pr = {"title": "ci(governance): allow verified github sync commits", "body": ""}
+    commit = {
+        "sha": "c" * 40,
+        "commit": {"message": f"Merge {head_sha} into {base_sha}"},
+        "parents": [{"sha": base_sha}, {"sha": head_sha}],
+    }
+    assert validate_pull_request(pr, [commit]) == []
+
+
+@pytest.mark.parametrize(
+    "parents",
+    [
+        [{"sha": "b" * 40}, {"sha": "d" * 40}],
+        [{"sha": "b" * 40}],
+        [{"sha": "b" * 40}, {"sha": "a" * 40}, {"sha": "d" * 40}],
+    ],
+)
+def test_pr_rejects_github_sync_subject_for_invalid_parents(parents: list[dict]) -> None:
+    head_sha = "a" * 40
+    base_sha = "b" * 40
+    pr = {"title": "ci(governance): allow verified github sync commits", "body": ""}
+    commit = {
+        "sha": "c" * 40,
+        "commit": {"message": f"Merge {head_sha} into {base_sha}"},
+        "parents": parents,
+    }
+    errors = validate_pull_request(pr, [commit])
+    assert any("commit cccccccccccc" in error for error in errors)
+
+
 @pytest.mark.parametrize(
     "subject",
     [

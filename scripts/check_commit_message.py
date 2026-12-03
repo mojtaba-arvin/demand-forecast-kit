@@ -40,11 +40,14 @@ MERGE_SUBJECT = re.compile(
     r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$"
 )
 MAIN_SYNC_SUBJECT = re.compile(r"^Merge main into [a-z0-9][a-z0-9._/-]*$")
+GITHUB_SYNC_SUBJECT = re.compile(r"^Merge (?P<head>[0-9a-f]{40}) into (?P<base>[0-9a-f]{40})$")
 BREAKING_FOOTER = "BREAKING CHANGE:"
 API_ROOT = "https://api.github.com"
 
 
-def validate_message(message: str, *, allow_merge: bool = False) -> list[str]:
+def validate_message(
+    message: str, *, allow_merge: bool = False, allow_github_sync: bool = False
+) -> list[str]:
     """Return deterministic policy violations for a complete Git commit message."""
     if not isinstance(message, str) or not message.strip():
         return ["message is empty"]
@@ -52,7 +55,11 @@ def validate_message(message: str, *, allow_merge: bool = False) -> list[str]:
     subject = lines[0]
     if subject != subject.strip():
         return ["subject has leading or trailing whitespace"]
-    if allow_merge and (MERGE_SUBJECT.fullmatch(subject) or MAIN_SYNC_SUBJECT.fullmatch(subject)):
+    if allow_merge and (
+        MERGE_SUBJECT.fullmatch(subject)
+        or MAIN_SYNC_SUBJECT.fullmatch(subject)
+        or (allow_github_sync and GITHUB_SYNC_SUBJECT.fullmatch(subject))
+    ):
         return []
     if len(subject) > MAX_SUBJECT_LENGTH:
         return [f"subject exceeds {MAX_SUBJECT_LENGTH} characters ({len(subject)})"]
@@ -104,8 +111,29 @@ def validate_pull_request(pr: dict[str, Any], commits: list[dict[str, Any]]) -> 
             errors.append(f"commit #{index}: duplicate SHA {sha}")
             continue
         seen.add(sha)
+        parents = item.get("parents")
+        sync_match = GITHUB_SYNC_SUBJECT.fullmatch(message.splitlines()[0])
+        parent_shas = (
+            {
+                parent.get("sha")
+                for parent in parents
+                if isinstance(parent, dict) and isinstance(parent.get("sha"), str)
+            }
+            if isinstance(parents, list)
+            else set()
+        )
+        allow_github_sync = (
+            sync_match is not None
+            and isinstance(parents, list)
+            and len(parents) == 2
+            and len(parent_shas) == 2
+            and parent_shas == {sync_match.group("head"), sync_match.group("base")}
+        )
         errors.extend(
-            f"commit {sha[:12]}: {error}" for error in validate_message(message, allow_merge=True)
+            f"commit {sha[:12]}: {error}"
+            for error in validate_message(
+                message, allow_merge=True, allow_github_sync=allow_github_sync
+            )
         )
     return errors
 
