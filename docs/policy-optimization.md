@@ -44,8 +44,13 @@ The old `pack_size` field remains as a compatibility alias for generic
 integer-order rounding. It is not, by itself, evidence of a supplier contract.
 New supplier constraints must use `supplier_moq` and/or
 `supplier_pack_size` and include a non-blank `supplier_constraint_reference`.
-Contradictory `pack_size` and `supplier_pack_size` values are rejected.
-Unknown or missing supplier constraints are not inferred.
+The optimizer also records `supplier_constraint_source_kind` as `observed`
+or `assumed`; simulated supplier constraints must use an
+`assumption:` reference. Contradictory `pack_size` and
+`supplier_pack_size` values are rejected. Unknown or missing supplier
+constraints are not inferred. Empirical-improvement claims are disabled when
+the supplier constraints themselves are assumptions, even if demand scenarios
+are observed.
 
 ## Bounded candidate search
 
