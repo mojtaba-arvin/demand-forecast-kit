@@ -164,9 +164,7 @@ def test_optimizer_searches_review_cadence_safety_stock_and_contract_terms(tmp_p
                     realized_lead_time_demand=float(8 + index % 9),
                     inventory_position=4.0,
                     lead_time_days=2,
-                    protection_period_demand_quantiles={
-                        4: {0.1: 8.0, 0.5: 16.0, 0.9: 28.0}
-                    },
+                    protection_period_demand_quantiles={4: {0.1: 8.0, 0.5: 16.0, 0.9: 28.0}},
                     realized_protection_period_demand={4: float(14 + index % 13)},
                     supplier_id="supplier-a",
                 ),
@@ -201,9 +199,7 @@ def test_optimizer_searches_review_cadence_safety_stock_and_contract_terms(tmp_p
         supplier_constraints=supplier_terms,
     )
 
-    candidate = registry.get_policy(
-        "tenant-a", "service-level", report["candidate_policy_version"]
-    )
+    candidate = registry.get_policy("tenant-a", "service-level", report["candidate_policy_version"])
     assert candidate.definition["review_period_days"] in {0, 2}
     assert candidate.definition["safety_stock_multiplier"] in {0.0, 1.0}
     assert candidate.definition["supplier_constraints"] == supplier_terms
