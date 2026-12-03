@@ -60,8 +60,9 @@ registration does not mean the candidate is recommended for activation.
 ## Runtime execution
 
 The scheduled replenishment worker reads the active immutable policy version.
-For periodic review it requires a horizon-specific cumulative quantile curve
-for review cadence plus supplier lead time. For supplier-constrained policies
+For periodic review it requires the scheduler interval to equal the versioned
+review cadence and requires a horizon-specific cumulative quantile curve for
+review cadence plus supplier lead time. For supplier-constrained policies
 it requires a matching supplier ID. It records the active policy digest,
 protection horizon, safety-stock multiplier, supplier terms and evidence
 reference in the decision provenance. The worker produces a recommendation;
