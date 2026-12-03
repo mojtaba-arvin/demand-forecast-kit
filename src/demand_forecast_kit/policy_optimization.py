@@ -147,9 +147,14 @@ def optimize_replenishment_policy(
             raise ValueError("pack_sizes must contain positive integers")
         if type(review_period_days) is not int or not 0 <= review_period_days <= 365:
             raise ValueError("review_period_days_options must contain integers between 0 and 365")
-        normalized_safety_multiplier = _validate_number(
-            safety_multiplier, "safety_stock_multiplier"
-        )
+        if (
+            isinstance(safety_multiplier, bool)
+            or not isinstance(safety_multiplier, (int, float))
+            or not isfinite(float(safety_multiplier))
+            or float(safety_multiplier) < 0
+        ):
+            raise ValueError("safety_stock_multiplier must be finite and non-negative")
+        normalized_safety_multiplier = float(safety_multiplier)
         if normalized_safety_multiplier > 10:
             raise ValueError("safety_stock_multipliers must not exceed 10")
         candidate_grid.append(
@@ -235,7 +240,7 @@ def optimize_replenishment_policy(
     if len(candidate_grid) > max_candidates:
         candidate_grid = random.Random(seed).sample(candidate_grid, max_candidates)
 
-    scored: list[tuple[float, tuple[float, float, int]]] = []
+    scored: list[tuple[float, tuple[float, float, int, int, float]]] = []
     for candidate in candidate_grid:
         costs = _policy_costs(
             calibration,
