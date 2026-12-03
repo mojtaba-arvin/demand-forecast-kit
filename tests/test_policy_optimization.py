@@ -148,3 +148,85 @@ def test_observed_scenarios_require_traceable_evidence_reference(tmp_path) -> No
             source_kind="observed",
             source_assumptions=["Owner-verified observed inventory records"],
         )
+
+
+def test_optimizer_searches_review_cadence_safety_stock_and_contract_terms(tmp_path) -> None:
+    registry = _registry(tmp_path)
+    scenarios = []
+    for index in range(60):
+        timestamp = datetime(2026, 1, 1, tzinfo=UTC) + timedelta(days=index)
+        scenarios.append(
+            (
+                timestamp,
+                InventoryScenario(
+                    scenario_id=f"periodic-{index:03d}",
+                    lead_time_demand_quantiles={0.1: 5.0, 0.5: 10.0, 0.9: 18.0},
+                    realized_lead_time_demand=float(8 + index % 9),
+                    inventory_position=4.0,
+                    lead_time_days=2,
+                    protection_period_demand_quantiles={
+                        4: {0.1: 8.0, 0.5: 16.0, 0.9: 28.0}
+                    },
+                    realized_protection_period_demand={4: float(14 + index % 13)},
+                    supplier_id="supplier-a",
+                ),
+            )
+        )
+    supplier_terms = {
+        "supplier-a": {
+            "minimum_order_quantity": 12,
+            "pack_size": 4,
+            "evidence_reference": "contract://supplier-a/terms-v1",
+            "source_kind": "contract",
+        }
+    }
+
+    report = optimize_replenishment_policy(
+        registry,
+        tenant_id="tenant-a",
+        policy_id="service-level",
+        dated_scenarios=scenarios,
+        underage_costs=[9.0],
+        overage_costs=[1.0],
+        pack_sizes=[2],
+        holding_cost_per_unit=1.0,
+        shortage_cost_per_unit=5.0,
+        seed=7,
+        max_candidates=10,
+        bootstrap_samples=100,
+        source_kind="simulated",
+        source_assumptions=["Demand and protection-period scenarios are simulated"],
+        review_period_days_options=[0, 2],
+        safety_stock_multipliers=[0.0, 1.0],
+        supplier_constraints=supplier_terms,
+    )
+
+    candidate = registry.get_policy(
+        "tenant-a", "service-level", report["candidate_policy_version"]
+    )
+    assert candidate.definition["review_period_days"] in {0, 2}
+    assert candidate.definition["safety_stock_multiplier"] in {0.0, 1.0}
+    assert candidate.definition["supplier_constraints"] == supplier_terms
+    assert report["activation_performed"] is False
+    assert registry.get_active("tenant-a", "service-level").policy_version == "v1"
+
+
+def test_optimizer_rejects_periodic_review_without_horizon_specific_actuals(tmp_path) -> None:
+    registry = _registry(tmp_path)
+    scenarios = [_scenario(index) for index in range(60)]
+    with pytest.raises(ValueError, match="require positive lead_time_days"):
+        optimize_replenishment_policy(
+            registry,
+            tenant_id="tenant-a",
+            policy_id="service-level",
+            dated_scenarios=scenarios,
+            underage_costs=[9.0],
+            overage_costs=[1.0],
+            pack_sizes=[1],
+            holding_cost_per_unit=1.0,
+            shortage_cost_per_unit=5.0,
+            seed=1,
+            source_kind="simulated",
+            source_assumptions=["Test scenario"],
+            review_period_days_options=[2],
+        )
