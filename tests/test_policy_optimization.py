@@ -71,6 +71,7 @@ def test_optimizer_registers_deterministic_candidate_without_activation(tmp_path
     assert 0.0 <= first["holdout_candidate_cycle_service_level"] <= 1.0
     assert 0.0 <= first["holdout_baseline_cycle_service_level"] <= 1.0
     assert first["activation_performed"] is False
+    assert first["empirical_improvement_claim_allowed"] is False
     assert first["activated"] is False
     assert registry.get_active("tenant-a", "service-level").policy_version == "v1"
     assert registry.get_policy(
