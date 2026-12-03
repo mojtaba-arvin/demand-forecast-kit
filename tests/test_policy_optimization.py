@@ -66,6 +66,10 @@ def test_optimizer_registers_deterministic_candidate_without_activation(tmp_path
     assert first["dataset_fingerprint"] == second["dataset_fingerprint"]
     assert first["candidate_count"] == 8
     assert first["holdout_scenario_count"] == 12
+    assert 0.0 <= first["holdout_candidate_fill_rate"] <= 1.0
+    assert 0.0 <= first["holdout_baseline_fill_rate"] <= 1.0
+    assert 0.0 <= first["holdout_candidate_cycle_service_level"] <= 1.0
+    assert 0.0 <= first["holdout_baseline_cycle_service_level"] <= 1.0
     assert first["activation_performed"] is False
     assert first["activated"] is False
     assert registry.get_active("tenant-a", "service-level").policy_version == "v1"
