@@ -154,8 +154,14 @@ class ModelLifecycle:
             if not math.isfinite(result.baseline_mae) or result.baseline_mae < 0:
                 raise ValueError("baseline_mae must be finite and non-negative")
             if self.artifact_registry is not None:
-                if not result.artifact_payload or not result.evaluation_report or not result.media_type:
-                    raise ValueError("governed retraining requires a candidate artifact and evaluation report")
+                if (
+                    not result.artifact_payload
+                    or not result.evaluation_report
+                    or not result.media_type
+                ):
+                    raise ValueError(
+                        "governed retraining requires a candidate artifact and evaluation report"
+                    )
                 self.artifact_registry.register_artifact(
                     str(request["model_id"]),
                     result.model_version,
