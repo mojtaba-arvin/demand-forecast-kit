@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from math import isfinite
 from typing import Any
 
-from demand_forecast_kit.lifecycle import TrainingResult
+from demand_forecast_kit.lifecycle import MAX_RETRAINING_HISTORY_ROWS, TrainingResult
 from demand_forecast_kit.models.seasonal_naive import SeasonalNaiveAdapter
 
 SEASONAL_NAIVE_MEDIA_TYPE = "application/vnd.demand-forecast-kit.seasonal-naive+json"
@@ -74,6 +74,10 @@ def train_seasonal_naive(request: dict[str, Any], history: Sequence[float]) -> T
         "candidate_holdout_mae": candidate_mae,
         "seasonal_naive_7_holdout_mae": baseline_mae,
         "holdout_sample_count": sample_count,
+            "training_observation_count": len(values),
+            "history_limit": MAX_RETRAINING_HISTORY_ROWS,
+        "training_observation_count": len(values),
+        "history_limit": MAX_RETRAINING_HISTORY_ROWS,
         "dataset_fingerprint": dataset_fingerprint,
         "training_cutoff": training_cutoff,
         "holdout_used_for_selection": False,
