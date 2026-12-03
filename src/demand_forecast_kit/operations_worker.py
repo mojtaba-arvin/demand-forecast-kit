@@ -12,19 +12,21 @@ import threading
 from collections.abc import Callable
 from datetime import UTC, datetime
 from types import FrameType
-from typing import Any
+from typing import Any, cast
 
 from demand_forecast_kit.decisions import newsvendor_order
 from demand_forecast_kit.lifecycle import ModelLifecycle
 from demand_forecast_kit.model_registry import ModelArtifactRecord, ModelArtifactRegistry
 from demand_forecast_kit.models.base import ForecastAdapter
 from demand_forecast_kit.models.seasonal_naive import SeasonalNaiveAdapter
+from demand_forecast_kit.models.trained_seasonal_naive import TrainedSeasonalNaiveAdapter
 from demand_forecast_kit.operations import OperationalStore
 from demand_forecast_kit.policy_registry import (
     ReplenishmentPolicyRecord,
     ReplenishmentPolicyRegistry,
 )
 from demand_forecast_kit.run_service import RunService
+from demand_forecast_kit.trainers import SEASONAL_NAIVE_MEDIA_TYPE, train_seasonal_naive
 
 
 class OperationalWorker:
@@ -47,7 +49,11 @@ class OperationalWorker:
         self.hostname = socket.gethostname()
         self.worker_id = f"{self.hostname}:{os.getpid()}"
         self.started_at = datetime.now(UTC)
-        self.lifecycle = lifecycle or ModelLifecycle(store)
+        self.lifecycle = lifecycle or ModelLifecycle(
+            store, artifact_registry=model_artifact_registry
+        )
+        if model_artifact_registry is not None and self.lifecycle.artifact_registry is None:
+            self.lifecycle.artifact_registry = model_artifact_registry
         self.retraining_stale_after_seconds = retraining_stale_after_seconds
         self.model_artifact_registry = model_artifact_registry
         self.policy_registry = policy_registry
@@ -60,6 +66,37 @@ class OperationalWorker:
         self.adapters: dict[tuple[str, str], ForecastAdapter] = {
             (fallback.model_id, fallback.model_version): fallback
         }
+        if model_artifact_registry is not None:
+            self.register_artifact_loader(
+                SEASONAL_NAIVE_MEDIA_TYPE, self._load_trained_seasonal_naive
+            )
+            if "seasonal-naive" not in self.lifecycle.trainers:
+                self.register_trainer("seasonal-naive", train_seasonal_naive)
+
+    @staticmethod
+    def _load_trained_seasonal_naive(
+        payload: bytes, record: ModelArtifactRecord
+    ) -> TrainedSeasonalNaiveAdapter:
+        """Load only the reviewed, versioned JSON seasonal-naive artifact format."""
+        try:
+            value: Any = json.loads(payload)
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError("invalid seasonal-naive candidate artifact") from exc
+        if not isinstance(value, dict):
+            raise ValueError("seasonal-naive candidate artifact identity or schema mismatch")
+        artifact = cast(dict[str, Any], value)
+        season_length = artifact.get("season_length")
+        if (
+            artifact.get("schema_version") != 1
+            or artifact.get("model_id") != record.model_id
+            or artifact.get("model_version") != record.model_version
+            or type(season_length) is not int
+        ):
+            raise ValueError("seasonal-naive candidate artifact identity or schema mismatch")
+        return TrainedSeasonalNaiveAdapter(
+            model_version=record.model_version,
+            season_length=season_length,
+        )
 
     def heartbeat(self, tenant_id: str) -> dict[str, Any]:
         """Refresh this process's tenant-scoped liveness record."""
@@ -98,7 +135,9 @@ class OperationalWorker:
     ) -> ForecastAdapter:
         model_id = str(selected["model_id"])
         model_version = selected["model_version"]
-        if model_id == fallback.model_id:
+        if model_id == fallback.model_id and (
+            model_version is None or str(model_version) == fallback.model_version
+        ):
             return fallback
         if self.model_artifact_registry is None:
             adapter = self.adapters.get((model_id, str(model_version)))
@@ -427,7 +466,11 @@ def main() -> None:
         parser.error("--poll-seconds must be positive and --tenant-id must not be blank")
     service = RunService.from_environment()
     store = OperationalStore(service.state_dir / "operations.sqlite")
-    worker = OperationalWorker(service, store)
+    model_registry = ModelArtifactRegistry(
+        service.state_dir / "models.sqlite",
+        service.state_dir / "model-artifacts",
+    )
+    worker = OperationalWorker(service, store, model_artifact_registry=model_registry)
     shutdown_event = threading.Event()
     heartbeat_stop_event = threading.Event()
 

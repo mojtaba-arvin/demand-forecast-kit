@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from demand_forecast_kit.model_registry import ModelArtifactRegistry
 from demand_forecast_kit.operations import OperationalStore
 
 
@@ -17,7 +20,13 @@ class TrainingResult:
     model_version: str
     baseline_mae: float
     sample_count: int
+    artifact_payload: bytes | None = None
+    evaluation_report: bytes | None = None
+    media_type: str | None = None
+    metadata: dict[str, Any] | None = None
 
+
+MAX_RETRAINING_HISTORY_ROWS = 2048
 
 Trainer = Callable[[dict[str, Any], Sequence[float]], TrainingResult]
 
@@ -31,10 +40,15 @@ class ModelLifecycle:
     """
 
     def __init__(
-        self, store: OperationalStore, *, trainers: dict[str, Trainer] | None = None
+        self,
+        store: OperationalStore,
+        *,
+        trainers: dict[str, Trainer] | None = None,
+        artifact_registry: ModelArtifactRegistry | None = None,
     ) -> None:
         self.store = store
         self.trainers = dict(trainers or {})
+        self.artifact_registry = artifact_registry
 
     def register_trainer(self, model_id: str, trainer: Trainer) -> None:
         if not model_id.strip():
@@ -121,12 +135,22 @@ class ModelLifecycle:
         claimed = self.store.claim_retraining(tenant_id, request_id)
         try:
             history_rows = self.store.demand_history(
-                tenant_id, str(request["warehouse_id"]), str(request["sku_id"]), limit=100_000
+                tenant_id,
+                str(request["warehouse_id"]),
+                str(request["sku_id"]),
+                limit=MAX_RETRAINING_HISTORY_ROWS,
             )
             history = tuple(float(row["demand"]) for row in history_rows)
             if not history:
                 raise ValueError("cannot retrain without demand history")
-            result = trainer(claimed, history)
+            history_bytes = json.dumps(history, separators=(",", ":"), allow_nan=False).encode()
+            trainer_request = {
+                **claimed,
+                "training_cutoff": str(history_rows[-1]["observed_at"]),
+                "dataset_fingerprint": hashlib.sha256(history_bytes).hexdigest(),
+                "history_limit": MAX_RETRAINING_HISTORY_ROWS,
+            }
+            result = trainer(trainer_request, history)
             if not result.model_version.strip():
                 raise ValueError("trainer returned a blank model version")
             if result.model_version == request["model_version"]:
@@ -135,6 +159,25 @@ class ModelLifecycle:
                 raise ValueError("trainer must provide at least one validation sample")
             if not math.isfinite(result.baseline_mae) or result.baseline_mae < 0:
                 raise ValueError("baseline_mae must be finite and non-negative")
+            if self.artifact_registry is not None:
+                if (
+                    not result.artifact_payload
+                    or not result.evaluation_report
+                    or not result.media_type
+                ):
+                    raise ValueError(
+                        "governed retraining requires a candidate artifact and evaluation report"
+                    )
+                self.artifact_registry.register_artifact(
+                    str(request["model_id"]),
+                    result.model_version,
+                    result.artifact_payload,
+                    evaluation_report=result.evaluation_report,
+                    media_type=result.media_type,
+                    validation_mae=result.baseline_mae,
+                    validation_sample_count=result.sample_count,
+                    metadata=result.metadata or {},
+                )
         except Exception:
             self.store.finish_retraining(
                 tenant_id,
@@ -165,4 +208,6 @@ class ModelLifecycle:
             "new_model_version": result.model_version,
             "baseline_mae": result.baseline_mae,
             "validation_sample_count": result.sample_count,
+            "candidate_artifact_registered": self.artifact_registry is not None,
+            "activated": False,
         }
