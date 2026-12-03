@@ -4,21 +4,27 @@ from __future__ import annotations
 
 import hashlib
 import json
-import time
 from collections.abc import Sequence
 from math import isfinite
 from typing import Any
 
-from demand_forecast_kit.lifecycle import MAX_RETRAINING_HISTORY_ROWS, TrainingResult
+from demand_forecast_kit.lifecycle import MAX_RETRAINING_HISTORY_ROWS, TrainingContext, TrainingResult
 from demand_forecast_kit.models.seasonal_naive import SeasonalNaiveAdapter
 
 SEASONAL_NAIVE_MEDIA_TYPE = "application/vnd.demand-forecast-kit.seasonal-naive+json"
 
 
-def _mae(history: Sequence[float], season_length: int, start: int, end: int) -> float:
+def _mae(
+    history: Sequence[float],
+    season_length: int,
+    start: int,
+    end: int,
+    context: TrainingContext,
+) -> float:
     adapter = SeasonalNaiveAdapter(season_length=season_length)
     errors: list[float] = []
     for index in range(start, end):
+        context.checkpoint()
         prediction = adapter.predict(
             "training-validation",
             history[:index],
@@ -30,10 +36,11 @@ def _mae(history: Sequence[float], season_length: int, start: int, end: int) -> 
     return sum(errors) / len(errors)
 
 
-def train_seasonal_naive(request: dict[str, Any], history: Sequence[float]) -> TrainingResult:
+def train_seasonal_naive(
+    request: dict[str, Any], history: Sequence[float], context: TrainingContext
+) -> TrainingResult:
     """Select a seasonal period on a calibration window and score once on a later holdout."""
-    wall_started = time.perf_counter()
-    cpu_started = time.process_time()
+    context.checkpoint()
     values = tuple(float(value) for value in history)
     if len(values) < 35:
         raise ValueError("seasonal-naive retraining requires at least 35 observations")
@@ -47,21 +54,19 @@ def train_seasonal_naive(request: dict[str, Any], history: Sequence[float]) -> T
 
     candidates = (1, 7, 14)
     calibration_scores = {
-        period: _mae(values, period, train_end, calibration_end) for period in candidates
+        period: _mae(values, period, train_end, calibration_end, context) for period in candidates
     }
     selected_period = min(candidates, key=lambda period: (calibration_scores[period], period))
     holdout_start = calibration_end
-    candidate_mae = _mae(values, selected_period, holdout_start, len(values))
-    baseline_mae = _mae(values, 7, holdout_start, len(values))
+    candidate_mae = _mae(values, selected_period, holdout_start, len(values), context)
+    baseline_mae = _mae(values, 7, holdout_start, len(values), context)
     sample_count = len(values) - holdout_start
 
     dataset_bytes = json.dumps(values, separators=(",", ":"), allow_nan=False).encode("utf-8")
     dataset_fingerprint = hashlib.sha256(dataset_bytes).hexdigest()
     training_cutoff = str(request.get("training_cutoff", "unknown"))
-    resource_usage = {
-        "wall_seconds": time.perf_counter() - wall_started,
-        "process_cpu_seconds": time.process_time() - cpu_started,
-    }
+    context.checkpoint()
+    resource_usage = context.resource_usage()
     evaluation = {
         "schema_version": 1,
         "resource_usage": resource_usage,
