@@ -11,6 +11,7 @@ on:
 permissions:
   contents: read
   pull-requests: read
+  statuses: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.head.ref || github.ref_name }}
@@ -357,3 +358,14 @@ jobs:
             echo "::error::Mendeley source inspection must succeed before this acquisition PR can pass."
             exit 1
           fi
+      - name: Publish required PR gate commit status
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          gh api --method POST "repos/${REPOSITORY}/statuses/${COMMIT_SHA}" \
+            -f state=success \
+            -f context='PR gate' \
+            -f description='All required repository validation jobs passed'
