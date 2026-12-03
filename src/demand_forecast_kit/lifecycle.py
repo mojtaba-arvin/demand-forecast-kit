@@ -272,24 +272,24 @@ class ModelLifecycle:
 
         claimed = self.store.claim_retraining(tenant_id, request_id)
         claim_token = str(claimed["claim_token"])
-        stored_limits = self.store._validate_retraining_resource_limits(
-            json.loads(str(claimed.get("resource_limits_json") or "{}"))
-        )
-        limits: dict[str, Any] = {}
-        for key, worker_limit in self.resource_limits.items():
-            request_limit = stored_limits[key]
-            if key == "max_memory_bytes":
-                if worker_limit is None:
-                    limits[key] = request_limit
-                elif request_limit is None:
-                    limits[key] = worker_limit
-                else:
-                    limits[key] = min(worker_limit, request_limit)
-            else:
-                limits[key] = min(worker_limit, request_limit)
-        limits = self.store._validate_retraining_resource_limits(limits)
         context: TrainingContext | None = None
         try:
+            stored_limits = self.store._validate_retraining_resource_limits(
+                json.loads(str(claimed.get("resource_limits_json") or "{}"))
+            )
+            limits: dict[str, Any] = {}
+            for key, worker_limit in self.resource_limits.items():
+                request_limit = stored_limits[key]
+                if key == "max_memory_bytes":
+                    if worker_limit is None:
+                        limits[key] = request_limit
+                    elif request_limit is None:
+                        limits[key] = worker_limit
+                    else:
+                        limits[key] = min(worker_limit, request_limit)
+                else:
+                    limits[key] = min(worker_limit, request_limit)
+            limits = self.store._validate_retraining_resource_limits(limits)
             context = TrainingContext(
                 cancellation_check=lambda: self.store.retraining_cancellation_requested(
                     tenant_id, request_id, claim_token
