@@ -94,7 +94,7 @@ def test_activated_candidate_loads_only_matching_immutable_artifact(tmp_path) ->
     result = worker.run_once("tenant-a")["retraining"][0]
     version = result["new_model_version"]
     registry.activate("tenant-a", "seasonal-naive", version, expected_active_version=None)
-    record = registry.get_active("seasonal-naive")
+    record = registry.get_active("tenant-a", "seasonal-naive")
     assert record is not None
 
     payload = registry.read_artifact("tenant-a", "seasonal-naive", version)
