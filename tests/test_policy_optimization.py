@@ -74,9 +74,12 @@ def test_optimizer_registers_deterministic_candidate_without_activation(tmp_path
     assert first["empirical_improvement_claim_allowed"] is False
     assert first["activated"] is False
     assert registry.get_active("tenant-a", "service-level").policy_version == "v1"
-    assert registry.get_policy(
-        "tenant-a", "service-level", first["candidate_policy_version"]
-    ).definition_sha256 == first["candidate_definition_sha256"]
+    assert (
+        registry.get_policy(
+            "tenant-a", "service-level", first["candidate_policy_version"]
+        ).definition_sha256
+        == first["candidate_definition_sha256"]
+    )
 
 
 def test_optimizer_is_tenant_scoped_and_requires_active_baseline(tmp_path) -> None:
@@ -128,10 +131,16 @@ def test_observed_scenarios_require_traceable_evidence_reference(tmp_path) -> No
     registry = _registry(tmp_path)
     with pytest.raises(ValueError, match="evidence_reference"):
         optimize_replenishment_policy(
-            registry, tenant_id="tenant-a", policy_id="service-level",
+            registry,
+            tenant_id="tenant-a",
+            policy_id="service-level",
             dated_scenarios=[_scenario(index) for index in range(60)],
-            underage_costs=[5.0], overage_costs=[1.0], pack_sizes=[1],
-            holding_cost_per_unit=1.0, shortage_cost_per_unit=5.0,
-            seed=1, source_kind="observed",
+            underage_costs=[5.0],
+            overage_costs=[1.0],
+            pack_sizes=[1],
+            holding_cost_per_unit=1.0,
+            shortage_cost_per_unit=5.0,
+            seed=1,
+            source_kind="observed",
             source_assumptions=["Owner-verified observed inventory records"],
         )
