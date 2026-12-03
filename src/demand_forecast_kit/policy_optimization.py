@@ -220,6 +220,17 @@ def optimize_replenishment_policy(
             "assumed supplier constraints require an assumption: supplier_constraint_reference"
         )
 
+    raw_candidate_grid_size = (
+        len(underage_costs)
+        * len(overage_costs)
+        * len(normalized_packs)
+        * len(normalized_reviews)
+        * len(normalized_safety)
+        * len(normalized_moqs)
+    )
+    if raw_candidate_grid_size > 100_000:
+        raise ValueError("candidate search space exceeds the hard limit of 100000 combinations")
+
     candidate_grid: list[tuple[float, float, int, int, float, int | None]] = []
     for underage, overage, pack_size, review_days, safety_multiplier, moq in itertools.product(
         underage_costs,
@@ -465,6 +476,7 @@ def optimize_replenishment_policy(
         "calibration_scenario_count": len(calibration),
         "holdout_scenario_count": len(holdout),
         "candidate_count": len(candidate_grid),
+        "candidate_grid_size_before_deduplication": raw_candidate_grid_size,
         "candidate_count_before_quantile_filter": candidate_count_before_filter,
         "candidate_count_infeasible_constraints": candidate_count_infeasible_constraints,
         "candidate_count_outside_quantile_support": candidate_count_outside_quantile_support,
