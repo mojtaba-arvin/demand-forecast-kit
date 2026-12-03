@@ -598,7 +598,9 @@ def test_worker_executes_periodic_review_with_versioned_supplier_terms(tmp_path)
     report = OperationalWorker(service, store, policy_registry=policies).run_once("tenant-a")
 
     assert report["failed"] == []
-    decision = report["completed"][0]["result"]["decision"]["decision"]
+    result = report["completed"][0]["result"]
+    stored_decisions = service.registry.list_inventory_decisions(result["run"]["run_id"])
+    decision = stored_decisions[0].decision
     assert decision["quantity"] == 24
     assert decision["review_period_days"] == 2
     assert decision["protection_period_days"] == 4
