@@ -92,6 +92,9 @@ def test_retraining_api_requires_current_claim_token_to_finish(client: TestClien
     )
     assert finalizing.status_code == 200
     assert finalizing.json()["finalization_started"] is True
+    too_late = client.post(f"/v1/ops/retraining-requests/{request_id}/cancel")
+    assert too_late.status_code == 200
+    assert too_late.json()["status"] == "too_late"
 
     finished = client.post(
         f"/v1/ops/retraining-requests/{request_id}/finish",
@@ -99,6 +102,24 @@ def test_retraining_api_requires_current_claim_token_to_finish(client: TestClien
     )
     assert finished.status_code == 200
     assert finished.json()["status"] == "completed"
+
+    next_health = client.post(
+        "/v1/ops/monitoring/health",
+        json={
+            "warehouse_id": "WH-1",
+            "sku_id": "SKU-1",
+            "model_id": "model-a",
+            "model_version": "v1",
+            "window": 10,
+            "min_samples": 10,
+        },
+    )
+    next_request_id = next_health.json()["retraining_request"]["request_id"]
+    cancelled = client.post(f"/v1/ops/retraining-requests/{next_request_id}/cancel")
+    assert cancelled.status_code == 200
+    assert cancelled.json()["status"] == "cancelled"
+    listed = client.get("/v1/ops/retraining-requests")
+    assert any(item["status"] == "cancelled" for item in listed.json()["requests"])
 
 
 def test_warehouse_inventory_and_purchase_order_api(client: TestClient) -> None:
