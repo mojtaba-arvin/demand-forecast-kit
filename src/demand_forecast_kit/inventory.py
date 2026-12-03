@@ -132,11 +132,20 @@ def evaluate_inventory_policy(
             quantiles = scenario.protection_period_demand_quantiles[horizon]
             realized_demand = float(scenario.realized_protection_period_demand[horizon])
         if not isfinite(realized_demand) or realized_demand < 0.0:
-            raise ValueError("realized protection-period demand must be finite and non-negative")
+            demand_label = (
+                "realized lead-time demand"
+                if review_period_days == 0
+                else "realized protection-period demand"
+            )
+            raise ValueError(f"{demand_label} must be finite and non-negative")
         if not isfinite(scenario.inventory_position):
             raise ValueError("inventory_position must be finite")
         minimum_order_quantity = 0
         supplier_pack_size = 1
+        if scenario.supplier_id and not constraints:
+            raise ValueError(
+                f"supplier terms are required for supplier {scenario.supplier_id!r}"
+            )
         if constraints:
             if not scenario.supplier_id:
                 raise ValueError("supplier constraints require supplier_id on every scenario")
