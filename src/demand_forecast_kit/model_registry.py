@@ -115,7 +115,7 @@ class ModelArtifactRegistry:
                 has_legacy_rows = any(legacy_counts.values())
                 if has_legacy_rows and legacy_tenant_id is None:
                     raise ValueError(
-                        "legacy model registry rows are unscoped; set "
+                        "legacy_tenant_id is required for unscoped model registry rows; set "
                         "DEMAND_FORECAST_LEGACY_MODEL_TENANT_ID explicitly before migration"
                     )
                 tenant = self._required(legacy_tenant_id or "legacy", "legacy_tenant_id")
