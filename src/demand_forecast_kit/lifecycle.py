@@ -314,7 +314,16 @@ class ModelLifecycle:
             context.checkpoint()
             history_bytes = json.dumps(history, separators=(",", ":"), allow_nan=False).encode()
             trainer_request = {
-                key: value for key, value in claimed.items() if key != "claim_token"
+                key: claimed[key]
+                for key in (
+                    "request_id",
+                    "tenant_id",
+                    "warehouse_id",
+                    "sku_id",
+                    "model_id",
+                    "model_version",
+                    "reason",
+                )
             }
             trainer_request.update(
                 {
