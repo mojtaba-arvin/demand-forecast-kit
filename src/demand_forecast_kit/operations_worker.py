@@ -347,6 +347,7 @@ class OperationalWorker:
             definition = active_policy.definition
             underage_cost = float(definition["underage_cost"])
             overage_cost = float(definition["overage_cost"])
+            supplier_pack_size = definition.get("supplier_pack_size")
             pack_size = int(definition.get("supplier_pack_size", definition["pack_size"]))
             supplier_moq = definition.get("supplier_moq")
             safety_stock_multiplier = float(definition.get("safety_stock_multiplier", 1.0))
@@ -363,6 +364,7 @@ class OperationalWorker:
             underage_cost = float(payload["underage_cost"])
             overage_cost = float(payload["overage_cost"])
             pack_size = int(payload.get("pack_size", 1))
+            supplier_pack_size = None
             supplier_moq = None
             safety_stock_multiplier = 1.0
             review_period_days = 0
@@ -406,7 +408,8 @@ class OperationalWorker:
             "protection_period_days": protection_period_days,
             "safety_stock_multiplier": safety_stock_multiplier,
             "supplier_moq": supplier_moq,
-            "supplier_pack_size": pack_size,
+            "supplier_pack_size": supplier_pack_size,
+            "pack_size": pack_size,
             "supplier_constraint_reference": supplier_constraint_reference,
             "policy": active_policy.policy_id if active_policy is not None else "newsvendor",
         }
@@ -421,6 +424,7 @@ class OperationalWorker:
             "underage_cost": underage_cost,
             "overage_cost": overage_cost,
             "pack_size": pack_size,
+            "supplier_pack_size": supplier_pack_size,
             "supplier_moq": supplier_moq,
             "safety_stock_multiplier": safety_stock_multiplier,
             "review_period_days": review_period_days,
