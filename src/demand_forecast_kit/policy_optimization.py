@@ -252,10 +252,21 @@ def optimize_replenishment_policy(
             and scenario.protection_period_days == scenario.lead_time_days + review_days
         )
 
+    def supports_safety_multiplier(
+        scenario: InventoryScenario, service_level: float, multiplier: float
+    ) -> bool:
+        if multiplier == 1.0:
+            return True
+        levels = scenario.lead_time_demand_quantiles
+        return service_level >= 0.5 and bool(levels) and min(levels) <= 0.5 <= max(levels)
+
     baseline_service_level = baseline_underage / (baseline_underage + baseline_overage)
     if not all(
         supports_service_level(scenario, baseline_service_level)
         and supports_review_period(scenario, baseline_review_period)
+        and supports_safety_multiplier(
+            scenario, baseline_service_level, baseline_safety_multiplier
+        )
         for scenario in evaluation_scenarios
     ):
         raise ValueError(
@@ -268,6 +279,11 @@ def optimize_replenishment_policy(
         for candidate in candidate_grid
         if all(
             supports_review_period(scenario, candidate[3])
+            and supports_safety_multiplier(
+                scenario,
+                candidate[0] / (candidate[0] + candidate[1]),
+                candidate[4],
+            )
             for scenario in evaluation_scenarios
         )
     ]
