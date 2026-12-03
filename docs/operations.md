@@ -629,6 +629,7 @@ def train(request, history, context):
         ...
     return TrainingResult(...)
 
+
 worker.register_trainer("my-model", train, supports_context=True)
 ```
 
