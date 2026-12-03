@@ -575,9 +575,7 @@ def test_worker_executes_periodic_review_with_versioned_supplier_terms(tmp_path)
             },
         },
     )
-    policies.activate(
-        "tenant-a", "periodic-policy", "v1", expected_active_version=None
-    )
+    policies.activate("tenant-a", "periodic-policy", "v1", expected_active_version=None)
     store.create_schedule(
         "tenant-a",
         job_type="replenishment_review",
@@ -586,9 +584,7 @@ def test_worker_executes_periodic_review_with_versioned_supplier_terms(tmp_path)
             "sku_id": "SKU-1",
             "policy_id": "periodic-policy",
             "lead_time_days": 2,
-            "protection_period_demand_quantiles": {
-                "4": {"0.1": 5, "0.5": 10, "0.9": 20}
-            },
+            "protection_period_demand_quantiles": {"4": {"0.1": 5, "0.5": 10, "0.9": 20}},
             "supplier_id": "supplier-a",
         },
         interval_seconds=300,
