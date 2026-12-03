@@ -33,7 +33,10 @@ def test_artifacts_and_evaluation_evidence_survive_registry_restart(tmp_path) ->
     assert record.validation_sample_count == 120
     assert record.metadata == {"dataset_fingerprint": "sha256:dataset", "seed": 7}
     assert restarted.read_artifact("tenant-a", "demand-model", "v1") == b"opaque-model-bytes:v1"
-    assert restarted.read_evaluation_report("tenant-a", "demand-model", "v1") == b"out-of-sample-report:v1"
+    assert (
+        restarted.read_evaluation_report("tenant-a", "demand-model", "v1")
+        == b"out-of-sample-report:v1"
+    )
 
 
 def test_register_is_idempotent_but_model_versions_are_immutable(tmp_path) -> None:
