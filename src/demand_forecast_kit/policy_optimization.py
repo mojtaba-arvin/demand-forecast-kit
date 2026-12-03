@@ -42,6 +42,9 @@ def _policy_costs(
     holding_cost_per_unit: float,
     shortage_cost_per_unit: float,
     pack_size: int,
+    supplier_moq: int | None,
+    safety_stock_multiplier: float,
+    review_period_days: int,
 ) -> tuple[float, ...]:
     return tuple(
         evaluate_inventory_policy(
@@ -51,6 +54,9 @@ def _policy_costs(
             holding_cost_per_unit=holding_cost_per_unit,
             shortage_cost_per_unit=shortage_cost_per_unit,
             pack_size=pack_size,
+            supplier_moq=supplier_moq,
+            safety_stock_multiplier=safety_stock_multiplier,
+            review_period_days=review_period_days,
         ).average_cost_per_scenario
         for scenario in scenarios
     )
@@ -64,7 +70,7 @@ def optimize_replenishment_policy(
     dated_scenarios: Sequence[tuple[datetime, InventoryScenario]],
     underage_costs: Sequence[float],
     overage_costs: Sequence[float],
-    pack_sizes: Sequence[int],
+    pack_sizes: Sequence[int] | None = None,
     holding_cost_per_unit: float,
     shortage_cost_per_unit: float,
     seed: int,
@@ -73,6 +79,11 @@ def optimize_replenishment_policy(
     source_kind: str,
     source_assumptions: Sequence[str],
     evidence_reference: str | None = None,
+    review_period_days_values: Sequence[int] | None = None,
+    safety_stock_multipliers: Sequence[float] | None = None,
+    supplier_moqs: Sequence[int | None] | None = None,
+    supplier_pack_sizes: Sequence[int] | None = None,
+    supplier_constraint_reference: str | None = None,
 ) -> dict[str, Any]:
     """Tune a bounded newsvendor grid on calibration data and score untouched holdout.
 
