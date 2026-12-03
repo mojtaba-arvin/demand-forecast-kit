@@ -2055,6 +2055,7 @@ class OperationalStore:
             for row in history
             if row["execution_seconds"] is not None
         )
+
         def percentile(values: list[float], quantile: float) -> float | None:
             if not values:
                 return None
@@ -2067,10 +2068,7 @@ class OperationalStore:
             "overdue_job_count": sum(
                 bool(row["enabled"])
                 and row["next_run_at"] <= now
-                and (
-                    row["lease_until"] is None
-                    or row["lease_until"] <= now
-                )
+                and (row["lease_until"] is None or row["lease_until"] <= now)
                 for row in jobs
             ),
             "running_job_count": sum(row["status"] == "running" for row in history),
