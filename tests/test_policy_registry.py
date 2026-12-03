@@ -84,7 +84,7 @@ def test_policy_registry_requires_supplier_evidence_and_rejects_contradictory_co
     tmp_path,
 ) -> None:
     registry = ReplenishmentPolicyRegistry(tmp_path / "policies.sqlite")
-    base = {"policy_type": "newsvendor", "underage_cost": 9, "overage_cost": 1}
+    base = {"schema_version": 2, "policy_type": "newsvendor", "underage_cost": 9, "overage_cost": 1}
     with pytest.raises(ValueError, match="supplier_constraint_reference"):
         registry.register_policy(
             "tenant-a", "policy", "missing-moq-source", {**base, "supplier_moq": 12}
@@ -140,6 +140,7 @@ def test_policy_registry_requires_supplier_evidence_and_rejects_contradictory_co
 def test_policy_registry_rejects_invalid_extended_constraints(tmp_path, extra) -> None:
     registry = ReplenishmentPolicyRegistry(tmp_path / "policies.sqlite")
     definition = {
+        "schema_version": 2,
         "policy_type": "newsvendor",
         "underage_cost": 9,
         "overage_cost": 1,
