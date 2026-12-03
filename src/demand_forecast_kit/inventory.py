@@ -23,6 +23,8 @@ class InventoryScenario:
     lead_time_demand_quantiles: Mapping[float, float]
     realized_lead_time_demand: float
     inventory_position: float
+    lead_time_days: int | None = None
+    protection_period_days: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,6 +42,8 @@ class ScenarioDecision:
     shortage_cost: float
     total_cost: float
     cycle_service: bool
+    review_period_days: int = 0
+    protection_period_days: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,6 +73,9 @@ def evaluate_inventory_policy(
     holding_cost_per_unit: float,
     shortage_cost_per_unit: float,
     pack_size: int = 1,
+    supplier_moq: int | None = None,
+    safety_stock_multiplier: float = 1.0,
+    review_period_days: int = 0,
 ) -> InventoryEvaluationReport:
     """Evaluate a newsvendor replenishment policy on realized lead-time outcomes.
 
@@ -81,6 +88,8 @@ def evaluate_inventory_policy(
     """
     if not scenarios:
         raise ValueError("at least one inventory scenario is required")
+    if type(review_period_days) is not int or review_period_days < 0:
+        raise ValueError("review_period_days must be a non-negative integer")
     for name, value in (
         ("holding_cost_per_unit", holding_cost_per_unit),
         ("shortage_cost_per_unit", shortage_cost_per_unit),
@@ -103,6 +112,19 @@ def evaluate_inventory_policy(
             raise ValueError("realized lead-time demand must be finite and non-negative")
         if not isfinite(scenario.inventory_position):
             raise ValueError("inventory_position must be finite")
+        if review_period_days > 0 or scenario.lead_time_days is not None or (
+            scenario.protection_period_days is not None
+        ):
+            if (
+                type(scenario.lead_time_days) is not int
+                or scenario.lead_time_days < 1
+                or type(scenario.protection_period_days) is not int
+                or scenario.protection_period_days
+                != scenario.lead_time_days + review_period_days
+            ):
+                raise ValueError(
+                    "scenario protection_period_days must equal lead_time_days + review_period_days"
+                )
 
         recommendation = newsvendor_order(
             scenario.lead_time_demand_quantiles,
@@ -110,6 +132,8 @@ def evaluate_inventory_policy(
             overage_cost=overage_cost,
             inventory_position=scenario.inventory_position,
             pack_size=pack_size,
+            supplier_moq=supplier_moq,
+            safety_stock_multiplier=safety_stock_multiplier,
         )
         available_supply = scenario.inventory_position + recommendation.quantity
         fulfilled = min(scenario.realized_lead_time_demand, max(0.0, available_supply))
@@ -130,6 +154,8 @@ def evaluate_inventory_policy(
                 shortage_cost=shortage_cost,
                 total_cost=holding_cost + shortage_cost,
                 cycle_service=shortage == 0.0,
+                review_period_days=review_period_days,
+                protection_period_days=scenario.protection_period_days,
             )
         )
 
