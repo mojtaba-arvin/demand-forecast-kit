@@ -29,9 +29,7 @@ def _mae(history: Sequence[float], season_length: int, start: int, end: int) -> 
     return sum(errors) / len(errors)
 
 
-def train_seasonal_naive(
-    request: dict[str, Any], history: Sequence[float]
-) -> TrainingResult:
+def train_seasonal_naive(request: dict[str, Any], history: Sequence[float]) -> TrainingResult:
     """Select a seasonal period on a calibration window and score once on a later holdout."""
     values = tuple(float(value) for value in history)
     if len(values) < 35:
