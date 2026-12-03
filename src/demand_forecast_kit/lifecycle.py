@@ -159,7 +159,7 @@ class ModelLifecycle:
         self.resource_limits = dict(DEFAULT_RETRAINING_RESOURCE_LIMITS)
         if resource_limits is not None:
             self.resource_limits.update(resource_limits)
-        self.resource_limits = self.store._validate_retraining_resource_limits(self.resource_limits)
+        self.resource_limits = self.store.validate_retraining_resource_limits(self.resource_limits)
 
     def register_trainer(
         self, model_id: str, trainer: Trainer, *, supports_context: bool = False
@@ -270,7 +270,7 @@ class ModelLifecycle:
         claim_token = str(claimed["claim_token"])
         context: TrainingContext | None = None
         try:
-            stored_limits = self.store._validate_retraining_resource_limits(
+            stored_limits = self.store.validate_retraining_resource_limits(
                 json.loads(str(claimed.get("resource_limits_json") or "{}"))
             )
             limits: dict[str, Any] = {}
@@ -285,7 +285,7 @@ class ModelLifecycle:
                         limits[key] = min(worker_limit, request_limit)
                 else:
                     limits[key] = min(worker_limit, request_limit)
-            limits = self.store._validate_retraining_resource_limits(limits)
+            limits = self.store.validate_retraining_resource_limits(limits)
             context = TrainingContext(
                 cancellation_check=lambda: self.store.retraining_cancellation_requested(
                     tenant_id, request_id, claim_token
