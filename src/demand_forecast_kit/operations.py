@@ -2067,7 +2067,10 @@ class OperationalStore:
             "overdue_job_count": sum(
                 bool(row["enabled"])
                 and row["next_run_at"] <= now
-                and row["lease_until"] is None
+                and (
+                    row["lease_until"] is None
+                    or row["lease_until"] <= now
+                )
                 for row in jobs
             ),
             "running_job_count": sum(row["status"] == "running" for row in history),
@@ -2169,6 +2172,15 @@ class OperationalStore:
                             now_iso,
                             lateness,
                         ),
+                    )
+                    db.execute(
+                        """DELETE FROM scheduler_run_history
+                           WHERE tenant_id=? AND status!='running'
+                             AND run_id NOT IN (
+                               SELECT run_id FROM scheduler_run_history
+                               WHERE tenant_id=? ORDER BY claimed_at DESC LIMIT 10000
+                             )""",
+                        (tenant, tenant),
                     )
                     claimed_row = db.execute(
                         "SELECT * FROM scheduled_jobs WHERE tenant_id=? AND job_id=?",
