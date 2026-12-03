@@ -131,7 +131,8 @@ def optimize_replenishment_policy(
         and dict(active_supplier_constraints) != dict(supplier_constraints)
     ):
         raise ValueError(
-            "optimizer cannot change supplier terms; baseline and candidate must use identical terms"
+            "optimizer cannot change supplier terms; baseline and candidate must use "
+            "identical terms"
         )
     effective_supplier_constraints = (
         active_supplier_constraints or supplier_constraints or {}
