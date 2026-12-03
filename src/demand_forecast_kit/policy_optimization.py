@@ -153,7 +153,9 @@ def optimize_replenishment_policy(
         supports_service_level(scenario, baseline_service_level)
         for scenario in evaluation_scenarios
     ):
-        raise ValueError("active baseline target service level is not bracketed by scenario quantiles")
+        raise ValueError(
+            "active baseline target service level is not bracketed by scenario quantiles"
+        )
 
     candidate_count_before_filter = len(candidate_grid)
     candidate_grid = [
