@@ -101,7 +101,9 @@ def run_probe(
         or parsed_url.query
         or parsed_url.fragment
     ):
-        raise ValueError("base_url must be an origin URL without credentials, path, query, or fragment")
+        raise ValueError(
+            "base_url must be an origin URL without credentials, path, query, or fragment"
+        )
     if not path.startswith("/") or "?" in path:
         raise ValueError("path must be an absolute URL path without a query string")
     if not 1 <= concurrency <= 128:
