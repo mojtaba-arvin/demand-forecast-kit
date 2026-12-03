@@ -131,7 +131,7 @@ class OperationalWorker:
         self._artifact_adapter_cache.clear()
 
     def _resolve_selected_adapter(
-        self, selected: dict[str, Any], fallback: ForecastAdapter
+        self, tenant_id: str, selected: dict[str, Any], fallback: ForecastAdapter
     ) -> ForecastAdapter:
         model_id = str(selected["model_id"])
         model_version = selected["model_version"]
@@ -147,7 +147,7 @@ class OperationalWorker:
                 raise LookupError("selected_adapter_not_registered_or_version_mismatch")
             return adapter
 
-        active = self.model_artifact_registry.get_active(model_id)
+        active = self.model_artifact_registry.get_active(tenant_id, model_id)
         if active is None:
             raise LookupError("no_active_model_artifact")
         if model_version is None or active.model_version != str(model_version):
@@ -159,7 +159,7 @@ class OperationalWorker:
         adapter = self._artifact_adapter_cache.get(cache_key)
         if adapter is None:
             payload = self.model_artifact_registry.read_artifact(
-                active.model_id, active.model_version
+                tenant_id, active.model_id, active.model_version
             )
             adapter = loader(payload, active)
             if adapter.model_id != active.model_id or adapter.model_version != active.model_version:
@@ -256,10 +256,10 @@ class OperationalWorker:
         adapter = fallback
         if not selection["used_fallback"] and selected["model_id"] != fallback.model_id:
             try:
-                adapter = self._resolve_selected_adapter(selected, fallback)
+                adapter = self._resolve_selected_adapter(tenant_id, selected, fallback)
                 selection["adapter_fallback"] = False
                 if self.model_artifact_registry is not None:
-                    active = self.model_artifact_registry.get_active(str(selected["model_id"]))
+                    active = self.model_artifact_registry.get_active(tenant_id, str(selected["model_id"]))
                     if active is not None:
                         selection["active_artifact_version"] = active.model_version
                         selection["active_artifact_sha256"] = active.artifact_sha256
@@ -469,6 +469,7 @@ def main() -> None:
     model_registry = ModelArtifactRegistry(
         service.state_dir / "models.sqlite",
         service.state_dir / "model-artifacts",
+        legacy_tenant_id=os.environ.get("DEMAND_FORECAST_LEGACY_MODEL_TENANT_ID"),
     )
     worker = OperationalWorker(service, store, model_artifact_registry=model_registry)
     shutdown_event = threading.Event()
