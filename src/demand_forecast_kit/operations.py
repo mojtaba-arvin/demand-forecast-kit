@@ -495,8 +495,6 @@ class OperationalStore:
             seen.add(sku)
             normalized.append((sku, qty, cost))
         expected = None if expected_at is None else _iso(expected_at)
-        limits = self._validate_retraining_resource_limits(resource_limits)
-        limits_json = json.dumps(limits, sort_keys=True, separators=(",", ":"), allow_nan=False)
         now = _now().isoformat()
         with self._connect() as db:
             warehouse = db.execute(
@@ -1526,6 +1524,8 @@ class OperationalStore:
         tenant = self._tenant(tenant_id)
         if not reason.strip():
             raise ValueError("reason must not be blank")
+        limits = self._validate_retraining_resource_limits(resource_limits)
+        limits_json = json.dumps(limits, sort_keys=True, separators=(",", ":"), allow_nan=False)
         now = _now().isoformat()
         with self._connect() as db:
             warehouse = db.execute(
