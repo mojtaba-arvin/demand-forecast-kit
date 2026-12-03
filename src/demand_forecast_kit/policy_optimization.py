@@ -16,7 +16,7 @@ from demand_forecast_kit.inventory import InventoryScenario, evaluate_inventory_
 from demand_forecast_kit.policy_registry import ReplenishmentPolicyRegistry
 
 
-def _validate_number(value: float, name: str) -> float:
+def _validate_number(value: object, name: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{name} must be a finite positive number")
     normalized = float(value)
