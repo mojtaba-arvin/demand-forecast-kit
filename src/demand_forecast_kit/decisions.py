@@ -17,6 +17,9 @@ class OrderRecommendation:
     inventory_position: float
     target_service_level: float
     unrounded_quantity: float
+    safety_stock_multiplier: float = 1.0
+    supplier_moq: int | None = None
+    pack_size: int = 1
 
 
 def newsvendor_order(
@@ -26,6 +29,8 @@ def newsvendor_order(
     overage_cost: float,
     inventory_position: float,
     pack_size: int = 1,
+    supplier_moq: int | None = None,
+    safety_stock_multiplier: float = 1.0,
 ) -> OrderRecommendation:
     """Return a pack-size-rounded order quantity using the newsvendor critical fractile.
 
@@ -48,6 +53,15 @@ def newsvendor_order(
         raise ValueError("inventory_position must be finite")
     if type(pack_size) is not int or pack_size < 1:
         raise ValueError("pack_size must be a positive integer")
+    if supplier_moq is not None and (type(supplier_moq) is not int or supplier_moq < 1):
+        raise ValueError("supplier_moq must be a positive integer when provided")
+    if (
+        isinstance(safety_stock_multiplier, bool)
+        or not isfinite(safety_stock_multiplier)
+        or safety_stock_multiplier < 0
+        or safety_stock_multiplier > 10
+    ):
+        raise ValueError("safety_stock_multiplier must be finite and between 0 and 10")
     if not lead_time_demand_quantiles:
         raise ValueError("at least one lead-time demand quantile is required")
 
@@ -72,23 +86,41 @@ def newsvendor_order(
     if target_service_level < levels[0] or target_service_level > levels[-1]:
         raise ValueError("quantile curve must bracket the target service level")
 
-    upper_index = bisect_left(levels, target_service_level)
-    if levels[upper_index] == target_service_level:
-        target_stock_level = values[upper_index]
-    else:
-        lower_index = upper_index - 1
-        lower_level, upper_level = levels[lower_index], levels[upper_index]
-        weight = (target_service_level - lower_level) / (upper_level - lower_level)
-        target_stock_level = values[lower_index] + weight * (
-            values[upper_index] - values[lower_index]
+    def interpolate(level: float) -> float:
+        upper = bisect_left(levels, level)
+        if upper >= len(levels):
+            raise ValueError("quantile curve must bracket the requested service level")
+        if levels[upper] == level:
+            return values[upper]
+        lower = upper - 1
+        weight = (level - levels[lower]) / (levels[upper] - levels[lower])
+        return values[lower] + weight * (values[upper] - values[lower])
+
+    target_stock_level = interpolate(target_service_level)
+    if safety_stock_multiplier != 1.0:
+        if target_service_level < 0.5 or levels[0] > 0.5 or levels[-1] < 0.5:
+            raise ValueError(
+                "safety_stock_multiplier requires a target service level >= 0.5 "
+                "and a quantile curve bracketing 0.5"
+            )
+        median_demand = interpolate(0.5)
+        target_stock_level = median_demand + safety_stock_multiplier * (
+            target_stock_level - median_demand
         )
 
     unrounded_quantity = max(0.0, target_stock_level - inventory_position)
-    rounded_quantity = ceil(unrounded_quantity / pack_size) * pack_size if unrounded_quantity else 0
+    if unrounded_quantity:
+        minimum_quantity = max(unrounded_quantity, float(supplier_moq or 0))
+        rounded_quantity = ceil(minimum_quantity / pack_size) * pack_size
+    else:
+        rounded_quantity = 0
     return OrderRecommendation(
         quantity=rounded_quantity,
         target_stock_level=target_stock_level,
         inventory_position=inventory_position,
         target_service_level=target_service_level,
         unrounded_quantity=unrounded_quantity,
+        safety_stock_multiplier=safety_stock_multiplier,
+        supplier_moq=supplier_moq,
+        pack_size=pack_size,
     )
