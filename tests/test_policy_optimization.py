@@ -41,7 +41,7 @@ def _registry(tmp_path: object) -> ReplenishmentPolicyRegistry:
 
 def test_optimizer_registers_deterministic_candidate_without_activation(tmp_path) -> None:
     registry = _registry(tmp_path)
-    scenarios = [_scenario(index) for index in range(40)]
+    scenarios = [_scenario(index) for index in range(60)]
     kwargs = {
         "registry": registry,
         "tenant_id": "tenant-a",
@@ -65,7 +65,7 @@ def test_optimizer_registers_deterministic_candidate_without_activation(tmp_path
     assert first["candidate_policy_version"] == second["candidate_policy_version"]
     assert first["dataset_fingerprint"] == second["dataset_fingerprint"]
     assert first["candidate_count"] == 8
-    assert first["holdout_scenario_count"] == 8
+    assert first["holdout_scenario_count"] == 12
     assert first["activation_performed"] is False
     assert first["activated"] is False
     assert registry.get_active("tenant-a", "service-level").policy_version == "v1"
@@ -81,7 +81,7 @@ def test_optimizer_is_tenant_scoped_and_requires_active_baseline(tmp_path) -> No
             registry,
             tenant_id="tenant-b",
             policy_id="service-level",
-            dated_scenarios=[_scenario(index) for index in range(40)],
+            dated_scenarios=[_scenario(index) for index in range(60)],
             underage_costs=[5.0],
             overage_costs=[1.0],
             pack_sizes=[1],
@@ -95,7 +95,7 @@ def test_optimizer_is_tenant_scoped_and_requires_active_baseline(tmp_path) -> No
 
 def test_optimizer_rejects_naive_timestamps_and_empty_assumptions(tmp_path) -> None:
     registry = _registry(tmp_path)
-    scenarios = [_scenario(index) for index in range(40)]
+    scenarios = [_scenario(index) for index in range(60)]
     naive = list(scenarios)
     naive[0] = (datetime(2026, 1, 1), scenarios[0][1])
     kwargs = {
