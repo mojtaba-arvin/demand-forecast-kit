@@ -1332,8 +1332,8 @@ class OperationalStore:
     def demand_history(
         self, tenant_id: str, warehouse_id: str, sku_id: str, *, limit: int = 365
     ) -> list[dict[str, Any]]:
-        if type(limit) is not int or not 1 <= limit <= 100_000:
-            raise ValueError("limit must be between 1 and 100000")
+        if type(limit) is not int or not 1 <= limit <= 100_001:
+            raise ValueError("limit must be between 1 and 100001")
         with self._connect() as db:
             rows = db.execute(
                 """SELECT observed_at, demand, source FROM demand_observations
