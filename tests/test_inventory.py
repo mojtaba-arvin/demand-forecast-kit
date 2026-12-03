@@ -119,9 +119,7 @@ def test_periodic_review_uses_protection_period_and_supplier_constraints() -> No
         realized_lead_time_demand=7.0,
         inventory_position=0.0,
         lead_time_days=2,
-        protection_period_demand_quantiles={
-            4: {0.1: 4.0, 0.5: 10.0, 0.9: 20.0}
-        },
+        protection_period_demand_quantiles={4: {0.1: 4.0, 0.5: 10.0, 0.9: 20.0}},
         realized_protection_period_demand={4: 18.0},
         supplier_id="supplier-a",
     )
