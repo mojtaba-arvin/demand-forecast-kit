@@ -2043,7 +2043,12 @@ class OperationalStore:
                     (
                         now_text,
                         now_text,
-                        json.dumps(resource_usage or {}, sort_keys=True, separators=(",", ":"), allow_nan=False),
+                        json.dumps(
+                            resource_usage or {},
+                            sort_keys=True,
+                            separators=(",", ":"),
+                            allow_nan=False,
+                        ),
                         now_text,
                         self._tenant(tenant_id),
                         request_id,
@@ -2110,7 +2115,12 @@ class OperationalStore:
                 (
                     "completed" if success else "failed",
                     finished_at,
-                    json.dumps(resource_usage or {}, sort_keys=True, separators=(",", ":"), allow_nan=False),
+                    json.dumps(
+                        resource_usage or {},
+                        sort_keys=True,
+                        separators=(",", ":"),
+                        allow_nan=False,
+                    ),
                     error,
                     finished_at,
                     self._tenant(tenant_id),
