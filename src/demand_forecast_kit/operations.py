@@ -1543,6 +1543,12 @@ class OperationalStore:
             if existing:
                 record = dict(existing)
                 record.pop("claim_token", None)
+                record["resource_limits"] = json.loads(
+                    record.pop("resource_limits_json") or "{}"
+                )
+                record["resource_usage"] = json.loads(
+                    record.pop("resource_usage_json") or "{}"
+                )
                 return record
             request_id = str(uuid4())
             db.execute(
@@ -1569,6 +1575,8 @@ class OperationalStore:
         assert row is not None
         record = dict(row)
         record.pop("claim_token", None)
+        record["resource_limits"] = json.loads(record.pop("resource_limits_json") or "{}")
+        record["resource_usage"] = json.loads(record.pop("resource_usage_json") or "{}")
         return record
 
     def record_policy_outcome(
