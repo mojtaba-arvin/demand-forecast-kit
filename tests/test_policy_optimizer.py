@@ -48,6 +48,7 @@ def test_optimizer_uses_calibration_selects_once_and_never_activates(tmp_path) -
     assert result.report["promotion"]["activated"] is False
     assert result.report["empirical_improvement_claim_allowed"] is False
     assert result.report_sha256 == result.candidate.definition["metadata"]["optimizer_report_sha256"]
+    assert result.candidate.definition["metadata"]["optimizer_report"] == result.report
     assert registry.get_active("tenant-a", "replenishment").policy_version == "baseline"
     assert registry.get_policy("tenant-a", "replenishment", "candidate-1") == result.candidate
     assert result.report["holdout"]["uncertainty"]["bootstrap_samples"] == 200
@@ -87,4 +88,14 @@ def test_optimizer_rejects_unlabelled_evidence_source(tmp_path) -> None:
             registry, tenant_id="tenant-a", policy_id="replenishment",
             policy_version="candidate", calibration_scenarios=(_scenario(1, 3),),
             holdout_scenarios=(_scenario(2, 4),), evidence_source="guess",
+        )
+
+
+def test_observed_evidence_requires_a_traceable_reference(tmp_path) -> None:
+    registry = _registry(tmp_path)
+    with pytest.raises(ValueError, match="evidence_reference"):
+        optimize_replenishment_policy(
+            registry, tenant_id="tenant-a", policy_id="replenishment",
+            policy_version="observed-candidate", calibration_scenarios=(_scenario(1, 3),),
+            holdout_scenarios=(_scenario(2, 4),), evidence_source="observed",
         )
