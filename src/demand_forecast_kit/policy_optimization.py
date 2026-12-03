@@ -56,7 +56,7 @@ def _policy_costs(
             pack_size=pack_size,
             review_period_days=review_period_days,
             safety_stock_multiplier=safety_stock_multiplier,
-            supplier_constraints=effective_supplier_constraints,
+            supplier_constraints=supplier_constraints,
         ).average_cost_per_scenario
         for scenario in scenarios
     )
@@ -265,7 +265,7 @@ def optimize_replenishment_policy(
             pack_size=candidate[2],
             review_period_days=candidate[3],
             safety_stock_multiplier=candidate[4],
-            supplier_constraints=supplier_constraints,
+            supplier_constraints=effective_supplier_constraints,
         )
         scored.append((fmean(costs), candidate))
     selected_score, selected = min(scored, key=lambda item: (item[0], item[1]))
@@ -290,7 +290,7 @@ def optimize_replenishment_policy(
         pack_size=selected[2],
         review_period_days=selected[3],
         safety_stock_multiplier=selected[4],
-        supplier_constraints=supplier_constraints,
+        supplier_constraints=effective_supplier_constraints,
     )
     paired_deltas = [
         candidate_cost - baseline_cost
@@ -405,7 +405,7 @@ def optimize_replenishment_policy(
         "pack_size": selected[2],
         "review_period_days": selected[3],
         "safety_stock_multiplier": selected[4],
-        "supplier_constraints": supplier_constraints or {},
+        "supplier_constraints": effective_supplier_constraints,
         "description": "Evidence-gated candidate; requires explicit operator approval",
         "metadata": {
             "optimizer": report["optimizer"],
