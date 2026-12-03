@@ -210,11 +210,9 @@ class ReplenishmentPolicyRegistry:
             raise ValueError("description must be a non-blank string when provided")
         if not isinstance(definition.get("metadata", {}), dict):
             raise ValueError("metadata must be a JSON object")
-        normalized = {
-            **definition,
-            "schema_version": schema_version,
-            "pack_size": supplier_pack_size,
-        }
+        normalized = {**definition, "pack_size": supplier_pack_size}
+        if "schema_version" in definition or schema_version == 2:
+            normalized["schema_version"] = schema_version
         if schema_version == 2:
             normalized.update(
                 {
