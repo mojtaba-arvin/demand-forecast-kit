@@ -162,15 +162,11 @@ def optimize_replenishment_policy(
         candidate
         for candidate in candidate_grid
         if all(
-            supports_service_level(
-                scenario, candidate[0] / (candidate[0] + candidate[1])
-            )
+            supports_service_level(scenario, candidate[0] / (candidate[0] + candidate[1]))
             for scenario in evaluation_scenarios
         )
     ]
-    candidate_count_outside_quantile_support = (
-        candidate_count_before_filter - len(candidate_grid)
-    )
+    candidate_count_outside_quantile_support = candidate_count_before_filter - len(candidate_grid)
     if not candidate_grid:
         raise ValueError("no candidate target service levels are bracketed by scenario quantiles")
     if len(candidate_grid) > max_candidates:
