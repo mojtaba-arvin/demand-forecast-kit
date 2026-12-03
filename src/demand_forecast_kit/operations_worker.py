@@ -82,18 +82,19 @@ class OperationalWorker:
             value: Any = json.loads(payload)
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ValueError("invalid seasonal-naive candidate artifact") from exc
+        if not isinstance(value, dict):
+            raise ValueError("seasonal-naive candidate artifact identity or schema mismatch")
+        season_length = value.get("season_length")
         if (
-            not isinstance(value, dict)
-            or value.get("schema_version") != 1
+            value.get("schema_version") != 1
             or value.get("model_id") != record.model_id
             or value.get("model_version") != record.model_version
-            or type(value.get("season_length")) is not int
+            or type(season_length) is not int
         ):
             raise ValueError("seasonal-naive candidate artifact identity or schema mismatch")
-        season_length = value["season_length"]
         return TrainedSeasonalNaiveAdapter(
             model_version=record.model_version,
-            season_length=int(season_length),
+            season_length=season_length,
         )
 
     def heartbeat(self, tenant_id: str) -> dict[str, Any]:
