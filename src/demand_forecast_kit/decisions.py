@@ -32,15 +32,16 @@ def newsvendor_order(
     supplier_moq: int | None = None,
     safety_stock_multiplier: float = 1.0,
 ) -> OrderRecommendation:
-    """Return a pack-size-rounded order quantity using the newsvendor critical fractile.
+    """Return a constrained supplier order using a newsvendor critical fractile.
 
-    The input must describe the quantiles of cumulative demand over the
-    replenishment lead time. Summing per-step marginal quantiles is not a
-    statistically valid substitute.
+    The input must describe cumulative demand over the complete protection period
+    (lead time plus review period when periodic review is enabled). Summing
+    per-step marginal quantiles is not a statistically valid substitute.
 
     Inventory position is on-hand stock plus confirmed/on-order stock minus
-    backorders. The raw order is the positive difference between the target
-    base-stock level and this position; the result is then rounded up to a pack.
+    backorders. The safety-stock multiplier scales the target-quantile premium above the
+    median: Q50 + multiplier * (Qtarget - Q50). A positive raw order is raised
+    to supplier MOQ when present, then rounded up to the supplier pack multiple.
     """
     if (
         not isfinite(underage_cost)
