@@ -544,3 +544,62 @@ def test_worker_uses_active_versioned_policy_instead_of_schedule_costs(tmp_path)
     assert decision["policy_definition_sha256"]
     assert run.model_id == "replenishment-policy:service-level-90"
     assert run.model_version == "v2"
+
+
+def test_worker_executes_periodic_review_with_versioned_supplier_terms(tmp_path) -> None:
+    from demand_forecast_kit.policy_registry import ReplenishmentPolicyRegistry
+
+    service = RunService(tmp_path / "state")
+    store = OperationalStore(service.state_dir / "operations.sqlite")
+    store.create_warehouse("tenant-a", "WH-1", "Main", "main")
+    store.record_inventory("tenant-a", "WH-1", "SKU-1", 0)
+    policies = ReplenishmentPolicyRegistry(service.state_dir / "policies.sqlite")
+    policies.register_policy(
+        "tenant-a",
+        "periodic-policy",
+        "v1",
+        {
+            "policy_type": "newsvendor",
+            "underage_cost": 9.0,
+            "overage_cost": 1.0,
+            "pack_size": 6,
+            "review_period_days": 2,
+            "safety_stock_multiplier": 0.5,
+            "supplier_constraints": {
+                "supplier-a": {
+                    "minimum_order_quantity": 17,
+                    "pack_size": 4,
+                    "evidence_reference": "contract://supplier-a/terms-v1",
+                    "source_kind": "contract",
+                }
+            },
+        },
+    )
+    policies.activate(
+        "tenant-a", "periodic-policy", "v1", expected_active_version=None
+    )
+    store.create_schedule(
+        "tenant-a",
+        job_type="replenishment_review",
+        payload={
+            "warehouse_id": "WH-1",
+            "sku_id": "SKU-1",
+            "policy_id": "periodic-policy",
+            "lead_time_days": 2,
+            "protection_period_demand_quantiles": {
+                "4": {"0.1": 5, "0.5": 10, "0.9": 20}
+            },
+            "supplier_id": "supplier-a",
+        },
+        interval_seconds=300,
+        first_run_at=datetime.now(UTC) - timedelta(seconds=1),
+    )
+
+    report = OperationalWorker(service, store, policy_registry=policies).run_once("tenant-a")
+
+    assert report["failed"] == []
+    decision = report["completed"][0]["result"]["decision"]["decision"]
+    assert decision["quantity"] == 24
+    assert decision["review_period_days"] == 2
+    assert decision["protection_period_days"] == 4
+    assert decision["supplier_constraint_evidence_reference"] == "contract://supplier-a/terms-v1"
