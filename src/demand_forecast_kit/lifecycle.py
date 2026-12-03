@@ -169,6 +169,7 @@ class ModelLifecycle:
                         "governed retraining requires a candidate artifact and evaluation report"
                     )
                 self.artifact_registry.register_artifact(
+                    tenant_id,
                     str(request["model_id"]),
                     result.model_version,
                     result.artifact_payload,

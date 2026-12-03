@@ -324,6 +324,7 @@ def test_worker_loads_only_explicitly_activated_model_artifact(tmp_path) -> None
         service.state_dir / "models.sqlite", service.state_dir / "model-artifacts"
     )
     artifacts.register_artifact(
+        "tenant-a",
         "artifact-model",
         "v1",
         b"reviewed-model-bytes",
@@ -332,7 +333,7 @@ def test_worker_loads_only_explicitly_activated_model_artifact(tmp_path) -> None
         validation_mae=0.5,
         validation_sample_count=100,
     )
-    artifacts.activate("artifact-model", "v1", expected_active_version=None)
+    artifacts.activate("tenant-a", "artifact-model", "v1", expected_active_version=None)
     worker = OperationalWorker(service, store, model_artifact_registry=artifacts)
     loads: list[bytes] = []
 
@@ -406,6 +407,7 @@ def test_worker_falls_back_when_selected_artifact_is_not_active(tmp_path) -> Non
         service.state_dir / "models.sqlite", service.state_dir / "model-artifacts"
     )
     artifacts.register_artifact(
+        "tenant-a",
         "inactive-model",
         "v1",
         b"candidate-bytes",

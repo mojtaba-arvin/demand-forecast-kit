@@ -1,8 +1,11 @@
-# Persistent model artifacts and activation
+# Tenant-scoped persistent model artifacts and activation
 
 ModelArtifactRegistry stores opaque model bytes in a SHA-256 content-addressed
-directory and immutable metadata/evaluation references in SQLite. It is a
-single-host persistence primitive, not a distributed serving registry.
+directory and immutable metadata/evaluation references in SQLite. Metadata,
+active pointers and activation history are scoped by `tenant_id`. Identical
+bytes may be physically deduplicated, but every read first requires a matching
+tenant-owned metadata record. The registry is single-host, not a distributed
+serving control plane.
 
 ## Register a candidate
 
@@ -14,6 +17,7 @@ a positive validation sample count:
 
     registry = ModelArtifactRegistry("state/models.sqlite", "state/model-artifacts")
     candidate = registry.register_artifact(
+        "tenant-a",
         "my-forecast-model",
         "2026.11.1",
         model_bytes,
@@ -27,51 +31,64 @@ a positive validation sample count:
 The registry does not assume a serialization format and never unpickles or
 executes stored bytes. The application must provide a reviewed loader for its
 own media type. Model bytes and evaluation reports are verified against their
-SHA-256 digests every time they are read. Keep the SQLite database and artifact
-directory on durable storage and back them up together.
+SHA-256 digests every time they are read.
 
 ## Explicit activation and rollback
 
-Activation is an explicit operator/application decision, not a side effect of
-successful training. Supply the version expected to be active to prevent a
-stale controller from overwriting a newer decision:
+Activation is tenant-scoped and requires the version expected to be active:
 
-    registry.activate("my-forecast-model", "2026.11.1", expected_active_version=None)
+    registry.activate(
+        "tenant-a", "my-forecast-model", "2026.11.1",
+        expected_active_version=None,
+    )
     registry.rollback(
-        "my-forecast-model", "2026.10.4",
+        "tenant-a", "my-forecast-model", "2026.10.4",
         expected_active_version="2026.11.1",
     )
 
 Rollback names its target version; the registry does not guess which version
-should be restored. Both operations append immutable history. A candidate must
-already be registered, and its artifact/evaluation evidence remains available
-after process restart. Activation state is not automatically wired into the
-forecast worker: deployments must deliberately resolve the active version and
-load it with their reviewed adapter factory. The default worker therefore
-continues to use its existing deterministic fallback until that integration
-and its deployment-specific tests are implemented.
+should be restored. Both operations append immutable history. The same
+model_id/model_version may exist independently in two tenants, with separate
+metadata and active pointers. Cross-tenant reads, listings, activation and
+rollback resolve as not found.
+
+## Legacy registry migration
+
+The previous schema did not record tenant ownership. It is unsafe to guess
+which tenant owns those global records. When legacy rows are present, registry
+startup therefore requires an explicit mapping:
+
+    DEMAND_FORECAST_LEGACY_MODEL_TENANT_ID=tenant-a
+
+The worker CLI passes this value to the registry migration. All pre-existing
+artifact records, active pointers and activation history are migrated into
+that one named tenant inside a SQLite transaction. The old tables are retained
+as `*_legacy_v1` rollback copies and are never queried by the application.
+Do not map shared legacy state to multiple tenants. If the original owner is
+unknown, stop deployment and resolve ownership before migration; do not expose
+the registry to untrusted tenants. Back up the SQLite database and artifact
+directory together before upgrading.
 
 ## Boundaries
 
 - SQLite and the local artifact directory are single-host components.
-- This is not a multi-host consensus or distributed rollout service.
 - Evaluation metrics are provenance supplied by the registering caller; the
   registry validates their shape, not the statistical validity of the experiment.
 - No model is automatically activated because its validation MAE is lower.
-
+- Model bytes and evaluation reports are not directly addressable without a
+  tenant-scoped metadata lookup and digest verification.
 
 ## Worker integration
 
-The operational worker accepts an optional `ModelArtifactRegistry` and an
-explicit application-supplied loader registry keyed by media type. When
-artifact-registry mode is enabled, a selected non-baseline model is usable only
-when its exact version is the active registry version and a loader is registered
-for its media type. The loader receives digest-verified opaque bytes and
-immutable metadata; its returned adapter identity is checked before use.
+The operational worker resolves selected model versions and active pointers
+within the current tenant. In registry mode, a selected non-baseline model is
+usable only when its exact version is active for that tenant and a reviewed
+loader is registered for its media type. The loader receives digest-verified
+opaque bytes and tenant-owned immutable metadata; its returned adapter identity
+is checked before use.
 
 Missing active versions, missing loaders, digest/read failures, loader errors,
 and adapter identity mismatches preserve the deterministic seasonal-naive
-fallback. Loaded adapters are cached by immutable artifact digest, so activation
-and rollback resolve the corresponding version without mutating an existing
-adapter. Loader code is registered by the application; artifact metadata never
-selects or imports executable code. The CLI does not dynamically import plugins.
+fallback. Loaded adapters are cached by immutable artifact digest and tenant
+identity. Loader code is registered by the application; artifact metadata
+never selects or imports executable code.
