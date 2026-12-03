@@ -148,3 +148,104 @@ def test_observed_scenarios_require_traceable_evidence_reference(tmp_path) -> No
             source_kind="observed",
             source_assumptions=["Owner-verified observed inventory records"],
         )
+
+
+def test_optimizer_models_periodic_review_and_supplier_constraints(tmp_path) -> None:
+    registry = ReplenishmentPolicyRegistry(tmp_path / "periodic-policies.sqlite")
+    baseline = {
+        "policy_type": "newsvendor",
+        "underage_cost": 9.0,
+        "overage_cost": 1.0,
+        "pack_size": 6,
+        "supplier_pack_size": 6,
+        "supplier_moq": 12,
+        "supplier_constraint_reference": "vendor-contract:v1",
+        "review_period_days": 7,
+        "safety_stock_multiplier": 1.0,
+    }
+    registry.register_policy("tenant-a", "periodic", "v1", baseline)
+    registry.activate("tenant-a", "periodic", "v1", expected_active_version=None)
+    scenarios = [
+        (
+            datetime(2026, 1, 1, tzinfo=UTC) + timedelta(days=index),
+            InventoryScenario(
+                scenario_id=f"periodic-{index:03d}",
+                lead_time_demand_quantiles={0.1: 10.0, 0.5: 20.0, 0.9: 40.0},
+                realized_lead_time_demand=float(15 + index % 10),
+                inventory_position=8.0,
+                lead_time_days=3,
+                protection_period_days=10,
+            ),
+        )
+        for index in range(60)
+    ]
+    report = optimize_replenishment_policy(
+        registry,
+        tenant_id="tenant-a",
+        policy_id="periodic",
+        dated_scenarios=scenarios,
+        underage_costs=[9.0],
+        overage_costs=[1.0],
+        pack_sizes=None,
+        supplier_pack_sizes=[6],
+        supplier_moqs=[12, 18],
+        supplier_constraint_reference="vendor-contract:v1",
+        review_period_days_values=[7],
+        safety_stock_multipliers=[0.5, 1.0],
+        holding_cost_per_unit=1.0,
+        shortage_cost_per_unit=5.0,
+        seed=7,
+        max_candidates=10,
+        bootstrap_samples=200,
+        source_kind="simulated",
+        source_assumptions=["Demand quantiles cover lead time plus the seven-day review period"],
+    )
+    assert report["schema_version"] == 2
+    assert report["candidate_parameters"]["review_period_days"] == 7
+    assert report["candidate_parameters"]["supplier_pack_size"] == 6
+    assert report["candidate_parameters"]["supplier_moq"] in {12, 18}
+    assert report["candidate_count"] == 4
+    assert report["candidate_count_infeasible_constraints"] == 0
+    candidate = registry.get_policy("tenant-a", "periodic", report["candidate_policy_version"])
+    assert candidate.definition["supplier_pack_size"] == 6
+    assert candidate.definition["supplier_constraint_reference"] == "vendor-contract:v1"
+    assert candidate.definition["review_period_days"] == 7
+
+
+def test_optimizer_rejects_infeasible_review_period_search_and_missing_supplier_evidence(
+    tmp_path,
+) -> None:
+    registry = _registry(tmp_path)
+    scenarios = [_scenario(index) for index in range(60)]
+    with pytest.raises(ValueError, match="protection-period"):
+        optimize_replenishment_policy(
+            registry,
+            tenant_id="tenant-a",
+            policy_id="service-level",
+            dated_scenarios=scenarios,
+            underage_costs=[9.0],
+            overage_costs=[1.0],
+            pack_sizes=[1],
+            review_period_days_values=[7],
+            holding_cost_per_unit=1.0,
+            shortage_cost_per_unit=5.0,
+            seed=1,
+            source_kind="simulated",
+            source_assumptions=["Review-period demand is not supplied"],
+        )
+    with pytest.raises(ValueError, match="supplier_constraint_reference"):
+        optimize_replenishment_policy(
+            registry,
+            tenant_id="tenant-a",
+            policy_id="service-level",
+            dated_scenarios=scenarios,
+            underage_costs=[9.0],
+            overage_costs=[1.0],
+            pack_sizes=None,
+            supplier_pack_sizes=[6],
+            holding_cost_per_unit=1.0,
+            shortage_cost_per_unit=5.0,
+            seed=1,
+            source_kind="simulated",
+            source_assumptions=["Supplier pack evidence omitted"],
+        )
