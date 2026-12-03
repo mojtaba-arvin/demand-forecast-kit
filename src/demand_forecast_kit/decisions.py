@@ -115,9 +115,7 @@ def newsvendor_order(
     unrounded_quantity = max(0.0, target_stock_level - inventory_position)
     effective_pack_size = lcm(pack_size, supplier_pack_size)
     minimum_adjusted_quantity = (
-        max(unrounded_quantity, float(minimum_order_quantity))
-        if unrounded_quantity > 0
-        else 0.0
+        max(unrounded_quantity, float(minimum_order_quantity)) if unrounded_quantity > 0 else 0.0
     )
     rounded_quantity = (
         ceil(minimum_adjusted_quantity / effective_pack_size) * effective_pack_size
