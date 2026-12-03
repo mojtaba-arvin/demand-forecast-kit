@@ -277,7 +277,6 @@ def test_retraining_history_limit_is_enforced_before_trainer_runs(tmp_path) -> N
         model_id="model-a",
         model_version="v1",
         reason="drift",
-        resource_limits={"max_history_rows": 2},
     )
     called = False
 
@@ -287,7 +286,7 @@ def test_retraining_history_limit_is_enforced_before_trainer_runs(tmp_path) -> N
         context.checkpoint()
         return TrainingResult("v2", 0.5, 1)
 
-    lifecycle = ModelLifecycle(store)
+    lifecycle = ModelLifecycle(store, resource_limits={"max_history_rows": 2})
     lifecycle.register_trainer("model-a", trainer, supports_context=True)
     with pytest.raises(TrainingBudgetExceededError, match="history-row"):
         lifecycle.process_retraining_request("tenant-a", request["request_id"])
