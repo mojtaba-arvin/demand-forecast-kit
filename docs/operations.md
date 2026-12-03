@@ -669,3 +669,16 @@ The built-in seasonal-naive trainer checks cancellation and budgets during
 each calibration/holdout validation step. Custom trainers are trusted code and
 must implement the same checkpoint discipline before declaring
 `supports_context=True`.
+
+Worker-level ceilings can be set with:
+
+- `DEMAND_FORECAST_RETRAINING_MAX_HISTORY_ROWS` (default `2048`, hard cap `2048`)
+- `DEMAND_FORECAST_RETRAINING_MAX_WALL_SECONDS` (default `300`)
+- `DEMAND_FORECAST_RETRAINING_MAX_CPU_SECONDS` (default `120`)
+- `DEMAND_FORECAST_RETRAINING_MAX_MEMORY_BYTES` (unset by default)
+
+Worker-level values are ceilings: the effective limit is the stricter of the
+worker setting and the request's persisted limit. A configured memory ceiling
+is accepted only when the container cgroup already enforces a limit no greater
+than the requested value; unsupported runtimes fail the training request
+before the trainer runs.
