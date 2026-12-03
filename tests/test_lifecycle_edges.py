@@ -353,3 +353,64 @@ def test_hard_memory_budget_fails_closed_without_enforceable_cgroup(monkeypatch)
             max_cpu_seconds=1.0,
             max_memory_bytes=16 * 1024 * 1024,
         )
+
+
+def test_stale_claim_recovery_cancels_pending_request(tmp_path) -> None:
+    store = _store_with_warehouse(tmp_path)
+    request = store.queue_retraining(
+        "tenant-a",
+        warehouse_id="WH-1",
+        sku_id="SKU-1",
+        model_id="model-a",
+        model_version="v1",
+        reason="drift",
+    )
+    claim = store.claim_retraining("tenant-a", request["request_id"])
+    store.cancel_retraining("tenant-a", request["request_id"])
+    recovered = store.recover_stale_retraining(
+        "tenant-a",
+        stale_after_seconds=1,
+        now=datetime.now(UTC) + timedelta(days=1),
+    )
+    assert recovered == 1
+    assert store.list_retraining_requests("tenant-a")[0]["status"] == "cancelled"
+    with pytest.raises(ValueError, match="stale"):
+        store.finish_retraining(
+            "tenant-a",
+            request["request_id"],
+            success=False,
+            claim_token=claim["claim_token"],
+        )
+
+
+def test_stale_finalization_requeues_idempotently(tmp_path) -> None:
+    store = _store_with_warehouse(tmp_path)
+    request = store.queue_retraining(
+        "tenant-a",
+        warehouse_id="WH-1",
+        sku_id="SKU-1",
+        model_id="model-a",
+        model_version="v1",
+        reason="drift",
+    )
+    first_claim = store.claim_retraining("tenant-a", request["request_id"])
+    assert store.begin_retraining_finalization(
+        "tenant-a", request["request_id"], claim_token=first_claim["claim_token"]
+    )
+    assert store.recover_stale_retraining(
+        "tenant-a",
+        stale_after_seconds=1,
+        now=datetime.now(UTC) + timedelta(days=1),
+    ) == 1
+    second_claim = store.claim_retraining("tenant-a", request["request_id"])
+    assert second_claim["claim_token"] != first_claim["claim_token"]
+    assert store.begin_retraining_finalization(
+        "tenant-a", request["request_id"], claim_token=second_claim["claim_token"]
+    )
+    finished = store.finish_retraining(
+        "tenant-a",
+        request["request_id"],
+        success=True,
+        claim_token=second_claim["claim_token"],
+    )
+    assert finished["status"] == "completed"
