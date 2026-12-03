@@ -248,6 +248,12 @@ class ModelLifecycle:
         request = next((item for item in requests if item["request_id"] == request_id), None)
         if request is None:
             raise KeyError("retraining request not found")
+        if request["status"] != "queued":
+            return {
+                "status": str(request["status"]),
+                "request_id": request_id,
+                "model_id": str(request["model_id"]),
+            }
         model_id = str(request["model_id"])
         trainer = self.trainers.get(model_id)
         if trainer is None:
@@ -316,7 +322,10 @@ class ModelLifecycle:
             if not math.isfinite(result.baseline_mae) or result.baseline_mae < 0:
                 raise ValueError("baseline_mae must be finite and non-negative")
             if not self.store.begin_retraining_finalization(
-                tenant_id, request_id, claim_token=claim_token
+                tenant_id,
+                request_id,
+                claim_token=claim_token,
+                resource_usage=context.resource_usage(),
             ):
                 return {
                     "status": "cancelled",
