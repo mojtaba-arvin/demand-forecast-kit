@@ -189,7 +189,7 @@ def test_optimizer_models_periodic_review_and_supplier_constraints(tmp_path) -> 
         pack_sizes=None,
         supplier_pack_sizes=[6],
         supplier_moqs=[12, 18],
-        supplier_constraint_reference="vendor-contract:v1",
+        supplier_constraint_reference="assumption:vendor-contract:v1",
         review_period_days_values=[7],
         safety_stock_multipliers=[0.5, 1.0],
         holding_cost_per_unit=1.0,
@@ -198,7 +198,7 @@ def test_optimizer_models_periodic_review_and_supplier_constraints(tmp_path) -> 
         max_candidates=10,
         bootstrap_samples=200,
         source_kind="simulated",
-        source_assumptions=["Demand quantiles cover lead time plus the seven-day review period"],
+        source_assumptions=["Demand quantiles cover lead time plus the seven-day review period", "Supplier MOQ and pack size are simulated assumptions"],
     )
     assert report["schema_version"] == 2
     assert report["candidate_parameters"]["review_period_days"] == 7
@@ -208,7 +208,7 @@ def test_optimizer_models_periodic_review_and_supplier_constraints(tmp_path) -> 
     assert report["candidate_count_infeasible_constraints"] == 0
     candidate = registry.get_policy("tenant-a", "periodic", report["candidate_policy_version"])
     assert candidate.definition["supplier_pack_size"] == 6
-    assert candidate.definition["supplier_constraint_reference"] == "vendor-contract:v1"
+    assert candidate.definition["supplier_constraint_reference"] == "assumption:vendor-contract:v1"
     assert candidate.definition["review_period_days"] == 7
 
 
