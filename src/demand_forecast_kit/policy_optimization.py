@@ -123,27 +123,110 @@ def optimize_replenishment_policy(
     baseline = active.definition
     baseline_underage = _validate_number(baseline["underage_cost"], "baseline underage_cost")
     baseline_overage = _validate_number(baseline["overage_cost"], "baseline overage_cost")
-    baseline_pack_size = baseline["pack_size"]
+    baseline_pack_size = baseline.get("supplier_pack_size", baseline["pack_size"])
+    baseline_review_period = baseline.get("review_period_days", 0)
+    baseline_safety_multiplier = float(baseline.get("safety_stock_multiplier", 1.0))
+    baseline_supplier_moq = baseline.get("supplier_moq")
+    baseline_supplier_reference = baseline.get("supplier_constraint_reference")
+    explicit_supplier_pack = supplier_pack_sizes is not None or "supplier_pack_size" in baseline
+    supplier_reference = supplier_constraint_reference or baseline_supplier_reference
 
     holding = float(holding_cost_per_unit)
     shortage = float(shortage_cost_per_unit)
     if not isfinite(holding) or holding < 0 or not isfinite(shortage) or shortage < 0:
         raise ValueError("realized holding and shortage costs must be finite and non-negative")
     if type(baseline_pack_size) is not int or baseline_pack_size < 1:
-        raise ValueError("active baseline pack_size is invalid")
+        raise ValueError("active baseline supplier pack size is invalid")
+    if type(baseline_review_period) is not int or not 0 <= baseline_review_period <= 365:
+        raise ValueError("active baseline review_period_days is invalid")
+    if baseline_supplier_moq is not None and (
+        type(baseline_supplier_moq) is not int or baseline_supplier_moq < 1
+    ):
+        raise ValueError("active baseline supplier_moq is invalid")
+    if (
+        not isfinite(baseline_safety_multiplier)
+        or not 0 <= baseline_safety_multiplier <= 10
+    ):
+        raise ValueError("active baseline safety_stock_multiplier is invalid")
 
-    candidate_grid: list[tuple[float, float, int]] = []
-    for underage, overage, pack_size in itertools.product(
-        underage_costs, overage_costs, pack_sizes
+    pack_values = (
+        supplier_pack_sizes
+        if supplier_pack_sizes is not None
+        else pack_sizes
+        if pack_sizes is not None
+        else (baseline_pack_size,)
+    )
+    review_values = (
+        review_period_days_values
+        if review_period_days_values is not None
+        else (baseline_review_period,)
+    )
+    safety_values = (
+        safety_stock_multipliers
+        if safety_stock_multipliers is not None
+        else (baseline_safety_multiplier,)
+    )
+    moq_values = supplier_moqs if supplier_moqs is not None else (baseline_supplier_moq,)
+    if not pack_values or not review_values or not safety_values or not moq_values:
+        raise ValueError("candidate search dimensions must not be empty")
+    normalized_packs: list[int] = []
+    for pack_size in pack_values:
+        if type(pack_size) is not int or pack_size < 1:
+            raise ValueError("supplier pack sizes must contain positive integers")
+        normalized_packs.append(pack_size)
+    normalized_reviews: list[int] = []
+    for review_days in review_values:
+        if type(review_days) is not int or not 0 <= review_days <= 365:
+            raise ValueError("review_period_days values must be integers between 0 and 365")
+        normalized_reviews.append(review_days)
+    normalized_safety: list[float] = []
+    for multiplier in safety_values:
+        if (
+            isinstance(multiplier, bool)
+            or not isinstance(multiplier, (int, float))
+            or not isfinite(float(multiplier))
+            or not 0 <= float(multiplier) <= 10
+        ):
+            raise ValueError("safety_stock_multipliers must be finite and between 0 and 10")
+        normalized_safety.append(float(multiplier))
+    normalized_moqs: list[int | None] = []
+    for moq in moq_values:
+        if moq is not None and (type(moq) is not int or moq < 1):
+            raise ValueError("supplier_moqs must contain positive integers or None")
+        normalized_moqs.append(moq)
+    if (
+        any(moq is not None for moq in normalized_moqs)
+        or (explicit_supplier_pack and any(pack > 1 for pack in normalized_packs))
+    ) and (supplier_reference is None or not supplier_reference.strip()):
+        raise ValueError("supplier constraints require an explicit supplier_constraint_reference")
+
+    candidate_grid: list[tuple[float, float, int, int, float, int | None]] = []
+    for underage, overage, pack_size, review_days, safety_multiplier, moq in itertools.product(
+        underage_costs,
+        overage_costs,
+        normalized_packs,
+        normalized_reviews,
+        normalized_safety,
+        normalized_moqs,
     ):
         normalized_underage = _validate_number(underage, "underage_cost")
         normalized_overage = _validate_number(overage, "overage_cost")
-        if type(pack_size) is not int or pack_size < 1:
-            raise ValueError("pack_sizes must contain positive integers")
-        candidate_grid.append((normalized_underage, normalized_overage, pack_size))
+        candidate_grid.append(
+            (
+                normalized_underage,
+                normalized_overage,
+                pack_size,
+                review_days,
+                safety_multiplier,
+                moq,
+            )
+        )
     if not candidate_grid:
         raise ValueError("candidate search space must not be empty")
-    candidate_grid = sorted(set(candidate_grid))
+    candidate_grid = sorted(
+        set(candidate_grid),
+        key=lambda item: (*item[:5], -1 if item[5] is None else item[5]),
+    )
 
     count = len(scenarios)
     calibration_start = int(count * 0.60)
