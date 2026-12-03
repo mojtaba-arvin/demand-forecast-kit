@@ -1854,8 +1854,8 @@ class OperationalStore:
             raise ValueError(f"unsupported retraining resource limits: {sorted(unknown)}")
         normalized.update(limits)
         rows = normalized["max_history_rows"]
-        if type(rows) is not int or not 1 <= rows <= 100_000:
-            raise ValueError("max_history_rows must be between 1 and 100000")
+        if type(rows) is not int or not 1 <= rows <= 2048:
+            raise ValueError("max_history_rows must be between 1 and 2048")
         for field in ("max_wall_seconds", "max_cpu_seconds"):
             value = normalized[field]
             if isinstance(value, bool) or not isinstance(value, (int, float)):
