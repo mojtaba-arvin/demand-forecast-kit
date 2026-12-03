@@ -51,7 +51,9 @@ def test_worker_trains_and_registers_tenant_scoped_candidate_without_activation(
     assert record.validation_sample_count == 14
     assert record.validation_mae == result["baseline_mae"]
     assert registry.get_active("tenant-a", "seasonal-naive") is None
-    evaluation = json.loads(registry.read_evaluation_report("tenant-a", "seasonal-naive", record.model_version))
+    evaluation = json.loads(
+        registry.read_evaluation_report("tenant-a", "seasonal-naive", record.model_version)
+    )
     assert evaluation["holdout_used_for_selection"] is False
     assert evaluation["holdout_sample_count"] == 14
     assert evaluation["dataset_fingerprint"] == record.metadata["dataset_fingerprint"]
