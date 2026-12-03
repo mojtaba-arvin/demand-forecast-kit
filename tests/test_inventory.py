@@ -110,3 +110,59 @@ def test_empty_scenarios_are_rejected() -> None:
             holding_cost_per_unit=0,
             shortage_cost_per_unit=1,
         )
+
+
+def test_periodic_review_requires_matching_protection_period_and_applies_supplier_constraints() -> None:
+    scenario = InventoryScenario(
+        scenario_id="periodic-review",
+        lead_time_demand_quantiles={0.1: 10.0, 0.5: 20.0, 0.9: 40.0},
+        realized_lead_time_demand=24.0,
+        inventory_position=8.0,
+        lead_time_days=3,
+        protection_period_days=10,
+    )
+    report = evaluate_inventory_policy(
+        [scenario],
+        underage_cost=9.0,
+        overage_cost=1.0,
+        holding_cost_per_unit=1.0,
+        shortage_cost_per_unit=5.0,
+        pack_size=6,
+        supplier_moq=18,
+        safety_stock_multiplier=0.5,
+        review_period_days=7,
+    )
+    decision = report.scenarios[0]
+    assert decision.recommendation.target_stock_level == pytest.approx(30.0)
+    assert decision.recommendation.quantity == 24
+    assert decision.review_period_days == 7
+    assert decision.protection_period_days == 10
+
+
+def test_periodic_review_rejects_missing_or_contradictory_horizon() -> None:
+    with pytest.raises(ValueError, match="protection_period_days"):
+        evaluate_inventory_policy(
+            [_scenario("missing-horizon", actual=10)],
+            underage_cost=9.0,
+            overage_cost=1.0,
+            holding_cost_per_unit=1.0,
+            shortage_cost_per_unit=5.0,
+            review_period_days=7,
+        )
+    mismatched = InventoryScenario(
+        scenario_id="mismatched-horizon",
+        lead_time_demand_quantiles={0.1: 5.0, 0.5: 10.0, 0.9: 15.0},
+        realized_lead_time_demand=10.0,
+        inventory_position=0.0,
+        lead_time_days=3,
+        protection_period_days=9,
+    )
+    with pytest.raises(ValueError, match="protection_period_days"):
+        evaluate_inventory_policy(
+            [mismatched],
+            underage_cost=9.0,
+            overage_cost=1.0,
+            holding_cost_per_unit=1.0,
+            shortage_cost_per_unit=5.0,
+            review_period_days=7,
+        )
