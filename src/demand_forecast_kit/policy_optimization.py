@@ -84,6 +84,7 @@ def optimize_replenishment_policy(
     supplier_moqs: Sequence[int | None] | None = None,
     supplier_pack_sizes: Sequence[int] | None = None,
     supplier_constraint_reference: str | None = None,
+    supplier_constraint_source_kind: str | None = None,
 ) -> dict[str, Any]:
     """Tune a bounded newsvendor grid on calibration data and score untouched holdout.
 
@@ -201,17 +202,22 @@ def optimize_replenishment_policy(
     has_explicit_supplier_constraints = any(
         moq is not None for moq in normalized_moqs
     ) or (explicit_supplier_pack and any(pack > 1 for pack in normalized_packs))
+    normalized_supplier_source = supplier_constraint_source_kind or (
+        "assumed" if source_kind == "simulated" else "observed"
+    )
+    if normalized_supplier_source not in {"observed", "assumed"}:
+        raise ValueError("supplier_constraint_source_kind must be observed or assumed")
     if has_explicit_supplier_constraints and (
         supplier_reference is None or not supplier_reference.strip()
     ):
         raise ValueError("supplier constraints require an explicit supplier_constraint_reference")
     if (
         has_explicit_supplier_constraints
-        and source_kind == "simulated"
+        and normalized_supplier_source == "assumed"
         and not str(supplier_reference).startswith("assumption:")
     ):
         raise ValueError(
-            "simulated supplier constraints require an assumption: supplier_constraint_reference"
+            "assumed supplier constraints require an assumption: supplier_constraint_reference"
         )
 
     candidate_grid: list[tuple[float, float, int, int, float, int | None]] = []
@@ -485,6 +491,7 @@ def optimize_replenishment_policy(
             "source_kind": source_kind,
             "evidence_reference": evidence_reference,
             "supplier_constraint_reference": supplier_reference,
+            "supplier_constraint_source_kind": normalized_supplier_source,
             "holdout_cost_delta_candidate_minus_baseline": report[
                 "holdout_cost_delta_candidate_minus_baseline"
             ],
