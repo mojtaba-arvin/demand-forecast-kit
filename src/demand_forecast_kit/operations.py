@@ -177,6 +177,14 @@ class OperationalStore:
                     reason TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN
                       ('queued','claimed','completed','failed')),
                     claim_token TEXT,
+                    cancel_requested_at TEXT,
+                    cancelled_at TEXT,
+                    finalizing_at TEXT,
+                    started_at TEXT,
+                    finished_at TEXT,
+                    resource_limits_json TEXT NOT NULL DEFAULT '{}',
+                    resource_usage_json TEXT NOT NULL DEFAULT '{}',
+                    last_error TEXT,
                     created_at TEXT NOT NULL, updated_at TEXT NOT NULL
                 );
                 CREATE UNIQUE INDEX IF NOT EXISTS one_active_retraining_request
@@ -231,6 +239,20 @@ class OperationalStore:
             }
             if "claim_token" not in retraining_columns:
                 db.execute("ALTER TABLE retraining_requests ADD COLUMN claim_token TEXT")
+            for column, sql_type in (
+                ("cancel_requested_at", "TEXT"),
+                ("cancelled_at", "TEXT"),
+                ("finalizing_at", "TEXT"),
+                ("started_at", "TEXT"),
+                ("finished_at", "TEXT"),
+                ("resource_limits_json", "TEXT NOT NULL DEFAULT '{}'"),
+                ("resource_usage_json", "TEXT NOT NULL DEFAULT '{}'"),
+                ("last_error", "TEXT"),
+            ):
+                if column not in retraining_columns:
+                    db.execute(
+                        f"ALTER TABLE retraining_requests ADD COLUMN {column} {sql_type}"
+                    )
             schedule_columns = {
                 str(row["name"]) for row in db.execute("PRAGMA table_info(scheduled_jobs)")
             }
@@ -473,6 +495,8 @@ class OperationalStore:
             seen.add(sku)
             normalized.append((sku, qty, cost))
         expected = None if expected_at is None else _iso(expected_at)
+        limits = self._validate_retraining_resource_limits(resource_limits)
+        limits_json = json.dumps(limits, sort_keys=True, separators=(",", ":"), allow_nan=False)
         now = _now().isoformat()
         with self._connect() as db:
             warehouse = db.execute(
@@ -1497,6 +1521,7 @@ class OperationalStore:
         model_id: str,
         model_version: str,
         reason: str,
+        resource_limits: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         tenant = self._tenant(tenant_id)
         if not reason.strip():
@@ -1523,8 +1548,8 @@ class OperationalStore:
             db.execute(
                 """INSERT INTO retraining_requests
                    (request_id, tenant_id, warehouse_id, sku_id, model_id, model_version,
-                    reason, status, created_at, updated_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?)""",
+                    reason, status, resource_limits_json, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?)""",
                 (
                     request_id,
                     tenant,
@@ -1533,6 +1558,7 @@ class OperationalStore:
                     model_id,
                     model_version,
                     reason,
+                    limits_json,
                     now,
                     now,
                 ),
@@ -1704,12 +1730,27 @@ class OperationalStore:
         with self._connect() as db:
             rows = db.execute(
                 """SELECT request_id, tenant_id, warehouse_id, sku_id, model_id,
-                          model_version, reason, status, created_at, updated_at
+                          model_version, reason,
+                          CASE
+                            WHEN cancelled_at IS NOT NULL THEN 'cancelled'
+                            WHEN cancel_requested_at IS NOT NULL AND finalizing_at IS NULL
+                              THEN 'cancel_requested'
+                            ELSE status
+                          END AS status,
+                          cancel_requested_at, finalizing_at, started_at, finished_at,
+                          resource_limits_json, resource_usage_json, last_error,
+                          created_at, updated_at
                    FROM retraining_requests WHERE tenant_id=?
                    ORDER BY created_at DESC LIMIT ?""",
                 (self._tenant(tenant_id), limit),
             ).fetchall()
-        return [dict(row) for row in rows]
+        records: list[dict[str, Any]] = []
+        for row in rows:
+            record = dict(row)
+            record["resource_limits"] = json.loads(record.pop("resource_limits_json") or "{}")
+            record["resource_usage"] = json.loads(record.pop("resource_usage_json") or "{}")
+            records.append(record)
+        return records
 
     def rank_models(
         self,
@@ -1766,13 +1807,144 @@ class OperationalStore:
         if current.tzinfo is None:
             raise ValueError("now must include timezone information")
         cutoff = (current.astimezone(UTC) - timedelta(seconds=stale_after_seconds)).isoformat()
+        now_text = current.astimezone(UTC).isoformat()
+        with self._connect() as db:
+            cancelled = db.execute(
+                """UPDATE retraining_requests
+                   SET status='failed', cancelled_at=?, finished_at=?, claim_token=NULL,
+                       updated_at=?, last_error='cancelled after worker lease expired'
+                   WHERE tenant_id=? AND status='claimed' AND cancel_requested_at IS NOT NULL
+                     AND updated_at<=?""",
+                (now_text, now_text, now_text, self._tenant(tenant_id), cutoff),
+            ).rowcount
+            requeued = db.execute(
+                """UPDATE retraining_requests
+                   SET status='queued', claim_token=NULL, finalizing_at=NULL,
+                       started_at=NULL, updated_at=?
+                   WHERE tenant_id=? AND status='claimed' AND cancel_requested_at IS NULL
+                     AND updated_at<=?""",
+                (now_text, self._tenant(tenant_id), cutoff),
+            ).rowcount
+        return cancelled + requeued
+
+    @staticmethod
+    def _validate_retraining_resource_limits(
+        limits: dict[str, Any] | None,
+    ) -> dict[str, Any]:
+        normalized: dict[str, Any] = {
+            "max_history_rows": 2048,
+            "max_wall_seconds": 300.0,
+            "max_cpu_seconds": 120.0,
+            "max_memory_bytes": None,
+        }
+        if limits is None:
+            return normalized
+        if not isinstance(limits, dict):
+            raise ValueError("resource_limits must be an object")
+        unknown = set(limits) - set(normalized)
+        if unknown:
+            raise ValueError(f"unsupported retraining resource limits: {sorted(unknown)}")
+        normalized.update(limits)
+        rows = normalized["max_history_rows"]
+        if type(rows) is not int or not 1 <= rows <= 100_000:
+            raise ValueError("max_history_rows must be between 1 and 100000")
+        for field in ("max_wall_seconds", "max_cpu_seconds"):
+            value = normalized[field]
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise ValueError(f"{field} must be finite and positive")
+            if not isfinite(float(value)) or float(value) <= 0 or float(value) > 3600:
+                raise ValueError(f"{field} must be finite and between 0 and 3600")
+            normalized[field] = float(value)
+        memory = normalized["max_memory_bytes"]
+        if memory is not None and (type(memory) is not int or memory < 1_048_576):
+            raise ValueError("max_memory_bytes must be at least 1048576 when configured")
+        return normalized
+
+    def cancel_retraining(self, tenant_id: str, request_id: str) -> dict[str, Any]:
+        """Cancel queued work immediately or request cooperative cancellation of a claim."""
+        now = _now().isoformat()
+        tenant = self._tenant(tenant_id)
+        with self._connect() as db:
+            row = db.execute(
+                """SELECT status, cancel_requested_at, cancelled_at, finalizing_at
+                   FROM retraining_requests WHERE tenant_id=? AND request_id=?""",
+                (tenant, request_id),
+            ).fetchone()
+            if row is None:
+                raise KeyError("retraining request not found")
+            if row["cancelled_at"] is not None:
+                return {"request_id": request_id, "status": "cancelled"}
+            if row["status"] in {"completed", "failed"}:
+                return {"request_id": request_id, "status": str(row["status"])}
+            if row["finalizing_at"] is not None:
+                return {"request_id": request_id, "status": "too_late"}
+            if row["status"] == "queued":
+                db.execute(
+                    """UPDATE retraining_requests
+                       SET status='failed', cancel_requested_at=?, cancelled_at=?,
+                           finished_at=?, claim_token=NULL, last_error='cancelled', updated_at=?
+                       WHERE tenant_id=? AND request_id=? AND status='queued'""",
+                    (now, now, now, now, tenant, request_id),
+                )
+                return {"request_id": request_id, "status": "cancelled"}
+            db.execute(
+                """UPDATE retraining_requests SET cancel_requested_at=COALESCE(
+                       cancel_requested_at, ?), updated_at=?
+                   WHERE tenant_id=? AND request_id=? AND status='claimed'
+                     AND finalizing_at IS NULL""",
+                (now, now, tenant, request_id),
+            )
+            return {"request_id": request_id, "status": "cancel_requested"}
+
+    def retraining_cancellation_requested(
+        self, tenant_id: str, request_id: str, claim_token: str
+    ) -> bool:
+        """Return true for cancellation or a lost claim; never trust a stale token."""
+        with self._connect() as db:
+            row = db.execute(
+                """SELECT cancel_requested_at, finalizing_at FROM retraining_requests
+                   WHERE tenant_id=? AND request_id=? AND status='claimed' AND claim_token=?""",
+                (self._tenant(tenant_id), request_id, claim_token),
+            ).fetchone()
+        return row is None or (
+            row["cancel_requested_at"] is not None and row["finalizing_at"] is None
+        )
+
+    def begin_retraining_finalization(
+        self, tenant_id: str, request_id: str, *, claim_token: str
+    ) -> bool:
+        """Atomically fence cancellation before any candidate artifact is registered."""
+        now = _now().isoformat()
+        tenant = self._tenant(tenant_id)
         with self._connect() as db:
             cursor = db.execute(
-                """UPDATE retraining_requests SET status='queued', claim_token=NULL, updated_at=?
-                   WHERE tenant_id=? AND status='claimed' AND updated_at<=?""",
-                (current.astimezone(UTC).isoformat(), self._tenant(tenant_id), cutoff),
+                """UPDATE retraining_requests SET finalizing_at=?, updated_at=?
+                   WHERE tenant_id=? AND request_id=? AND status='claimed'
+                     AND claim_token=? AND cancel_requested_at IS NULL
+                     AND finalizing_at IS NULL""",
+                (now, now, tenant, request_id, claim_token),
             )
-        return cursor.rowcount
+            if cursor.rowcount == 1:
+                return True
+            row = db.execute(
+                """SELECT cancel_requested_at, finalizing_at FROM retraining_requests
+                   WHERE tenant_id=? AND request_id=? AND status='claimed' AND claim_token=?""",
+                (tenant, request_id, claim_token),
+            ).fetchone()
+            if row is None:
+                raise ValueError("retraining claim is stale or no longer owned by this worker")
+            if row["finalizing_at"] is not None:
+                return True
+            if row["cancel_requested_at"] is not None:
+                db.execute(
+                    """UPDATE retraining_requests
+                       SET status='failed', cancelled_at=?, finished_at=?, claim_token=NULL,
+                           last_error='cancelled', updated_at=?
+                       WHERE tenant_id=? AND request_id=? AND status='claimed' AND claim_token=?""",
+                    (now, now, now, tenant, request_id, claim_token),
+                )
+                return False
+            raise ValueError("retraining request could not enter finalization")
 
     def claim_retraining(self, tenant_id: str, request_id: str) -> dict[str, Any]:
         now = _now().isoformat()
@@ -1780,9 +1952,11 @@ class OperationalStore:
         with self._connect() as db:
             cursor = db.execute(
                 """UPDATE retraining_requests
-                   SET status='claimed', claim_token=?, updated_at=?
+                   SET status='claimed', claim_token=?, started_at=?, finished_at=NULL,
+                       finalizing_at=NULL, cancel_requested_at=NULL, cancelled_at=NULL,
+                       resource_usage_json='{}', last_error=NULL, updated_at=?
                    WHERE tenant_id=? AND request_id=? AND status='queued'""",
-                (claim_token, now, self._tenant(tenant_id), request_id),
+                (claim_token, now, now, self._tenant(tenant_id), request_id),
             )
             if cursor.rowcount != 1:
                 raise ValueError("retraining request is missing or already claimed")
@@ -1801,6 +1975,8 @@ class OperationalStore:
         success: bool,
         claim_token: str,
         baseline: dict[str, Any] | None = None,
+        resource_usage: dict[str, Any] | None = None,
+        error: str | None = None,
     ) -> dict[str, Any]:
         """Finish only the current claim; optionally persist its baseline atomically."""
         if not claim_token:
@@ -1824,12 +2000,43 @@ class OperationalStore:
             )
         with self._connect() as db:
             current = db.execute(
-                """SELECT warehouse_id, sku_id, model_id FROM retraining_requests
+                """SELECT warehouse_id, sku_id, model_id, cancel_requested_at, finalizing_at
+                   FROM retraining_requests
                    WHERE tenant_id=? AND request_id=? AND status='claimed' AND claim_token=?""",
                 (self._tenant(tenant_id), request_id, claim_token),
             ).fetchone()
             if current is None:
                 raise ValueError("retraining claim is stale or no longer owned by this worker")
+            if current["cancel_requested_at"] is not None and current["finalizing_at"] is None:
+                now_text = _now().isoformat()
+                db.execute(
+                    """UPDATE retraining_requests
+                       SET status='failed', cancelled_at=?, finished_at=?, claim_token=NULL,
+                           resource_usage_json=?, last_error='cancelled', updated_at=?
+                       WHERE tenant_id=? AND request_id=? AND status='claimed' AND claim_token=?""",
+                    (
+                        now_text,
+                        now_text,
+                        json.dumps(resource_usage or {}, sort_keys=True, separators=(",", ":"), allow_nan=False),
+                        now_text,
+                        self._tenant(tenant_id),
+                        request_id,
+                        claim_token,
+                    ),
+                )
+                row = db.execute(
+                    "SELECT * FROM retraining_requests WHERE tenant_id=? AND request_id=?",
+                    (self._tenant(tenant_id), request_id),
+                ).fetchone()
+                assert row is not None
+                record = dict(row)
+                record["status"] = "cancelled"
+                record["resource_limits"] = json.loads(record.pop("resource_limits_json") or "{}")
+                record["resource_usage"] = json.loads(record.pop("resource_usage_json") or "{}")
+                record.pop("claim_token", None)
+                return record
+            if success and current["finalizing_at"] is None:
+                raise ValueError("retraining must enter finalization before successful completion")
             if baseline_values is not None:
                 (
                     warehouse_id,
@@ -1868,12 +2075,18 @@ class OperationalStore:
                         created_at,
                     ),
                 )
+            finished_at = _now().isoformat()
             cursor = db.execute(
-                """UPDATE retraining_requests SET status=?, claim_token=NULL, updated_at=?
+                """UPDATE retraining_requests
+                   SET status=?, claim_token=NULL, finished_at=?, resource_usage_json=?,
+                       last_error=?, updated_at=?
                    WHERE tenant_id=? AND request_id=? AND status='claimed' AND claim_token=?""",
                 (
                     "completed" if success else "failed",
-                    _now().isoformat(),
+                    finished_at,
+                    json.dumps(resource_usage or {}, sort_keys=True, separators=(",", ":"), allow_nan=False),
+                    error,
+                    finished_at,
                     self._tenant(tenant_id),
                     request_id,
                     claim_token,
