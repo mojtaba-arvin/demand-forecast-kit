@@ -65,6 +65,7 @@ def test_optimizer_registers_deterministic_candidate_without_activation(tmp_path
     assert first["candidate_policy_version"] == second["candidate_policy_version"]
     assert first["dataset_fingerprint"] == second["dataset_fingerprint"]
     assert first["candidate_count"] == 8
+    assert first["candidate_count_outside_quantile_support"] == 3
     assert first["holdout_scenario_count"] == 12
     assert 0.0 <= first["holdout_candidate_fill_rate"] <= 1.0
     assert 0.0 <= first["holdout_baseline_fill_rate"] <= 1.0
@@ -98,6 +99,7 @@ def test_optimizer_is_tenant_scoped_and_requires_active_baseline(tmp_path) -> No
             seed=1,
             source_kind="observed",
             source_assumptions=["Source events are owner-verified"],
+            evidence_reference="test://tenant-b",
         )
 
 
@@ -119,6 +121,7 @@ def test_optimizer_rejects_naive_timestamps_and_empty_assumptions(tmp_path) -> N
         "seed": 1,
         "source_kind": "observed",
         "source_assumptions": [],
+        "evidence_reference": "test://dataset",
     }
     with pytest.raises(ValueError, match="timezone-aware"):
         optimize_replenishment_policy(**kwargs)
