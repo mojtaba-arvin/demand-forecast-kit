@@ -15,7 +15,9 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.head.ref || github.ref_name }}
-  cancel-in-progress: true
+  # Preserve one complete required-check run per head SHA; cancellation can
+  # otherwise make the always-run aggregate gate publish a false failure.
+  cancel-in-progress: false
 
 jobs:
   change-scope:
