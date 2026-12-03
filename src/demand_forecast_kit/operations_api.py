@@ -329,6 +329,14 @@ def build_operations_router(service: Any) -> Any:
         tenant = authorize(user, "ops:read")
         return {"schedules": store.list_schedules(tenant)}
 
+    @router.get("/scheduler/status")
+    def scheduler_status(
+        history_limit: int = 100,
+        user: dict[str, Any] = Depends(principal),
+    ) -> dict[str, Any]:
+        tenant = authorize(user, "ops:read")
+        return call(store.scheduler_status, tenant, history_limit=history_limit)
+
     @router.get("/worker/status")
     def worker_status(
         stale_after_seconds: int = 90,
