@@ -91,6 +91,7 @@ def optimize_replenishment_policy(
     holdout_scenarios: Sequence[InventoryScenario],
     search_space: PolicySearchSpace = PolicySearchSpace(),
     evidence_source: str = "simulated",
+    evidence_reference: str | None = None,
     source_assumptions: Sequence[str] = (),
 ) -> PolicyOptimizationResult:
     """Select on calibration only; touch holdout only after the winner is fixed.
@@ -103,6 +104,8 @@ def optimize_replenishment_policy(
         raise ValueError("tenant_id, policy_id, and policy_version must not be blank")
     if evidence_source not in {"observed", "simulated"}:
         raise ValueError("evidence_source must be 'observed' or 'simulated'")
+    if evidence_source == "observed" and (evidence_reference is None or not evidence_reference.strip()):
+        raise ValueError("observed evidence requires a non-blank evidence_reference")
     if not calibration_scenarios or not holdout_scenarios:
         raise ValueError("calibration and holdout scenarios are both required")
     all_ids = [x.scenario_id for x in (*calibration_scenarios, *holdout_scenarios)]
@@ -163,8 +166,9 @@ def optimize_replenishment_policy(
             "uncertainty": uncertainty,
         },
         "evidence_source": evidence_source,
+        "evidence_reference": evidence_reference,
         "source_assumptions": list(source_assumptions),
-        "empirical_improvement_claim_allowed": evidence_source == "observed" and not source_assumptions,
+        "empirical_improvement_claim_allowed": evidence_source == "observed" and bool(evidence_reference) and not source_assumptions,
         "promotion": {"automatic": False, "activated": False, "requires_explicit_approval": True},
         "search_space": {
             "service_targets": list(search_space.service_targets),
@@ -179,7 +183,9 @@ def optimize_replenishment_policy(
     selected_definition["metadata"] = {
         **selected_definition.get("metadata", {}),
         "optimizer_report_sha256": digest,
+        "optimizer_report": report,
         "evidence_source": evidence_source,
+        "evidence_reference": evidence_reference,
         "empirical_improvement_claim_allowed": report["empirical_improvement_claim_allowed"],
     }
     candidate = registry.register_policy(tenant_id, policy_id, policy_version, selected_definition)
