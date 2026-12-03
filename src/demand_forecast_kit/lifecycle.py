@@ -135,7 +135,10 @@ class ModelLifecycle:
         claimed = self.store.claim_retraining(tenant_id, request_id)
         try:
             history_rows = self.store.demand_history(
-                tenant_id, str(request["warehouse_id"]), str(request["sku_id"]), limit=MAX_RETRAINING_HISTORY_ROWS
+                tenant_id,
+                str(request["warehouse_id"]),
+                str(request["sku_id"]),
+                limit=MAX_RETRAINING_HISTORY_ROWS,
             )
             history = tuple(float(row["demand"]) for row in history_rows)
             if not history:
