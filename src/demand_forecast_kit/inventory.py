@@ -92,7 +92,8 @@ def evaluate_inventory_policy(
         raise ValueError("review_period_days must be an integer between 0 and 365")
     if (
         isinstance(safety_stock_multiplier, bool)
-        or not isfinite(safety_stock_multiplier)
+        or not isinstance(safety_stock_multiplier, (int, float))
+        or not isfinite(float(safety_stock_multiplier))
         or safety_stock_multiplier < 0
     ):
         raise ValueError("safety_stock_multiplier must be finite and non-negative")
