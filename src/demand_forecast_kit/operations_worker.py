@@ -463,7 +463,11 @@ def main() -> None:
         parser.error("--poll-seconds must be positive and --tenant-id must not be blank")
     service = RunService.from_environment()
     store = OperationalStore(service.state_dir / "operations.sqlite")
-    worker = OperationalWorker(service, store)
+    model_registry = ModelArtifactRegistry(
+        service.state_dir / "models.sqlite",
+        service.state_dir / "model-artifacts",
+    )
+    worker = OperationalWorker(service, store, model_artifact_registry=model_registry)
     shutdown_event = threading.Event()
     heartbeat_stop_event = threading.Event()
 
