@@ -288,7 +288,7 @@ def optimize_replenishment_policy(
     if len(candidate_grid) > max_candidates:
         candidate_grid = random.Random(seed).sample(candidate_grid, max_candidates)
 
-    scored: list[tuple[float, tuple[float, float, int]]] = []
+    scored: list[tuple[float, tuple[float, float, int, int, float, int | None]]] = []
     for candidate in candidate_grid:
         costs = _policy_costs(
             calibration,
@@ -297,9 +297,19 @@ def optimize_replenishment_policy(
             holding_cost_per_unit=holding,
             shortage_cost_per_unit=shortage,
             pack_size=candidate[2],
+            supplier_moq=candidate[5],
+            safety_stock_multiplier=candidate[4],
+            review_period_days=candidate[3],
         )
         scored.append((fmean(costs), candidate))
-    selected_score, selected = min(scored, key=lambda item: (item[0], item[1]))
+    selected_score, selected = min(
+        scored,
+        key=lambda item: (
+            item[0],
+            *item[1][:5],
+            -1 if item[1][5] is None else item[1][5],
+        ),
+    )
 
     baseline_holdout = _policy_costs(
         holdout,
@@ -308,6 +318,9 @@ def optimize_replenishment_policy(
         holding_cost_per_unit=holding,
         shortage_cost_per_unit=shortage,
         pack_size=baseline_pack_size,
+        supplier_moq=baseline_supplier_moq,
+        safety_stock_multiplier=baseline_safety_multiplier,
+        review_period_days=baseline_review_period,
     )
     candidate_holdout = _policy_costs(
         holdout,
@@ -316,6 +329,9 @@ def optimize_replenishment_policy(
         holding_cost_per_unit=holding,
         shortage_cost_per_unit=shortage,
         pack_size=selected[2],
+        supplier_moq=selected[5],
+        safety_stock_multiplier=selected[4],
+        review_period_days=selected[3],
     )
     paired_deltas = [
         candidate_cost - baseline_cost
@@ -329,6 +345,9 @@ def optimize_replenishment_policy(
         holding_cost_per_unit=holding,
         shortage_cost_per_unit=shortage,
         pack_size=baseline_pack_size,
+        supplier_moq=baseline_supplier_moq,
+        safety_stock_multiplier=baseline_safety_multiplier,
+        review_period_days=baseline_review_period,
     )
     candidate_metrics = evaluate_inventory_policy(
         holdout,
@@ -337,6 +356,9 @@ def optimize_replenishment_policy(
         holding_cost_per_unit=holding,
         shortage_cost_per_unit=shortage,
         pack_size=selected[2],
+        supplier_moq=selected[5],
+        safety_stock_multiplier=selected[4],
+        review_period_days=selected[3],
     )
     rng = random.Random(seed)
     bootstrap_means = [
