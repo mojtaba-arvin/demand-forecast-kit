@@ -243,7 +243,10 @@ def optimize_replenishment_policy(
         "holdout_cost_delta_candidate_minus_baseline": fmean(paired_deltas),
         "holdout_cost_delta_bootstrap_95_percent_ci": confidence_interval,
         "holdout_candidate_lower_cost_supported": confidence_interval[1] < 0,
-        "training_range": [ordered[0][0].isoformat(), ordered[calibration_start - 1][0].isoformat()],
+        "training_range": [
+            ordered[0][0].isoformat(),
+            ordered[calibration_start - 1][0].isoformat(),
+        ],
         "calibration_range": [
             ordered[calibration_start][0].isoformat(),
             ordered[holdout_start - 1][0].isoformat(),
