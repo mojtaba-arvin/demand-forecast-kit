@@ -339,19 +339,56 @@ class OperationalWorker:
             underage_cost = float(definition["underage_cost"])
             overage_cost = float(definition["overage_cost"])
             pack_size = int(definition["pack_size"])
+            review_period_days = int(definition.get("review_period_days", 0))
+            safety_stock_multiplier = float(definition.get("safety_stock_multiplier", 1.0))
+            supplier_constraints = definition.get("supplier_constraints", {})
         else:
             underage_cost = float(payload["underage_cost"])
             overage_cost = float(payload["overage_cost"])
             pack_size = int(payload.get("pack_size", 1))
+            review_period_days = int(payload.get("review_period_days", 0))
+            safety_stock_multiplier = float(payload.get("safety_stock_multiplier", 1.0))
+            supplier_constraints = payload.get("supplier_constraints", {})
+        if review_period_days:
+            lead_time_days = payload.get("lead_time_days")
+            if type(lead_time_days) is not int or lead_time_days < 1:
+                raise ValueError("periodic review requires a positive lead_time_days")
+            protection_period_days = lead_time_days + review_period_days
+            protection_quantiles = payload.get("protection_period_demand_quantiles", {})
+            raw_quantiles = protection_quantiles.get(
+                str(protection_period_days), protection_quantiles.get(protection_period_days)
+            )
+            if not isinstance(raw_quantiles, dict):
+                raise ValueError(
+                    f"missing quantiles for {protection_period_days}-day protection period"
+                )
+            quantiles = raw_quantiles
+        else:
+            lead_time_days = payload.get("lead_time_days")
+            protection_period_days = lead_time_days
+            quantiles = payload["lead_time_demand_quantiles"]
+        supplier_id = payload.get("supplier_id")
+        minimum_order_quantity = 0
+        supplier_pack_size = 1
+        supplier_evidence_reference = None
+        if supplier_constraints:
+            if not isinstance(supplier_id, str) or not supplier_id.strip():
+                raise ValueError("supplier_id is required by the active policy supplier constraints")
+            constraint = supplier_constraints.get(supplier_id)
+            if constraint is None:
+                raise ValueError(f"active policy has no constraints for supplier {supplier_id!r}")
+            minimum_order_quantity = int(constraint["minimum_order_quantity"])
+            supplier_pack_size = int(constraint["pack_size"])
+            supplier_evidence_reference = str(constraint["evidence_reference"])
         recommendation = newsvendor_order(
-            {
-                float(level): float(value)
-                for level, value in payload["lead_time_demand_quantiles"].items()
-            },
+            {float(level): float(value) for level, value in quantiles.items()},
             underage_cost=underage_cost,
             overage_cost=overage_cost,
             inventory_position=float(position["inventory_position"]),
             pack_size=pack_size,
+            safety_stock_multiplier=safety_stock_multiplier,
+            minimum_order_quantity=minimum_order_quantity,
+            supplier_pack_size=supplier_pack_size,
         )
         decision = {
             "tenant_id": tenant_id,
@@ -361,6 +398,13 @@ class OperationalWorker:
             "quantity": recommendation.quantity,
             "target_stock_level": recommendation.target_stock_level,
             "target_service_level": recommendation.target_service_level,
+            "review_period_days": review_period_days,
+            "protection_period_days": protection_period_days,
+            "safety_stock_multiplier": safety_stock_multiplier,
+            "supplier_id": supplier_id,
+            "supplier_minimum_order_quantity": minimum_order_quantity,
+            "supplier_pack_size": supplier_pack_size,
+            "supplier_constraint_evidence_reference": supplier_evidence_reference,
             "policy": active_policy.policy_id if active_policy is not None else "newsvendor",
         }
         if active_policy is not None:
@@ -370,10 +414,19 @@ class OperationalWorker:
             "tenant_id": tenant_id,
             "warehouse_id": warehouse_id,
             "sku_id": sku_id,
-            "lead_time_demand_quantiles": payload["lead_time_demand_quantiles"],
+            "lead_time_demand_quantiles": payload.get("lead_time_demand_quantiles"),
+            "protection_period_demand_quantiles": payload.get("protection_period_demand_quantiles"),
+            "lead_time_days": lead_time_days,
+            "protection_period_days": protection_period_days,
+            "review_period_days": review_period_days,
             "underage_cost": underage_cost,
             "overage_cost": overage_cost,
             "pack_size": pack_size,
+            "safety_stock_multiplier": safety_stock_multiplier,
+            "supplier_id": supplier_id,
+            "supplier_minimum_order_quantity": minimum_order_quantity,
+            "supplier_pack_size": supplier_pack_size,
+            "supplier_constraint_evidence_reference": supplier_evidence_reference,
             "inventory_position": position["inventory_position"],
         }
         if active_policy is not None:
