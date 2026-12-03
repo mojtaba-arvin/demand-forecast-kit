@@ -257,7 +257,11 @@ def optimize_replenishment_policy(
         "source_kind": source_kind,
         "evidence_reference": evidence_reference,
         "source_assumptions": list(assumptions),
-        "empirical_improvement_claim_allowed": source_kind == "observed" and bool(evidence_reference),
+        "empirical_improvement_claim_allowed": (
+            source_kind == "observed"
+            and bool(evidence_reference)
+            and confidence_interval[1] < 0
+        ),
         "activation_performed": False,
     }
     definition = {
