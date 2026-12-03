@@ -64,7 +64,7 @@ DEMAND_FORECAST_API_TOKEN='...' python bench/run_operations_load.py \
   --output artifacts/worker-heartbeat-load.json
 ```
 
-Because the runner deliberately rejects query strings in `--path`, use the default stale threshold on that route or extend the runner through a reviewed change; do not put tokens in URLs. The bearer token is read from the environment and is never written to the report. The runner is a GET-only client and does not create, mutate, or delete operational data.
+The bearer token is read from the environment and is never written to the report. The runner is a GET-only client and does not create, mutate, or delete operational data.
 
 Repeat a 5-minute smoke, 1-hour steady-state, and 24-hour soak with the same workload and host profile. Preserve raw JSON artifacts, deployment commit SHA, container image digest, database size before/after, and host monitoring exports. Run one target at a time to avoid conflating readiness and worker route contention.
 
