@@ -16,7 +16,7 @@ def test_lifecycle_validation_and_healthy_assessment(tmp_path) -> None:
     store = _store_with_warehouse(tmp_path)
     lifecycle = ModelLifecycle(store)
     with pytest.raises(ValueError, match="model_id"):
-        lifecycle.register_trainer(" ", lambda _request, _history: TrainingResult("v2", 1, 1))
+        lifecycle.register_trainer(" ", lambda _request, _history, _context: TrainingResult("v2", 1, 1))
     store.set_model_baseline(
         "tenant-a",
         warehouse_id="WH-1",
@@ -64,7 +64,12 @@ def test_lifecycle_retraining_missing_request_and_empty_history(tmp_path) -> Non
         reason="drift",
     )
     lifecycle.register_trainer(
-        "model-a", lambda _request, history: TrainingResult("v2", 1, len(history))
+        "model-a",
+        lambda _request, history, context: (
+            context.checkpoint(),
+            TrainingResult("v2", 1, len(history)),
+        )[1],
+        supports_context=True,
     )
     with pytest.raises(ValueError, match="without demand history"):
         lifecycle.process_retraining_request("tenant-a", request["request_id"])
@@ -102,7 +107,9 @@ def test_lifecycle_retraining_rejects_invalid_trainer_results(
         reason="drift",
     )
     lifecycle = ModelLifecycle(store)
-    lifecycle.register_trainer("model-a", lambda _request, _history: training_result)
+    lifecycle.register_trainer(
+        "model-a", lambda _request, _history, _context: training_result, supports_context=True
+    )
     with pytest.raises(ValueError, match=message):
         lifecycle.process_retraining_request("tenant-a", request["request_id"])
     assert store.list_retraining_requests("tenant-a")[0]["status"] == "failed"
@@ -121,10 +128,12 @@ def test_lifecycle_marks_trainer_exceptions_as_failed(tmp_path) -> None:
         reason="drift",
     )
 
-    def fail(_request, _history):
+    def fail(_request, _history, context):
+        context.checkpoint()
         raise RuntimeError("trainer failed")
 
-    lifecycle = ModelLifecycle(store, trainers={"model-a": fail})
+    lifecycle = ModelLifecycle(store)
+    lifecycle.register_trainer("model-a", fail, supports_context=True)
     with pytest.raises(RuntimeError, match="trainer failed"):
         lifecycle.process_retraining_request("tenant-a", request["request_id"])
     assert store.list_retraining_requests("tenant-a")[0]["status"] == "failed"
