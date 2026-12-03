@@ -208,7 +208,7 @@ def optimize_replenishment_policy(
     if (
         has_explicit_supplier_constraints
         and source_kind == "simulated"
-        and not supplier_reference.startswith("assumption:")
+        and not str(supplier_reference).startswith("assumption:")
     ):
         raise ValueError(
             "simulated supplier constraints require an assumption: supplier_constraint_reference"
