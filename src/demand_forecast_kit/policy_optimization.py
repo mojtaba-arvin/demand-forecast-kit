@@ -440,6 +440,7 @@ def optimize_replenishment_policy(
             "review_period_days": selected[3],
             "safety_stock_multiplier": selected[4],
             "supplier_constraint_reference": supplier_reference,
+            "supplier_constraint_source_kind": normalized_supplier_source,
         },
         "calibration_average_cost": selected_score,
         "holdout_baseline_average_cost": fmean(baseline_holdout),
@@ -470,9 +471,14 @@ def optimize_replenishment_policy(
         "dataset_fingerprint": dataset_fingerprint,
         "source_kind": source_kind,
         "evidence_reference": evidence_reference,
+        "supplier_constraint_reference": supplier_reference,
+        "supplier_constraint_source_kind": normalized_supplier_source,
         "source_assumptions": list(assumptions),
         "empirical_improvement_claim_allowed": (
-            source_kind == "observed" and bool(evidence_reference) and confidence_interval[1] < 0
+            source_kind == "observed"
+            and bool(evidence_reference)
+            and (not has_explicit_supplier_constraints or normalized_supplier_source == "observed")
+            and confidence_interval[1] < 0
         ),
         "activation_performed": False,
     }
