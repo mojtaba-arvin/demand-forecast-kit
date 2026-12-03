@@ -91,8 +91,8 @@ def evaluate_inventory_policy(
     """
     if not scenarios:
         raise ValueError("at least one inventory scenario is required")
-    if type(review_period_days) is not int or review_period_days < 0:
-        raise ValueError("review_period_days must be a non-negative integer")
+    if type(review_period_days) is not int or not 0 <= review_period_days <= 365:
+        raise ValueError("review_period_days must be an integer between 0 and 365")
     for name, value in (
         ("holding_cost_per_unit", holding_cost_per_unit),
         ("shortage_cost_per_unit", shortage_cost_per_unit),
