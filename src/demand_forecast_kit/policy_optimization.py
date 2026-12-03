@@ -379,6 +379,8 @@ def optimize_replenishment_policy(
             },
             "realized_demand": scenario.realized_lead_time_demand,
             "inventory_position": scenario.inventory_position,
+            "lead_time_days": scenario.lead_time_days,
+            "protection_period_days": scenario.protection_period_days,
         }
         for timestamp, scenario in ordered
     ]
@@ -387,8 +389,8 @@ def optimize_replenishment_policy(
     ).encode("utf-8")
     dataset_fingerprint = hashlib.sha256(dataset_bytes).hexdigest()
     report = {
-        "schema_version": 1,
-        "optimizer": "bounded-newsvendor-grid-v1",
+        "schema_version": 2,
+        "optimizer": "bounded-periodic-review-newsvendor-grid-v2",
         "seed": seed,
         "tenant_id": tenant_id,
         "policy_id": policy_id,
@@ -397,6 +399,11 @@ def optimize_replenishment_policy(
             "underage_cost": selected[0],
             "overage_cost": selected[1],
             "pack_size": selected[2],
+            "supplier_pack_size": selected[2] if explicit_supplier_pack else None,
+            "supplier_moq": selected[5],
+            "review_period_days": selected[3],
+            "safety_stock_multiplier": selected[4],
+            "supplier_constraint_reference": supplier_reference,
         },
         "calibration_average_cost": selected_score,
         "holdout_baseline_average_cost": fmean(baseline_holdout),
@@ -422,6 +429,7 @@ def optimize_replenishment_policy(
         "holdout_scenario_count": len(holdout),
         "candidate_count": len(candidate_grid),
         "candidate_count_before_quantile_filter": candidate_count_before_filter,
+        "candidate_count_infeasible_constraints": candidate_count_infeasible_constraints,
         "candidate_count_outside_quantile_support": candidate_count_outside_quantile_support,
         "dataset_fingerprint": dataset_fingerprint,
         "source_kind": source_kind,
@@ -432,11 +440,13 @@ def optimize_replenishment_policy(
         ),
         "activation_performed": False,
     }
-    definition = {
+    definition: dict[str, Any] = {
         "policy_type": "newsvendor",
         "underage_cost": selected[0],
         "overage_cost": selected[1],
         "pack_size": selected[2],
+        "review_period_days": selected[3],
+        "safety_stock_multiplier": selected[4],
         "description": "Evidence-gated candidate; requires explicit operator approval",
         "metadata": {
             "optimizer": report["optimizer"],
@@ -444,6 +454,7 @@ def optimize_replenishment_policy(
             "dataset_fingerprint": dataset_fingerprint,
             "source_kind": source_kind,
             "evidence_reference": evidence_reference,
+            "supplier_constraint_reference": supplier_reference,
             "holdout_cost_delta_candidate_minus_baseline": report[
                 "holdout_cost_delta_candidate_minus_baseline"
             ],
@@ -452,6 +463,12 @@ def optimize_replenishment_policy(
             "evaluation": report,
         },
     }
+    if explicit_supplier_pack:
+        definition["supplier_pack_size"] = selected[2]
+    if selected[5] is not None:
+        definition["supplier_moq"] = selected[5]
+    if supplier_reference is not None:
+        definition["supplier_constraint_reference"] = supplier_reference
     version_digest = hashlib.sha256(
         json.dumps(definition, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
     ).hexdigest()
