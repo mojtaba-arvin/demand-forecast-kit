@@ -251,3 +251,28 @@ def test_optimizer_rejects_infeasible_review_period_search_and_missing_supplier_
             source_kind="simulated",
             source_assumptions=["Supplier pack evidence omitted"],
         )
+
+
+def test_optimizer_rejects_unbounded_raw_candidate_cartesian_product(tmp_path) -> None:
+    registry = _registry(tmp_path)
+    scenarios = [_scenario(index) for index in range(60)]
+    with pytest.raises(ValueError, match="hard limit of 100000"):
+        optimize_replenishment_policy(
+            registry,
+            tenant_id="tenant-a",
+            policy_id="service-level",
+            dated_scenarios=scenarios,
+            underage_costs=list(range(1, 11)),
+            overage_costs=list(range(1, 11)),
+            pack_sizes=list(range(1, 11)),
+            review_period_days_values=list(range(1, 11)),
+            safety_stock_multipliers=[float(value) for value in range(1, 11)],
+            supplier_moqs=list(range(1, 11)),
+            supplier_constraint_reference="supplier-contract:v1",
+            supplier_constraint_source_kind="observed",
+            holding_cost_per_unit=1.0,
+            shortage_cost_per_unit=5.0,
+            seed=1,
+            source_kind="simulated",
+            source_assumptions=["Bounded grid guard test"],
+        )
