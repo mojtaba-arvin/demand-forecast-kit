@@ -55,3 +55,4 @@ def test_reference_workflow_attaches_unique_assets_to_release() -> None:
     assert "contents: write" in workflow
     assert "performance-run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.json" in workflow
     assert 'gh release upload "$RELEASE_TAG"' in workflow
+    assert "performance-benchmarks-${{ github.ref }}-${{ github.run_id }}" in workflow
