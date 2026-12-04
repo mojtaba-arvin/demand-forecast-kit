@@ -5,11 +5,12 @@ from __future__ import annotations
 import sqlite3
 import time
 from collections import defaultdict
+from collections.abc import Generator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import Lock
 from typing import Any
-from urllib.parse import quote
 
 
 class SQLiteProcessMetrics:
@@ -18,7 +19,12 @@ class SQLiteProcessMetrics:
     def __init__(self) -> None:
         self._lock = Lock()
         self._counters: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
-        self._durations: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0, float("inf"), 0.0])
+        self._durations: dict[str, list[float]] = defaultdict(
+            lambda: [0.0, 0.0, float("inf"), 0.0]
+        )
+        self._connection_durations: dict[str, list[float]] = defaultdict(
+            lambda: [0.0, 0.0, float("inf"), 0.0]
+        )
 
     @staticmethod
     def _is_busy(error: BaseException) -> bool:
@@ -32,12 +38,17 @@ class SQLiteProcessMetrics:
 
     def connection_failed(self, role: str, error: BaseException) -> None:
         with self._lock:
-            self._counters[role]["connection_errors"] += 1
+            self._counters[role]["connections_failed"] += 1
             if self._is_busy(error):
                 self._counters[role]["busy_errors"] += 1
 
     def transaction_finished(
-        self, role: str, duration_seconds: float, *, outcome: str, error: BaseException | None = None
+        self,
+        role: str,
+        duration_seconds: float,
+        *,
+        outcome: str,
+        error: BaseException | None = None,
     ) -> None:
         with self._lock:
             self._counters[role][f"transactions_{outcome}"] += 1
@@ -59,7 +70,7 @@ class SQLiteProcessMetrics:
 
     def connection_closed(self, role: str, duration_seconds: float) -> None:
         with self._lock:
-            values = self._durations[f"{role}:connection"]
+            values = self._connection_durations[role]
             values[0] += 1.0
             values[1] += duration_seconds
             values[2] = min(values[2], duration_seconds)
@@ -67,12 +78,14 @@ class SQLiteProcessMetrics:
 
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
-            roles = sorted(set(self._counters) | set(self._durations))
+            roles = sorted(
+                set(self._counters) | set(self._durations) | set(self._connection_durations)
+            )
             result: dict[str, Any] = {}
             for role in roles:
                 values = self._durations.get(role, [0.0, 0.0, float("inf"), 0.0])
-                connection_values = self._durations.get(
-                    f"{role}:connection", [0.0, 0.0, float("inf"), 0.0]
+                connection_values = self._connection_durations.get(
+                    role, [0.0, 0.0, float("inf"), 0.0]
                 )
                 result[role] = {
                     "counters": dict(sorted(self._counters.get(role, {}).items())),
@@ -96,61 +109,39 @@ class SQLiteProcessMetrics:
         with self._lock:
             self._counters.clear()
             self._durations.clear()
+            self._connection_durations.clear()
 
 
 PROCESS_SQLITE_METRICS = SQLiteProcessMetrics()
 
 
+@contextmanager
 def tracked_connection(
     database: str | Path,
     role: str,
     *,
     timeout: float = 15.0,
     setup_sql: tuple[str, ...] = (),
-):
+) -> Generator[sqlite3.Connection]:
     """Open a row-mapped connection and record commit/rollback/error timings."""
-    from contextlib import contextmanager
-    from collections.abc import Generator
-
-    @contextmanager
-    def managed() -> Generator[sqlite3.Connection]:
-        started = time.perf_counter()
-        try:
-            connection = sqlite3.connect(str(database), timeout=timeout)
-        except sqlite3.Error as exc:
-            PROCESS_SQLITE_METRICS.connection_failed(role, exc)
-            raise
-        PROCESS_SQLITE_METRICS.connection_opened(role)
-        connection.row_factory = sqlite3.Row
-        transaction_started = False
-        failure_recorded = False
-        try:
-            for statement in setup_sql:
-                connection.execute(statement)
-            with connection:
-                try:
-                    yield connection
-                except Exception as exc:
-                    transaction_started = connection.in_transaction
-                    if transaction_started:
-                        PROCESS_SQLITE_METRICS.transaction_finished(
-                            role,
-                            time.perf_counter() - started,
-                            outcome="rolled_back",
-                            error=exc,
-                        )
-                    else:
-                        PROCESS_SQLITE_METRICS.operation_failed(role, exc)
-                    failure_recorded = True
-                    raise
-                else:
-                    transaction_started = connection.in_transaction
-            if transaction_started:
-                PROCESS_SQLITE_METRICS.transaction_finished(
-                    role, time.perf_counter() - started, outcome="committed"
-                )
-        except Exception as exc:
-            if not failure_recorded:
+    started = time.perf_counter()
+    try:
+        connection = sqlite3.connect(str(database), timeout=timeout)
+    except sqlite3.Error as exc:
+        PROCESS_SQLITE_METRICS.connection_failed(role, exc)
+        raise
+    PROCESS_SQLITE_METRICS.connection_opened(role)
+    connection.row_factory = sqlite3.Row
+    transaction_started = False
+    failure_recorded = False
+    try:
+        for statement in setup_sql:
+            connection.execute(statement)
+        with connection:
+            try:
+                yield connection
+            except Exception as exc:
+                transaction_started = connection.in_transaction
                 if transaction_started:
                     PROCESS_SQLITE_METRICS.transaction_finished(
                         role,
@@ -160,14 +151,29 @@ def tracked_connection(
                     )
                 else:
                     PROCESS_SQLITE_METRICS.operation_failed(role, exc)
-            raise
-        finally:
-            connection.close()
-            PROCESS_SQLITE_METRICS.connection_closed(
-                role, time.perf_counter() - started
+                failure_recorded = True
+                raise
+            else:
+                transaction_started = connection.in_transaction
+        if transaction_started:
+            PROCESS_SQLITE_METRICS.transaction_finished(
+                role, time.perf_counter() - started, outcome="committed"
             )
-
-    return managed()
+    except Exception as exc:
+        if not failure_recorded:
+            if transaction_started:
+                PROCESS_SQLITE_METRICS.transaction_finished(
+                    role,
+                    time.perf_counter() - started,
+                    outcome="rolled_back",
+                    error=exc,
+                )
+            else:
+                PROCESS_SQLITE_METRICS.operation_failed(role, exc)
+        raise
+    finally:
+        connection.close()
+        PROCESS_SQLITE_METRICS.connection_closed(role, time.perf_counter() - started)
 
 
 def collect_database_health(database: Path, role: str) -> dict[str, Any]:
@@ -183,16 +189,22 @@ def collect_database_health(database: Path, role: str) -> dict[str, Any]:
         "shm_bytes": shm_path.stat().st_size if shm_path.exists() else 0,
         "sqlite_version": sqlite3.sqlite_version,
     }
-    uri = f"{resolved.as_uri()}?mode=ro"
-    connection = sqlite3.connect(uri, uri=True, timeout=0.25)
+    try:
+        connection = sqlite3.connect(
+            f"{resolved.as_uri()}?mode=ro", uri=True, timeout=0.25
+        )
+    except sqlite3.Error:
+        result["snapshot_error"] = "sqlite_connection_unavailable"
+        return result
     try:
         connection.execute("PRAGMA query_only=ON")
-        result["journal_mode"] = str(connection.execute("PRAGMA journal_mode").fetchone()[0]).lower()
+        journal_mode = str(connection.execute("PRAGMA journal_mode").fetchone()[0]).lower()
         page_count = int(connection.execute("PRAGMA page_count").fetchone()[0])
         page_size = int(connection.execute("PRAGMA page_size").fetchone()[0])
         freelist_count = int(connection.execute("PRAGMA freelist_count").fetchone()[0])
         result.update(
             {
+                "journal_mode": journal_mode,
                 "page_count": page_count,
                 "page_size": page_size,
                 "logical_bytes": page_count * page_size,
@@ -203,9 +215,11 @@ def collect_database_health(database: Path, role: str) -> dict[str, Any]:
                 ),
             }
         )
-        if result["journal_mode"] == "wal":
+        if journal_mode == "wal":
             try:
                 checkpoint = connection.execute("PRAGMA wal_checkpoint(NOOP)").fetchone()
+                if checkpoint is None:
+                    raise sqlite3.DatabaseError("checkpoint status was not returned")
                 busy, log_frames, checkpointed_frames = (int(value) for value in checkpoint)
                 result["checkpoint"] = {
                     "available": True,
@@ -219,7 +233,10 @@ def collect_database_health(database: Path, role: str) -> dict[str, Any]:
                     ),
                 }
             except sqlite3.Error:
-                result["checkpoint"] = {"available": False, "reason": "read_only_probe_unavailable"}
+                result["checkpoint"] = {
+                    "available": False,
+                    "reason": "read_only_probe_unavailable",
+                }
         else:
             result["checkpoint"] = {"available": False, "reason": "wal_not_enabled"}
     except sqlite3.Error:
