@@ -228,12 +228,21 @@ def collect_database_health(database: Path, role: str) -> dict[str, Any]:
         )
         if journal_mode == "wal":
             try:
-                checkpoint = connection.execute("PRAGMA wal_checkpoint(NOOP)").fetchone()
+                checkpoint_connection = sqlite3.connect(
+                    f"{resolved.as_uri()}?mode=rw", uri=True, timeout=0.25
+                )
+                try:
+                    checkpoint = checkpoint_connection.execute(
+                        "PRAGMA wal_checkpoint(NOOP)"
+                    ).fetchone()
+                finally:
+                    checkpoint_connection.close()
                 if checkpoint is None:
                     raise sqlite3.DatabaseError("checkpoint status was not returned")
                 busy, log_frames, checkpointed_frames = (int(value) for value in checkpoint)
                 result["checkpoint"] = {
                     "available": True,
+                    "probe_mode": "NOOP",
                     "busy": bool(busy),
                     "log_frames": log_frames,
                     "checkpointed_frames": checkpointed_frames,
@@ -248,7 +257,7 @@ def collect_database_health(database: Path, role: str) -> dict[str, Any]:
                 PROCESS_SQLITE_METRICS.checkpoint_probe(role, failed=True)
                 result["checkpoint"] = {
                     "available": False,
-                    "reason": "read_only_probe_unavailable",
+                    "reason": "noop_probe_unavailable",
                 }
         else:
             result["checkpoint"] = {"available": False, "reason": "wal_not_enabled"}
