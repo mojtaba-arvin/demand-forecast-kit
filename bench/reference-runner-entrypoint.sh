@@ -35,9 +35,11 @@ cleanup() {
     kill -TERM "${RUNNER_PID}" 2>/dev/null
     wait "${RUNNER_PID}" 2>/dev/null
   fi
-  if [[ -n "${RUNNER_TOKEN}" && -x "${RUNNER_DIR}/config.sh" ]]; then
-    runuser -u runner -- env RUNNER_ALLOW_RUNASROOT=1 \
-      "${RUNNER_DIR}/config.sh" remove --unattended --token "${RUNNER_TOKEN}" >/dev/null 2>&1
+  if [[ -x "${RUNNER_DIR}/config.sh" && -n "${GH_TOKEN:-}" ]]; then
+    REMOVE_TOKEN="$(api --request POST "${API}/actions/runners/remove-token" 2>/dev/null | jq -er '.token' 2>/dev/null)"
+    if [[ -n "${REMOVE_TOKEN}" ]]; then
+      runuser -u runner -- "${RUNNER_DIR}/config.sh" remove --unattended --token "${REMOVE_TOKEN}" >/dev/null 2>&1
+    fi
   fi
 }
 trap cleanup EXIT INT TERM
@@ -95,7 +97,7 @@ runuser -u runner -- "${RUNNER_DIR}/config.sh" \
 unset RUNNER_TOKEN
 
 printf 'Starting temporary reference runner: %s\n' "$RUNNER_NAME"
-runuser -u runner -- "${RUNNER_DIR}/run.sh" &
+runuser -u runner -- env -u GH_TOKEN "${RUNNER_DIR}/run.sh" &
 RUNNER_PID=$!
 
 for i in $(seq 1 60); do
