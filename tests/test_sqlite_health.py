@@ -60,18 +60,20 @@ def test_tracked_connections_count_commits_rollbacks_and_busy_errors(tmp_path: P
     with tracked_connection(database, "operations") as connection:
         connection.execute("INSERT INTO events(payload) VALUES ('committed')")
 
-    with pytest.raises(RuntimeError, match="force rollback"), tracked_connection(
-        database, "operations"
-    ) as connection:
+    with (
+        pytest.raises(RuntimeError, match="force rollback"),
+        tracked_connection(database, "operations") as connection,
+    ):
         connection.execute("INSERT INTO events(payload) VALUES ('rolled back')")
         raise RuntimeError("force rollback")
 
     blocker = sqlite3.connect(database, timeout=0.1)
     blocker.execute("BEGIN IMMEDIATE")
     try:
-        with pytest.raises(
-            sqlite3.OperationalError, match="locked"
-        ), tracked_connection(database, "operations", timeout=0.01) as connection:
+        with (
+            pytest.raises(sqlite3.OperationalError, match="locked"),
+            tracked_connection(database, "operations", timeout=0.01) as connection,
+        ):
             connection.execute("INSERT INTO events(payload) VALUES ('busy')")
     finally:
         blocker.rollback()
