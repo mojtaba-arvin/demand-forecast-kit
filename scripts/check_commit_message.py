@@ -65,10 +65,7 @@ def validate_message(
     if allow_merge and (
         MERGE_SUBJECT.fullmatch(subject)
         or MAIN_SYNC_SUBJECT.fullmatch(subject)
-        or (
-            allow_branch_main_sync
-            and MERGE_BRANCH_MAIN_SYNC_SUBJECT.fullmatch(subject)
-        )
+        or (allow_branch_main_sync and MERGE_BRANCH_MAIN_SYNC_SUBJECT.fullmatch(subject))
         or (allow_github_sync and GITHUB_SYNC_SUBJECT.fullmatch(subject))
     ):
         return []
@@ -140,9 +137,7 @@ def validate_pull_request(pr: dict[str, Any], commits: list[dict[str, Any]]) -> 
             and len(parent_shas) == 2
             and parent_shas == {sync_match.group("head"), sync_match.group("base")}
         )
-        branch_sync_match = MERGE_BRANCH_MAIN_SYNC_SUBJECT.fullmatch(
-            message.splitlines()[0]
-        )
+        branch_sync_match = MERGE_BRANCH_MAIN_SYNC_SUBJECT.fullmatch(message.splitlines()[0])
         head = pr.get("head")
         head_ref = head.get("ref") if isinstance(head, dict) else None
         allow_branch_main_sync = (
