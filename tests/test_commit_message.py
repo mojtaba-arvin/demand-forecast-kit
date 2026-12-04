@@ -69,6 +69,26 @@ def test_main_sync_merge_commit_subject_has_a_narrow_exception() -> None:
     assert validate_message(subject, allow_merge=True) == []
 
 
+def test_git_main_sync_merge_commit_subject_requires_two_parents() -> None:
+    subject = "Merge branch 'main' into feat/issue-212-periodic-review-safety-stock-supplier-constraints"
+    assert validate_message(subject, allow_merge=True)
+    assert validate_message(subject, allow_merge=True, allow_branch_main_sync=True) == []
+
+
+def test_pr_accepts_git_main_sync_only_for_a_real_two_parent_merge_commit() -> None:
+    pr = {"title": "feat(policy): add periodic review and supplier constraints", "body": ""}
+    commit = {
+        "sha": "c" * 40,
+        "commit": {
+            "message": "Merge branch 'main' into feat/issue-212-periodic-review-safety-stock-supplier-constraints"
+        },
+        "parents": [{"sha": "a" * 40}, {"sha": "b" * 40}],
+    }
+    assert validate_pull_request(pr, [commit]) == []
+    commit["parents"] = [{"sha": "a" * 40}]
+    assert any("commit cccccccccccc" in error for error in validate_pull_request(pr, [commit]))
+
+
 def test_github_generated_sync_subject_requires_parent_validation_context() -> None:
     subject = f"Merge {'a' * 40} into {'b' * 40}"
     assert validate_message(subject, allow_merge=True)
