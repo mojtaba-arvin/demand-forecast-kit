@@ -102,8 +102,10 @@ policies, and model artifacts). It reports database/WAL/SHM file bytes,
 logical page bytes, free pages, journal mode, WAL auto-checkpoint configuration,
 and WAL checkpoint progress read directly from the first 136 bytes of SQLite's
 `-shm` WAL-index file. The two checksummed `WalIndexHdr` copies provide
-`mxFrame`; `WalCkptInfo` provides `nBackfill` and `nBackfillAttempted`. The
-collector never issues `PRAGMA wal_checkpoint` or opens a read-write connection.
+`mxFrame`; `WalCkptInfo` provides `nBackfill` and `nBackfillAttempted` (see
+[SQLite WAL-mode file format](https://www.sqlite.org/walformat.html)). The
+collector never reads the OS-managed lock bytes at offsets 120–127, never issues
+`PRAGMA wal_checkpoint`, and never opens a read-write connection.
 It reports pending frames as `mxFrame - nBackfill`; OS-level busy-lock state is
 not read and is reported as unavailable. Missing, unstable, or unsupported
 WAL-index data is reported as unavailable rather than triggering a checkpoint.
