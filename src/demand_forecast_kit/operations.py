@@ -228,7 +228,7 @@ class OperationalStore:
                 );
                 CREATE INDEX IF NOT EXISTS worker_heartbeat_age
                   ON worker_heartbeats(tenant_id, last_seen_at);
-                CREATE TABLE IF NOT EXISTS sqlite_process_metrics (
+                CREATE TABLE IF NOT EXISTS worker_process_metrics (
                     worker_key TEXT PRIMARY KEY,
                     last_seen_at TEXT NOT NULL,
                     metrics_json TEXT NOT NULL
@@ -2140,7 +2140,7 @@ class OperationalStore:
         assert row is not None
         return dict(row)
 
-    def record_sqlite_process_metrics(
+    def record_worker_process_metrics(
         self,
         worker_id: str,
         metrics: dict[str, Any],
@@ -2160,7 +2160,7 @@ class OperationalStore:
         last_seen = _iso(now or _now())
         with self._connect() as db:
             db.execute(
-                """INSERT INTO sqlite_process_metrics(worker_key, last_seen_at, metrics_json)
+                """INSERT INTO worker_process_metrics(worker_key, last_seen_at, metrics_json)
                    VALUES (?, ?, ?)
                    ON CONFLICT(worker_key) DO UPDATE SET
                      last_seen_at=excluded.last_seen_at,
@@ -2168,14 +2168,14 @@ class OperationalStore:
                 (worker_key, last_seen, metrics_json),
             )
             db.execute(
-                """DELETE FROM sqlite_process_metrics
+                """DELETE FROM worker_process_metrics
                    WHERE worker_key NOT IN (
-                     SELECT worker_key FROM sqlite_process_metrics
+                     SELECT worker_key FROM worker_process_metrics
                      ORDER BY last_seen_at DESC LIMIT 100
                    )"""
             )
 
-    def list_sqlite_process_metrics(
+    def list_worker_process_metrics(
         self,
         *,
         stale_after_seconds: int = 90,
@@ -2191,7 +2191,7 @@ class OperationalStore:
         with self._connect() as db:
             rows = db.execute(
                 """SELECT worker_key, last_seen_at, metrics_json
-                   FROM sqlite_process_metrics ORDER BY last_seen_at DESC LIMIT 100"""
+                   FROM worker_process_metrics ORDER BY last_seen_at DESC LIMIT 100"""
             ).fetchall()
         result: list[dict[str, Any]] = []
         for row in rows:
