@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 
@@ -251,7 +252,7 @@ def test_optimizer_rejects_invalid_bounded_search_inputs(
     tmp_path, overrides: dict[str, object], message: str
 ) -> None:
     registry = _registry(tmp_path)
-    kwargs: dict[str, object] = {
+    kwargs: dict[str, Any] = {
         "tenant_id": "tenant-a",
         "policy_id": "service-level",
         "dated_scenarios": [_scenario(index) for index in range(60)],
