@@ -35,7 +35,7 @@ The following are proposed acceptance objectives for the initial profile. They b
 | Resource headroom | CPU < 80% sustained; memory < 80% of configured limit | host/container telemetry |
 | Recovery | no acknowledged durable job silently lost or duplicated after restart | job IDs, lease transitions and result audit |
 
-Do not treat HTTP readiness as worker health. The API's `/health/ready` checks local registry/database/artifact dependencies only. The tenant-scoped `/v1/ops/worker/status` endpoint requires an `ops:read` bearer token and reports worker heartbeat freshness. The tenant-scoped `/v1/ops/scheduler/status` endpoint (also requiring `ops:read`) reports bounded scheduler-run history, p50/p95/max due-time lateness, execution duration, overdue jobs, and failed/expired leases. These summaries are tenant-filtered. Host CPU, resident memory, disk capacity/IO and SQLite saturation telemetry still require host/container monitoring.
+Do not treat HTTP readiness as worker health. The API's `/health/ready` checks local registry/database/artifact dependencies only. The tenant-scoped `/v1/ops/worker/status` endpoint requires an `ops:read` bearer token and reports worker heartbeat freshness. The tenant-scoped `/v1/ops/scheduler/status` endpoint (also requiring `ops:read`) reports bounded scheduler-run history, p50/p95/max due-time lateness, execution duration, overdue jobs, and failed/expired leases. These summaries are tenant-filtered. The Linux host collector below records host CPU, memory, disk I/O and durable-state filesystem capacity; SQLite transaction/lock health and deployment-specific container limits still require operational observation.
 
 ## Reproducible load/soak probe
 
