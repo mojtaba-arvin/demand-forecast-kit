@@ -69,30 +69,6 @@ def test_main_sync_merge_commit_subject_has_a_narrow_exception() -> None:
     assert validate_message(subject, allow_merge=True) == []
 
 
-def test_git_main_sync_merge_commit_subject_requires_two_parents() -> None:
-    branch = "feat/issue-212-periodic-review-safety-stock-supplier-constraints"
-    subject = f"Merge branch 'main' into {branch}"
-    assert validate_message(subject, allow_merge=True)
-    assert validate_message(subject, allow_merge=True, allow_branch_main_sync=True) == []
-
-
-def test_pr_accepts_git_main_sync_only_for_a_real_two_parent_merge_commit() -> None:
-    pr = {"title": "feat(policy): add periodic review and supplier constraints", "body": ""}
-    commit = {
-        "sha": "c" * 40,
-        "commit": {
-            "message": (
-                "Merge branch 'main' into feat/issue-212-periodic-review-safety-stock-"
-                "supplier-constraints"
-            )
-        },
-        "parents": [{"sha": "a" * 40}, {"sha": "b" * 40}],
-    }
-    assert validate_pull_request(pr, [commit]) == []
-    commit["parents"] = [{"sha": "a" * 40}]
-    assert any("commit cccccccccccc" in error for error in validate_pull_request(pr, [commit]))
-
-
 def test_github_generated_sync_subject_requires_parent_validation_context() -> None:
     subject = f"Merge {'a' * 40} into {'b' * 40}"
     assert validate_message(subject, allow_merge=True)
@@ -247,3 +223,33 @@ def test_duplicate_commit_page_fails_closed() -> None:
 
     with pytest.raises(RuntimeError, match="repeated commit"):
         fetch_all_pr_commits("owner/repo", 123, "token", fake_fetch)
+
+
+def test_git_main_sync_merge_subject_has_narrow_exception() -> None:
+    branch = "feat/issue-212-periodic-review-safety-stock-supplier-constraints"
+    subject = f"Merge branch 'main' into {branch}"
+    assert validate_message(subject, allow_merge=True)
+    assert validate_message(subject, allow_merge=True, allow_branch_main_sync=True) == []
+
+
+def test_pr_accepts_git_main_sync_only_for_matching_head_and_two_parents() -> None:
+    branch = "feat/issue-212-periodic-review-safety-stock-supplier-constraints"
+    subject = f"Merge branch 'main' into {branch}"
+    pr = {
+        "title": "feat(policy): add periodic review and supplier constraints",
+        "body": "",
+        "head": {"ref": branch},
+    }
+    commit = {
+        "sha": "c" * 40,
+        "commit": {"message": subject},
+        "parents": [{"sha": "a" * 40}, {"sha": "b" * 40}],
+    }
+    assert validate_pull_request(pr, [commit]) == []
+
+    commit["parents"] = [{"sha": "a" * 40}]
+    assert any("commit cccccccccccc" in error for error in validate_pull_request(pr, [commit]))
+
+    commit["parents"] = [{"sha": "a" * 40}, {"sha": "b" * 40}]
+    commit["commit"] = {"message": f"Merge branch 'main' into {branch}-other"}
+    assert any("commit cccccccccccc" in error for error in validate_pull_request(pr, [commit]))

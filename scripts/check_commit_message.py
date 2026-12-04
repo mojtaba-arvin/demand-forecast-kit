@@ -40,7 +40,9 @@ MERGE_SUBJECT = re.compile(
     r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$"
 )
 MAIN_SYNC_SUBJECT = re.compile(r"^Merge main into [a-z0-9][a-z0-9._/-]*$")
-MERGE_BRANCH_MAIN_SYNC_SUBJECT = re.compile(r"^Merge branch 'main' into [a-z0-9][a-z0-9._/-]*$")
+MERGE_BRANCH_MAIN_SYNC_SUBJECT = re.compile(
+    r"^Merge branch 'main' into (?P<branch>[a-z0-9][a-z0-9._/-]*)$"
+)
 GITHUB_SYNC_SUBJECT = re.compile(r"^Merge (?P<head>[0-9a-f]{40}) into (?P<base>[0-9a-f]{40})$")
 BREAKING_FOOTER = "BREAKING CHANGE:"
 API_ROOT = "https://api.github.com"
@@ -135,8 +137,13 @@ def validate_pull_request(pr: dict[str, Any], commits: list[dict[str, Any]]) -> 
             and len(parent_shas) == 2
             and parent_shas == {sync_match.group("head"), sync_match.group("base")}
         )
+        branch_sync_match = MERGE_BRANCH_MAIN_SYNC_SUBJECT.fullmatch(message.splitlines()[0])
+        head = pr.get("head")
+        head_ref = head.get("ref") if isinstance(head, dict) else None
         allow_branch_main_sync = (
-            MERGE_BRANCH_MAIN_SYNC_SUBJECT.fullmatch(message.splitlines()[0]) is not None
+            branch_sync_match is not None
+            and isinstance(head_ref, str)
+            and branch_sync_match.group("branch") == head_ref
             and isinstance(parents, list)
             and len(parents) == 2
             and len(parent_shas) == 2

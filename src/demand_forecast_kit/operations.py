@@ -6,6 +6,7 @@ consistency for a local deployment; it is not a distributed database.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import secrets
 import sqlite3
@@ -16,6 +17,8 @@ from math import isfinite
 from pathlib import Path
 from typing import Any, cast
 from uuid import uuid4
+
+from demand_forecast_kit.sqlite_health import tracked_connection
 
 
 def _now() -> datetime:
@@ -225,6 +228,11 @@ class OperationalStore:
                 );
                 CREATE INDEX IF NOT EXISTS worker_heartbeat_age
                   ON worker_heartbeats(tenant_id, last_seen_at);
+                CREATE TABLE IF NOT EXISTS worker_process_metrics (
+                    worker_key TEXT PRIMARY KEY,
+                    last_seen_at TEXT NOT NULL,
+                    metrics_json TEXT NOT NULL
+                );
                 """
             )
             inventory_columns = {
@@ -281,15 +289,13 @@ class OperationalStore:
 
     @contextmanager
     def _connect(self) -> Generator[sqlite3.Connection]:
-        db = sqlite3.connect(self.database, timeout=15.0)
-        db.row_factory = sqlite3.Row
-        db.execute("PRAGMA foreign_keys = ON")
-        db.execute("PRAGMA busy_timeout = 15000")
-        try:
-            with db:
-                yield db
-        finally:
-            db.close()
+        with tracked_connection(
+            self.database,
+            "operations",
+            timeout=15.0,
+            setup_sql=("PRAGMA foreign_keys = ON", "PRAGMA busy_timeout = 15000"),
+        ) as db:
+            yield db
 
     @staticmethod
     def _tenant(tenant_id: str) -> str:
@@ -2133,6 +2139,72 @@ class OperationalStore:
             ).fetchone()
         assert row is not None
         return dict(row)
+
+    def record_sqlite_process_metrics(
+        self,
+        worker_id: str,
+        metrics: dict[str, Any],
+        *,
+        now: datetime | None = None,
+    ) -> None:
+        """Persist a tenant-neutral, bounded snapshot from one worker process."""
+        if not worker_id.strip():
+            raise ValueError("worker_id must not be blank")
+        worker_key = hashlib.sha256(worker_id.encode("utf-8")).hexdigest()[:16]
+        try:
+            metrics_json = json.dumps(
+                metrics, sort_keys=True, separators=(",", ":"), allow_nan=False
+            )
+        except (TypeError, ValueError) as exc:
+            raise ValueError("SQLite process metrics must be finite JSON data") from exc
+        last_seen = _iso(now or _now())
+        with self._connect() as db:
+            db.execute(
+                """INSERT INTO worker_process_metrics(worker_key, last_seen_at, metrics_json)
+                   VALUES (?, ?, ?)
+                   ON CONFLICT(worker_key) DO UPDATE SET
+                     last_seen_at=excluded.last_seen_at,
+                     metrics_json=excluded.metrics_json""",
+                (worker_key, last_seen, metrics_json),
+            )
+            db.execute(
+                """DELETE FROM worker_process_metrics
+                   WHERE worker_key NOT IN (
+                     SELECT worker_key FROM worker_process_metrics
+                     ORDER BY last_seen_at DESC LIMIT 100
+                   )"""
+            )
+
+    def list_sqlite_process_metrics(
+        self,
+        *,
+        stale_after_seconds: int = 90,
+        now: datetime | None = None,
+    ) -> list[dict[str, Any]]:
+        """List bounded worker-process diagnostics without tenant or host identifiers."""
+        if type(stale_after_seconds) is not int or not 5 <= stale_after_seconds <= 3600:
+            raise ValueError("stale_after_seconds must be between 5 and 3600")
+        current = now or _now()
+        if current.tzinfo is None:
+            raise ValueError("now must include timezone information")
+        cutoff = current.astimezone(UTC) - timedelta(seconds=stale_after_seconds)
+        with self._connect() as db:
+            rows = db.execute(
+                """SELECT worker_key, last_seen_at, metrics_json
+                   FROM worker_process_metrics ORDER BY last_seen_at DESC LIMIT 100"""
+            ).fetchall()
+        result: list[dict[str, Any]] = []
+        for row in rows:
+            last_seen = datetime.fromisoformat(str(row["last_seen_at"]).replace("Z", "+00:00"))
+            result.append(
+                {
+                    "worker_key": str(row["worker_key"]),
+                    "last_seen_at": str(row["last_seen_at"]),
+                    "healthy": last_seen >= cutoff,
+                    "metrics": json.loads(str(row["metrics_json"])),
+                }
+            )
+        return result
 
     def heartbeat_worker(
         self,
