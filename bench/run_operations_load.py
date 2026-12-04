@@ -109,7 +109,13 @@ def capture_sqlite_status(
             "available": False,
             "reason": f"http_{status}",
         }
-    except (urllib.error.URLError, TimeoutError, OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except (
+        urllib.error.URLError,
+        TimeoutError,
+        OSError,
+        UnicodeDecodeError,
+        json.JSONDecodeError,
+    ) as exc:
         return {
             "captured_at": captured_at,
             "http_status": None,
