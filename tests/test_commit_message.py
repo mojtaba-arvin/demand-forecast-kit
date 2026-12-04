@@ -226,7 +226,11 @@ def test_duplicate_commit_page_fails_closed() -> None:
 
 
 def test_git_main_sync_merge_subject_has_narrow_exception() -> None:
-    subject = "Merge branch 'main' into feat/issue-212-periodic-review-safety-stock-supplier-constraints"
+    branch = (
+        "feat/issue-212-periodic-review-safety-stock-"
+        "supplier-constraints"
+    )
+    subject = f"Merge branch 'main' into {branch}"
     assert validate_message(subject, allow_merge=True)
     assert (
         validate_message(
