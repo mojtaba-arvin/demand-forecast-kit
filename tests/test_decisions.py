@@ -1,3 +1,5 @@
+from typing import Any
+
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -158,7 +160,7 @@ def test_newsvendor_does_not_apply_supplier_moq_when_no_order_is_needed() -> Non
     ],
 )
 def test_newsvendor_rejects_invalid_safety_stock_and_supplier_terms(
-    options: dict[str, object], message: str
+    options: dict[str, Any], message: str
 ) -> None:
     with pytest.raises(ValueError, match=message):
         newsvendor_order(
