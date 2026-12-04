@@ -588,7 +588,7 @@ def test_worker_executes_periodic_review_with_versioned_supplier_terms(tmp_path)
             "policy_id": "periodic-policy",
             "lead_time_days": 2,
             "protection_period_demand_quantiles": {"4": {"0.1": 5, "0.5": 10, "0.9": 20}},
-            "supplier_id": "supplier-a",
+            "supplier_id": " supplier-a ",
         },
         interval_seconds=172800,
         first_run_at=datetime.now(UTC) - timedelta(seconds=1),
@@ -603,6 +603,7 @@ def test_worker_executes_periodic_review_with_versioned_supplier_terms(tmp_path)
     assert decision["quantity"] == 24
     assert decision["review_period_days"] == 2
     assert decision["protection_period_days"] == 4
+    assert decision["supplier_id"] == "supplier-a"
     assert decision["supplier_constraint_evidence_reference"] == "contract://supplier-a/terms-v1"
 
 
@@ -671,3 +672,50 @@ def test_worker_rejects_periodic_review_schedule_and_supplier_mismatches(
 
     assert report["completed"] == []
     assert message in report["failed"][0]["error"]
+
+
+@pytest.mark.parametrize(
+    "extended_fields",
+    [
+        {"review_period_days": 2},
+        {"safety_stock_multiplier": 0.5},
+        {
+            "supplier_constraints": {
+                "supplier-a": {
+                    "minimum_order_quantity": 1,
+                    "pack_size": 1,
+                    "evidence_reference": "contract://supplier-a/v1",
+                    "source_kind": "contract",
+                }
+            }
+        },
+    ],
+)
+def test_worker_requires_versioned_policy_for_extended_dimensions(
+    tmp_path, extended_fields: dict[str, Any]
+) -> None:
+    service = RunService(tmp_path / "state")
+    store = OperationalStore(service.state_dir / "operations.sqlite")
+    store.create_warehouse("tenant-a", "WH-1", "Main", "main")
+    store.record_inventory("tenant-a", "WH-1", "SKU-1", 0)
+    payload: dict[str, Any] = {
+        "warehouse_id": "WH-1",
+        "sku_id": "SKU-1",
+        "lead_time_demand_quantiles": {"0.1": 5, "0.5": 10, "0.9": 20},
+        "underage_cost": 9.0,
+        "overage_cost": 1.0,
+        "pack_size": 1,
+    }
+    payload.update(extended_fields)
+    store.create_schedule(
+        "tenant-a",
+        job_type="replenishment_review",
+        payload=payload,
+        interval_seconds=300,
+        first_run_at=datetime.now(UTC) - timedelta(seconds=1),
+    )
+
+    report = OperationalWorker(service, store).run_once("tenant-a")
+
+    assert report["completed"] == []
+    assert "require an active versioned policy" in report["failed"][0]["error"]
