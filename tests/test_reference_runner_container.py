@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Mojtaba Arvin
+# SPDX-License-Identifier: MIT
+
 from __future__ import annotations
 
 import shutil
