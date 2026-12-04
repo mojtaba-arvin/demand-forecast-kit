@@ -2195,9 +2195,7 @@ class OperationalStore:
             ).fetchall()
         result: list[dict[str, Any]] = []
         for row in rows:
-            last_seen = datetime.fromisoformat(
-                str(row["last_seen_at"]).replace("Z", "+00:00")
-            )
+            last_seen = datetime.fromisoformat(str(row["last_seen_at"]).replace("Z", "+00:00"))
             result.append(
                 {
                     "worker_key": str(row["worker_key"]),
