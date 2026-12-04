@@ -80,11 +80,14 @@ class SQLiteProcessMetrics:
         self, role: str, *, busy: bool | None = None, failed: bool = False
     ) -> None:
         with self._lock:
-            self._counters[role]["checkpoint_probes"] += 1
+            counters = self._counters[role]
+            counters["checkpoint_probes"] += 1
+            counters.setdefault("checkpoint_probe_busy", 0)
+            counters.setdefault("checkpoint_probe_errors", 0)
             if busy is True:
-                self._counters[role]["checkpoint_probe_busy"] += 1
+                counters["checkpoint_probe_busy"] += 1
             if failed:
-                self._counters[role]["checkpoint_probe_errors"] += 1
+                counters["checkpoint_probe_errors"] += 1
 
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
