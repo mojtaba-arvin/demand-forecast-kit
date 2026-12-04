@@ -192,7 +192,10 @@ class ReplenishmentPolicyRegistry:
                 raise ValueError("supplier constraint evidence_reference must be non-blank")
             if source_kind not in {"observed", "contract"}:
                 raise ValueError("supplier constraint source_kind must be observed or contract")
-            normalized_constraints[supplier_id.strip()] = {
+            normalized_supplier_id = supplier_id.strip()
+            if normalized_supplier_id in normalized_constraints:
+                raise ValueError("supplier constraint keys must be unique after normalization")
+            normalized_constraints[normalized_supplier_id] = {
                 "minimum_order_quantity": minimum_order_quantity,
                 "pack_size": supplier_pack_size,
                 "evidence_reference": evidence_reference.strip(),
