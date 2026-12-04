@@ -107,7 +107,9 @@ def test_wal_index_reader_rejects_missing_or_invalid_shared_memory_index(
     Path(f"{database}-wal").write_bytes(wal_header)
     assert _read_wal_index_checkpoint_state(database)["reason"] == "wal_index_missing"
 
-    invalid_database, _ = _write_wal_index_files(tmp_path / "invalid", corrupt_headers=True)
+    invalid_directory = tmp_path / "invalid"
+    invalid_directory.mkdir()
+    invalid_database, _ = _write_wal_index_files(invalid_directory, corrupt_headers=True)
     assert _read_wal_index_checkpoint_state(invalid_database)["reason"] == (
         "wal_index_header_invalid"
     )
@@ -148,13 +150,12 @@ def test_wal_index_reader_reports_unstable_and_unreadable_snapshots(
     monkeypatch.setattr(Path, "read_bytes", unstable_read)
     assert _read_wal_index_checkpoint_state(database)["reason"] == "wal_index_unstable"
 
-    monkeypatch.setattr(
-        Path,
-        "read_bytes",
-        lambda path: (_ for _ in ()).throw(OSError("unreadable"))
-        if path == shm_path
-        else original_read_bytes(path),
-    )
+    def unreadable_read(path: Path) -> bytes:
+        if path == shm_path:
+            raise OSError("unreadable")
+        return original_read_bytes(path)
+
+    monkeypatch.setattr(Path, "read_bytes", unreadable_read)
     assert _read_wal_index_checkpoint_state(database)["reason"] == "wal_index_unreadable"
 
 
