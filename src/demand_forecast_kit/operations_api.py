@@ -10,6 +10,7 @@ from datetime import datetime
 from typing import Any, cast
 
 from demand_forecast_kit.operations import OperationalStore
+from demand_forecast_kit.sqlite_health import collect_sqlite_status
 
 
 def build_operations_router(service: Any) -> Any:
@@ -331,6 +332,13 @@ def build_operations_router(service: Any) -> Any:
     def list_schedules(user: dict[str, Any] = Depends(principal)) -> dict[str, Any]:
         tenant = authorize(user, "ops:read")
         return {"schedules": store.list_schedules(tenant)}
+
+    @router.get("/sqlite/status")
+    def sqlite_status(user: dict[str, Any] = Depends(principal)) -> dict[str, Any]:
+        authorize(user, "ops:admin")
+        status = collect_sqlite_status(service.state_dir)
+        status["worker_process_metrics"] = call(store.list_sqlite_process_metrics)
+        return status
 
     @router.get("/scheduler/status")
     def scheduler_status(

@@ -447,6 +447,12 @@ def test_worker_heartbeat_is_tenant_scoped_and_stops_cleanly(tmp_path) -> None:
     assert active[0]["status"] == "running"
     assert active[0]["healthy"] is True
     assert store.list_worker_heartbeats("tenant-b") == []
+    process_metrics = store.list_sqlite_process_metrics()
+    assert len(process_metrics) == 1
+    assert len(process_metrics[0]["worker_key"]) == 16
+    assert process_metrics[0]["healthy"] is True
+    assert "operations" in process_metrics[0]["metrics"]
+    assert "tenant-a" not in str(process_metrics[0])
 
     assert worker.stop("tenant-a") is True
     stopped = store.list_worker_heartbeats("tenant-a")
@@ -549,3 +555,42 @@ def test_worker_uses_active_versioned_policy_instead_of_schedule_costs(tmp_path)
     assert decision["policy_definition_sha256"]
     assert run.model_id == "replenishment-policy:service-level-90"
     assert run.model_version == "v2"
+
+
+def test_sqlite_process_metrics_are_bounded_and_expire_without_tenant_labels(
+    tmp_path,
+) -> None:
+    store = OperationalStore(tmp_path / "operations.sqlite")
+    recorded_at = datetime(2026, 11, 25, 12, 0, tzinfo=UTC)
+    store.record_sqlite_process_metrics(
+        "worker-host:1234",
+        {"operations": {"counters": {"transactions_committed": 4}}},
+        now=recorded_at,
+    )
+
+    current = store.list_sqlite_process_metrics(
+        stale_after_seconds=90,
+        now=recorded_at + timedelta(seconds=91),
+    )
+
+    assert len(current) == 1
+    assert current[0]["healthy"] is False
+    assert current[0]["worker_key"] != "worker-host:1234"
+    assert current[0]["metrics"]["operations"]["counters"]["transactions_committed"] == 4
+    assert "tenant" not in str(current[0])
+
+
+def test_sqlite_process_metric_history_is_capped_at_one_hundred_workers(tmp_path) -> None:
+    store = OperationalStore(tmp_path / "operations.sqlite")
+    recorded_at = datetime(2026, 11, 25, 12, 0, tzinfo=UTC)
+    for index in range(105):
+        store.record_sqlite_process_metrics(
+            f"worker-{index}",
+            {"operations": {"counters": {"transactions_committed": index}}},
+            now=recorded_at + timedelta(seconds=index),
+        )
+
+    snapshots = store.list_sqlite_process_metrics(now=recorded_at + timedelta(seconds=105))
+
+    assert len(snapshots) == 100
+    assert snapshots[0]["metrics"]["operations"]["counters"]["transactions_committed"] == 104
