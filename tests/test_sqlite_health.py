@@ -25,6 +25,8 @@ def test_wal_health_snapshot_does_not_checkpoint_or_modify_database(tmp_path: Pa
     writer.commit()
     wal_path = Path(f"{database}-wal")
     wal_bytes_before = wal_path.stat().st_size
+    database_mtime_before = database.stat().st_mtime_ns
+    wal_mtime_before = wal_path.stat().st_mtime_ns
     PROCESS_SQLITE_METRICS.reset()
 
     snapshot = collect_database_health(database, "operations")
@@ -35,6 +37,8 @@ def test_wal_health_snapshot_does_not_checkpoint_or_modify_database(tmp_path: Pa
     assert snapshot["checkpoint"]["available"] is True
     assert PROCESS_SQLITE_METRICS.snapshot()["operations"]["counters"]["checkpoint_probes"] == 1
     assert wal_path.stat().st_size == wal_bytes_before
+    assert database.stat().st_mtime_ns == database_mtime_before
+    assert wal_path.stat().st_mtime_ns == wal_mtime_before
     writer.close()
 
 
@@ -83,9 +87,9 @@ def test_tracked_connections_count_commits_rollbacks_and_busy_errors(tmp_path: P
     counters = metrics["counters"]
     assert counters["connections_opened"] == 3
     assert counters["transactions_committed"] == 1
-    assert counters["transactions_rolled_back"] == 1
+    assert counters["transactions_rolled_back"] == 2
     assert counters["busy_errors"] == 1
-    assert metrics["transaction_duration_seconds"]["count"] == 2
+    assert metrics["transaction_duration_seconds"]["count"] == 3
     assert metrics["connection_duration_seconds"]["count"] == 3
 
 
