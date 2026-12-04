@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import json
+import urllib.request
+
 import pytest
 
-from bench.run_operations_load import percentile, summarize
+from bench.run_operations_load import capture_sqlite_status, percentile, summarize
 
 
 def test_percentile_interpolates_and_handles_empty_samples() -> None:
@@ -29,3 +32,39 @@ def test_summary_preserves_failures_and_status_distribution() -> None:
     assert report["failed_requests"] == 2
     assert report["http_status_counts"] == {"200": 1, "503": 1, "TimeoutError": 1}
     assert report["latency_ms"]["p50"] == 20.0
+
+
+def test_sqlite_status_capture_uses_admin_token_without_recording_it(monkeypatch) -> None:
+    captured: dict[str, object] = {}
+
+    class FakeResponse:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args) -> None:
+            return None
+
+        def read(self, _limit: int) -> bytes:
+            return json.dumps(
+                {"read_only": True, "tenant_labels_included": False}
+            ).encode("utf-8")
+
+    def fake_urlopen(request, timeout: float):
+        captured["url"] = request.full_url
+        captured["authorization"] = request.get_header("Authorization")
+        captured["timeout"] = timeout
+        return FakeResponse()
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    report = capture_sqlite_status("https://example.test", "admin-secret", 3.0)
+
+    assert captured == {
+        "url": "https://example.test/v1/ops/sqlite/status",
+        "authorization": "Bearer admin-secret",
+        "timeout": 3.0,
+    }
+    assert report["available"] is True
+    assert report["snapshot"]["tenant_labels_included"] is False
+    assert "admin-secret" not in json.dumps(report)
