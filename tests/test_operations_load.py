@@ -47,9 +47,7 @@ def test_sqlite_status_capture_uses_admin_token_without_recording_it(monkeypatch
             return None
 
         def read(self, _limit: int) -> bytes:
-            return json.dumps(
-                {"read_only": True, "tenant_labels_included": False}
-            ).encode("utf-8")
+            return json.dumps({"read_only": True, "tenant_labels_included": False}).encode("utf-8")
 
     def fake_urlopen(request, timeout: float):
         captured["url"] = request.full_url
