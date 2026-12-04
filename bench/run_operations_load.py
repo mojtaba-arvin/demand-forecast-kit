@@ -156,7 +156,9 @@ def run_probe(
         raise ValueError("timeout_seconds must be between 0.1 and 300")
 
     url = base_url.rstrip("/") + path
-    sqlite_status_start = capture_sqlite_status(base_url, token, timeout_seconds) if include_sqlite_status else None
+    sqlite_status_start = None
+    if include_sqlite_status:
+        sqlite_status_start = capture_sqlite_status(base_url, token, timeout_seconds)
     started_at = datetime.now(UTC)
     deadline = time.monotonic() + duration_seconds
     samples: list[dict[str, Any]] = []
@@ -179,7 +181,9 @@ def run_probe(
     for thread in threads:
         thread.join(timeout=timeout_seconds + duration_seconds + 1)
     elapsed = time.perf_counter() - started
-    sqlite_status_end = capture_sqlite_status(base_url, token, timeout_seconds) if include_sqlite_status else None
+    sqlite_status_end = None
+    if include_sqlite_status:
+        sqlite_status_end = capture_sqlite_status(base_url, token, timeout_seconds)
 
     report: dict[str, Any] = {
         "schema_version": 1,
