@@ -10,7 +10,7 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime
 from math import isfinite
 from statistics import fmean
-from typing import Any
+from typing import Any, cast
 
 from demand_forecast_kit.inventory import InventoryScenario, evaluate_inventory_policy
 from demand_forecast_kit.policy_registry import ReplenishmentPolicyRegistry
@@ -124,7 +124,9 @@ def optimize_replenishment_policy(
     baseline_pack_size = baseline["pack_size"]
     baseline_review_period_days = int(baseline.get("review_period_days", 0))
     baseline_safety_stock_multiplier = float(baseline.get("safety_stock_multiplier", 1.0))
-    active_supplier_constraints = baseline.get("supplier_constraints") or {}
+    active_supplier_constraints = cast(
+        Mapping[str, Mapping[str, object]], baseline.get("supplier_constraints") or {}
+    )
     if (
         active_supplier_constraints
         and supplier_constraints
@@ -134,7 +136,9 @@ def optimize_replenishment_policy(
             "optimizer cannot change supplier terms; baseline and candidate must use "
             "identical terms"
         )
-    effective_supplier_constraints = active_supplier_constraints or supplier_constraints or {}
+    effective_supplier_constraints: Mapping[str, Mapping[str, object]] = (
+        active_supplier_constraints or supplier_constraints or {}
+    )
     baseline_supplier_constraints = effective_supplier_constraints
 
     holding = float(holding_cost_per_unit)
@@ -160,7 +164,6 @@ def optimize_replenishment_policy(
             raise ValueError("review_period_days_options must contain integers between 0 and 365")
         if (
             isinstance(safety_multiplier, bool)
-            or not isinstance(safety_multiplier, (int, float))
             or not isfinite(float(safety_multiplier))
             or float(safety_multiplier) < 0
         ):
