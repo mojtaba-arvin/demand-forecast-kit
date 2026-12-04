@@ -102,11 +102,14 @@ and a `wal_checkpoint(NOOP)` frame/status probe when WAL is enabled. The NOOP
 probe does not perform a checkpoint; health reads never run VACUUM, checkpoint,
 or integrity repair.
 
-The endpoint also exposes bounded process-local connection and transaction
-counters by fixed database role: committed/rolled-back transactions, operation
-errors, SQLite busy/locked errors, and transaction/connection duration
-count/sum/min/max. These counters reset on process restart and are not durable
-billing or audit records. The endpoint requires `ops:admin`; it never returns
+The endpoint also exposes bounded connection and transaction counters by fixed
+database role: committed/rolled-back transactions, operation errors, SQLite
+busy/locked errors, and transaction/connection duration count/sum/min/max.
+The API process reports its in-memory counters; the worker publishes a hashed,
+tenant-neutral counter snapshot with its heartbeat, including a freshness flag.
+API counters reset on process restart, and worker snapshots are refreshed only
+when the worker heartbeats; neither is a durable billing or audit record. The
+endpoint requires `ops:admin`; it never returns
 tenant identifiers, SQL text, parameters, credentials, or row contents.
 Thresholds remain informational until reference-host load and soak evidence
 justifies them.
