@@ -169,3 +169,22 @@ def test_policy_schema_rejects_malformed_extension_fields(
     definition.update(extra)
     with pytest.raises(ValueError, match=message):
         registry.register_policy("tenant-a", "bad-policy", "v1", definition)
+
+
+def test_policy_schema_rejects_supplier_ids_that_collide_after_normalization(tmp_path) -> None:
+    registry = ReplenishmentPolicyRegistry(tmp_path / "duplicate-supplier.sqlite")
+    terms = {
+        "minimum_order_quantity": 1,
+        "pack_size": 1,
+        "evidence_reference": "contract://supplier-a/v1",
+        "source_kind": "contract",
+    }
+    definition = {
+        **_definition(),
+        "supplier_constraints": {
+            "supplier-a": terms,
+            " supplier-a ": terms,
+        },
+    }
+    with pytest.raises(ValueError, match="unique after normalization"):
+        registry.register_policy("tenant-a", "bad-policy", "v1", definition)
