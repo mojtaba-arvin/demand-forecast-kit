@@ -587,7 +587,7 @@ def test_worker_executes_periodic_review_with_versioned_supplier_terms(tmp_path)
             "protection_period_demand_quantiles": {"4": {"0.1": 5, "0.5": 10, "0.9": 20}},
             "supplier_id": "supplier-a",
         },
-        interval_seconds=300,
+        interval_seconds=172800,
         first_run_at=datetime.now(UTC) - timedelta(seconds=1),
     )
 
