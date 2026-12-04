@@ -336,7 +336,9 @@ def build_operations_router(service: Any) -> Any:
     @router.get("/sqlite/status")
     def sqlite_status(user: dict[str, Any] = Depends(principal)) -> dict[str, Any]:
         authorize(user, "ops:admin")
-        return collect_sqlite_status(service.state_dir)
+        status = collect_sqlite_status(service.state_dir)
+        status["worker_process_metrics"] = call(store.list_sqlite_process_metrics)
+        return status
 
     @router.get("/scheduler/status")
     def scheduler_status(
