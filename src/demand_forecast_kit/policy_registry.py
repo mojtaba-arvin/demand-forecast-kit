@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 
 @dataclass(frozen=True, slots=True)
@@ -154,7 +154,6 @@ class ReplenishmentPolicyRegistry:
         safety_stock_multiplier = definition.get("safety_stock_multiplier", 1.0)
         if (
             isinstance(safety_stock_multiplier, bool)
-            or not isinstance(safety_stock_multiplier, (int, float))
             or not math.isfinite(float(safety_stock_multiplier))
             or float(safety_stock_multiplier) < 0
             or float(safety_stock_multiplier) > 10
@@ -163,11 +162,15 @@ class ReplenishmentPolicyRegistry:
         supplier_constraints = definition.get("supplier_constraints", {})
         if not isinstance(supplier_constraints, dict):
             raise ValueError("supplier_constraints must be an object keyed by supplier_id")
+        raw_constraints = cast(dict[object, object], supplier_constraints)
         normalized_constraints: dict[str, dict[str, Any]] = {}
-        for supplier_id, constraint in supplier_constraints.items():
+        for supplier_id, raw_constraint in raw_constraints.items():
             if not isinstance(supplier_id, str) or not supplier_id.strip():
                 raise ValueError("supplier constraint keys must be non-blank supplier IDs")
-            if not isinstance(constraint, dict) or set(constraint) != {
+            if not isinstance(raw_constraint, dict):
+                raise ValueError("supplier constraints must be objects")
+            constraint = cast(dict[str, Any], raw_constraint)
+            if set(constraint) != {
                 "minimum_order_quantity",
                 "pack_size",
                 "evidence_reference",
