@@ -81,6 +81,43 @@ def _request(url: str, token: str | None, timeout: float) -> dict[str, Any]:
     }
 
 
+def capture_sqlite_status(
+    base_url: str, token: str | None, timeout: float
+) -> dict[str, Any]:
+    """Capture one admin-only SQLite status snapshot without failing the load probe."""
+    url = base_url.rstrip("/") + "/v1/ops/sqlite/status"
+    headers = {"Accept": "application/json", "User-Agent": "demand-forecast-kit-slo-probe/1"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    request = urllib.request.Request(url, headers=headers, method="GET")
+    captured_at = datetime.now(UTC).isoformat()
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            payload = json.loads(response.read(1024 * 1024).decode("utf-8"))
+            return {
+                "captured_at": captured_at,
+                "http_status": response.status,
+                "available": True,
+                "snapshot": payload,
+            }
+    except urllib.error.HTTPError as exc:
+        status = exc.code
+        exc.close()
+        return {
+            "captured_at": captured_at,
+            "http_status": status,
+            "available": False,
+            "reason": f"http_{status}",
+        }
+    except (urllib.error.URLError, TimeoutError, OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        return {
+            "captured_at": captured_at,
+            "http_status": None,
+            "available": False,
+            "reason": type(exc).__name__,
+        }
+
+
 def run_probe(
     base_url: str,
     path: str,
@@ -89,6 +126,7 @@ def run_probe(
     concurrency: int,
     timeout_seconds: float,
     token: str | None = None,
+    include_sqlite_status: bool = False,
 ) -> dict[str, Any]:
     """Run fixed-concurrency GET traffic for a bounded duration."""
     parsed_url = urlsplit(base_url)
@@ -114,6 +152,11 @@ def run_probe(
         raise ValueError("timeout_seconds must be between 0.1 and 300")
 
     url = base_url.rstrip("/") + path
+    sqlite_status_start = (
+        capture_sqlite_status(base_url, token, timeout_seconds)
+        if include_sqlite_status
+        else None
+    )
     started_at = datetime.now(UTC)
     deadline = time.monotonic() + duration_seconds
     samples: list[dict[str, Any]] = []
@@ -136,6 +179,11 @@ def run_probe(
     for thread in threads:
         thread.join(timeout=timeout_seconds + duration_seconds + 1)
     elapsed = time.perf_counter() - started
+    sqlite_status_end = (
+        capture_sqlite_status(base_url, token, timeout_seconds)
+        if include_sqlite_status
+        else None
+    )
 
     report: dict[str, Any] = {
         "schema_version": 1,
@@ -159,6 +207,11 @@ def run_probe(
         "results": summarize(samples),
         "thresholds_enforced": False,
     }
+    if include_sqlite_status:
+        report["sqlite_status"] = {
+            "start": sqlite_status_start,
+            "end": sqlite_status_end,
+        }
     return report
 
 
@@ -170,6 +223,7 @@ def main() -> int:
     parser.add_argument("--concurrency", type=int, default=4)
     parser.add_argument("--timeout-seconds", type=float, default=5)
     parser.add_argument("--token-env", default="DEMAND_FORECAST_API_TOKEN")
+    parser.add_argument("--include-sqlite-status", action="store_true")
     parser.add_argument("--output", default="artifacts/operations-load-report.json")
     args = parser.parse_args()
     if not args.base_url:
@@ -182,6 +236,7 @@ def main() -> int:
         concurrency=args.concurrency,
         timeout_seconds=args.timeout_seconds,
         token=os.environ.get(args.token_env) or None,
+        include_sqlite_status=args.include_sqlite_status,
     )
     output = os.path.abspath(args.output)
     os.makedirs(os.path.dirname(output), exist_ok=True)
