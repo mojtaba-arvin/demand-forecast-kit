@@ -423,3 +423,50 @@ def test_policy_feedback_api_selects_lowest_observed_cost(client: TestClient) ->
     assert selected.status_code == 200
     assert selected.json()["selected"]["policy_id"] == "lean"
     assert selected.json()["used_fallback"] is False
+
+
+def test_sqlite_health_endpoint_is_admin_only_and_tenant_neutral(tmp_path, monkeypatch) -> None:
+    read_token = "tenant-a-read-secret"
+    admin_token = "tenant-a-admin-secret"
+
+    def digest(token: str) -> str:
+        return hashlib.sha256(token.encode()).hexdigest()
+
+    monkeypatch.setenv("DEMAND_FORECAST_ENV", "production")
+    monkeypatch.setenv(
+        "DEMAND_FORECAST_API_KEYS",
+        json.dumps(
+            [
+                {
+                    "key_id": "a-read",
+                    "token_sha256": digest(read_token),
+                    "tenant_id": "tenant-a",
+                    "scopes": ["ops:read"],
+                },
+                {
+                    "key_id": "a-admin",
+                    "token_sha256": digest(admin_token),
+                    "tenant_id": "tenant-a",
+                    "scopes": ["ops:admin"],
+                },
+            ]
+        ),
+    )
+    client = TestClient(create_app(RunService(tmp_path / "sqlite-health-api-state")))
+
+    denied = client.get(
+        "/v1/ops/sqlite/status",
+        headers={"Authorization": f"Bearer {read_token}"},
+    )
+    assert denied.status_code == 403
+
+    response = client.get(
+        "/v1/ops/sqlite/status",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert response.status_code == 200
+    status = response.json()
+    assert status["read_only"] is True
+    assert status["tenant_labels_included"] is False
+    assert {item["database"] for item in status["databases"]} == {"runs", "operations"}
+    assert "tenant-a" not in json.dumps(status)
