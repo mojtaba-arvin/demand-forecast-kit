@@ -205,14 +205,13 @@ def test_periodic_review_rejects_invalid_lead_time_and_realized_horizon_demand()
         )
 
     invalid_actual = InventoryScenario(
-        **{
-            **base.__dict__,
-            "lead_time_days": 1,
-            "protection_period_demand_quantiles": {
-                3: {0.1: 2.0, 0.5: 4.0, 0.9: 8.0}
-            },
-            "realized_protection_period_demand": {3: float("nan")},
-        }
+        scenario_id="invalid-period-actual",
+        lead_time_demand_quantiles=base.lead_time_demand_quantiles,
+        realized_lead_time_demand=base.realized_lead_time_demand,
+        inventory_position=base.inventory_position,
+        lead_time_days=1,
+        protection_period_demand_quantiles={3: {0.1: 2.0, 0.5: 4.0, 0.9: 8.0}},
+        realized_protection_period_demand={3: float("nan")},
     )
     with pytest.raises(ValueError, match="realized protection-period demand"):
         evaluate_inventory_policy(
