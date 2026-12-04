@@ -248,10 +248,7 @@ def test_pr_accepts_git_main_sync_only_for_matching_head_and_two_parents() -> No
     assert validate_pull_request(pr, [commit]) == []
 
     commit["parents"] = [{"sha": "a" * 40}]
-    assert any(
-        "commit cccccccccccc" in error
-        for error in validate_pull_request(pr, [commit])
-    )
+    assert any("commit cccccccccccc" in error for error in validate_pull_request(pr, [commit]))
 
     commit["parents"] = [{"sha": "a" * 40}, {"sha": "b" * 40}]
     commit["commit"] = {"message": f"Merge branch 'main' into {branch}-other"}
