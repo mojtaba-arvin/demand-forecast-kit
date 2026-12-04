@@ -92,6 +92,25 @@ artifact beside the HTTP load report, scheduler status samples, deployment
 commit/image digest, and host inventory. Do not treat a short sample as a
 24-hour SLO result.
 
+## SQLite storage diagnostics
+
+The admin-only `GET /v1/ops/sqlite/status` endpoint returns tenant-neutral,
+read-only snapshots for the known application databases (runs, operations,
+policies, and model artifacts). It reports database/WAL/SHM file bytes,
+logical page bytes, free pages, journal mode, WAL auto-checkpoint configuration,
+and a `wal_checkpoint(NOOP)` frame/status probe when WAL is enabled. The NOOP
+probe does not perform a checkpoint; health reads never run VACUUM, checkpoint,
+or integrity repair.
+
+The endpoint also exposes bounded process-local connection and transaction
+counters by fixed database role: committed/rolled-back transactions, operation
+errors, SQLite busy/locked errors, and transaction/connection duration
+count/sum/min/max. These counters reset on process restart and are not durable
+billing or audit records. The endpoint requires `ops:admin`; it never returns
+tenant identifiers, SQL text, parameters, credentials, or row contents.
+Thresholds remain informational until reference-host load and soak evidence
+justifies them.
+
 ## Acceptance gaps
 
 - Scheduler due/claim/start/finish timestamps and tenant-safe lag summaries are implemented by PR #215, including lateness percentiles, overdue jobs, and failed/expired attempt counts. Continue validating delayed, retried, expired and permanently failed jobs during the operational drill.
