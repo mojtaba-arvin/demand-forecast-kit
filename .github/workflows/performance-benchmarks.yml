@@ -46,7 +46,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: performance-benchmarks-${{ github.ref }}
+  group: performance-benchmarks-${{ github.ref }}-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:
