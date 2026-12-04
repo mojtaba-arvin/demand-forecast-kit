@@ -39,9 +39,9 @@ def test_reference_batch_uses_ten_distinct_runs_and_does_not_leak_token() -> Non
     assert 'RUNS="${BENCHMARK_RUNS:-10}"' in script
     assert "(( RUNS == 10 ))" in script
     assert 'env -u GH_TOKEN "${RUNNER_DIR}/run.sh"' in script
-    assert "workflow_dispatch" in script
+    assert "gh workflow run performance-benchmarks.yml" in script
     assert "calibrate_baseline.py" in script
-    assert "draft:false" in script
+    assert '"draft":false' in script
 
 
 def test_reference_workflow_attaches_unique_assets_to_release() -> None:
