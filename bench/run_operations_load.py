@@ -81,9 +81,7 @@ def _request(url: str, token: str | None, timeout: float) -> dict[str, Any]:
     }
 
 
-def capture_sqlite_status(
-    base_url: str, token: str | None, timeout: float
-) -> dict[str, Any]:
+def capture_sqlite_status(base_url: str, token: str | None, timeout: float) -> dict[str, Any]:
     """Capture one admin-only SQLite status snapshot without failing the load probe."""
     url = base_url.rstrip("/") + "/v1/ops/sqlite/status"
     headers = {"Accept": "application/json", "User-Agent": "demand-forecast-kit-slo-probe/1"}
@@ -158,11 +156,7 @@ def run_probe(
         raise ValueError("timeout_seconds must be between 0.1 and 300")
 
     url = base_url.rstrip("/") + path
-    sqlite_status_start = (
-        capture_sqlite_status(base_url, token, timeout_seconds)
-        if include_sqlite_status
-        else None
-    )
+    sqlite_status_start = capture_sqlite_status(base_url, token, timeout_seconds) if include_sqlite_status else None
     started_at = datetime.now(UTC)
     deadline = time.monotonic() + duration_seconds
     samples: list[dict[str, Any]] = []
@@ -185,11 +179,7 @@ def run_probe(
     for thread in threads:
         thread.join(timeout=timeout_seconds + duration_seconds + 1)
     elapsed = time.perf_counter() - started
-    sqlite_status_end = (
-        capture_sqlite_status(base_url, token, timeout_seconds)
-        if include_sqlite_status
-        else None
-    )
+    sqlite_status_end = capture_sqlite_status(base_url, token, timeout_seconds) if include_sqlite_status else None
 
     report: dict[str, Any] = {
         "schema_version": 1,
