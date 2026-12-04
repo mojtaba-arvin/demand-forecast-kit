@@ -100,9 +100,14 @@ The admin-only `GET /v1/ops/sqlite/status` endpoint returns tenant-neutral,
 read-only snapshots for the known application databases (runs, operations,
 policies, and model artifacts). It reports database/WAL/SHM file bytes,
 logical page bytes, free pages, journal mode, WAL auto-checkpoint configuration,
-and a `wal_checkpoint(NOOP)` frame/status probe when WAL is enabled. The NOOP
-probe does not perform a checkpoint; health reads never run VACUUM, checkpoint,
-or integrity repair.
+and WAL checkpoint progress read directly from the first 136 bytes of SQLite's
+`-shm` WAL-index file. The two checksummed `WalIndexHdr` copies provide
+`mxFrame`; `WalCkptInfo` provides `nBackfill` and `nBackfillAttempted`. The
+collector never issues `PRAGMA wal_checkpoint` or opens a read-write connection.
+It reports pending frames as `mxFrame - nBackfill`; OS-level busy-lock state is
+not read and is reported as unavailable. Missing, unstable, or unsupported
+WAL-index data is reported as unavailable rather than triggering a checkpoint.
+Health reads never run VACUUM, checkpoint, or integrity repair.
 
 The endpoint also exposes bounded connection and transaction counters by fixed
 database role: committed/rolled-back transactions, operation errors, SQLite
