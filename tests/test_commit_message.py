@@ -226,18 +226,10 @@ def test_duplicate_commit_page_fails_closed() -> None:
 
 
 def test_git_main_sync_merge_subject_has_narrow_exception() -> None:
-    branch = (
-        "feat/issue-212-periodic-review-safety-stock-"
-        "supplier-constraints"
-    )
+    branch = "feat/issue-212-periodic-review-safety-stock-supplier-constraints"
     subject = f"Merge branch 'main' into {branch}"
     assert validate_message(subject, allow_merge=True)
-    assert (
-        validate_message(
-            subject, allow_merge=True, allow_branch_main_sync=True
-        )
-        == []
-    )
+    assert validate_message(subject, allow_merge=True, allow_branch_main_sync=True) == []
 
 
 def test_pr_accepts_git_main_sync_only_for_matching_head_and_two_parents() -> None:
@@ -256,10 +248,7 @@ def test_pr_accepts_git_main_sync_only_for_matching_head_and_two_parents() -> No
     assert validate_pull_request(pr, [commit]) == []
 
     commit["parents"] = [{"sha": "a" * 40}]
-    assert any(
-        "commit cccccccccccc" in error
-        for error in validate_pull_request(pr, [commit])
-    )
+    assert any("commit cccccccccccc" in error for error in validate_pull_request(pr, [commit]))
 
     commit["parents"] = [{"sha": "a" * 40}, {"sha": "b" * 40}]
     commit["commit"] = {"message": f"Merge branch 'main' into {branch}-other"}
