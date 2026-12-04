@@ -24,12 +24,14 @@ def _write_wal_index_files(
     n_backfill_attempted: int = 0,
     corrupt_headers: bool = False,
     different_headers: bool = False,
+    big_end_cksum: bool = False,
 ) -> tuple[Path, Path]:
     database = tmp_path / "synthetic.sqlite"
     page_size = 4096
     salt = b"12345678"
     wal_header = bytearray(32)
-    struct.pack_into(">III", wal_header, 0, 0x377F0682, 3007000, page_size)
+    magic = 0x377F0683 if big_end_cksum else 0x377F0682
+    struct.pack_into(">III", wal_header, 0, magic, 3007000, page_size)
     wal_header[16:24] = salt
     wal_path = Path(f"{database}-wal")
     wal_path.write_bytes(bytes(wal_header) + bytes(mx_frame * (24 + page_size)))
@@ -41,15 +43,16 @@ def _write_wal_index_files(
         struct.pack_into(f"{native_endian}I", header, 0, 3007000)
         struct.pack_into(f"{native_endian}I", header, 8, change)
         header[12] = 1
-        header[13] = 0
+        header[13] = 1 if big_end_cksum else 0
         struct.pack_into(f"{native_endian}H", header, 14, page_size)
         struct.pack_into(f"{native_endian}I", header, 16, mx_frame)
         header[32:40] = salt
         checksum_1 = 0
         checksum_2 = 0
+        checksum_endian = "big" if big_end_cksum else "little"
         for position in range(0, 40, 8):
-            word_1 = int.from_bytes(header[position : position + 4], "little")
-            word_2 = int.from_bytes(header[position + 4 : position + 8], "little")
+            word_1 = int.from_bytes(header[position : position + 4], checksum_endian)
+            word_2 = int.from_bytes(header[position + 4 : position + 8], checksum_endian)
             checksum_1 = (checksum_1 + word_1 + checksum_2) & 0xFFFFFFFF
             checksum_2 = (checksum_2 + word_2 + checksum_1) & 0xFFFFFFFF
         struct.pack_into(f"{native_endian}I", header, 40, checksum_1)
@@ -128,6 +131,13 @@ def test_wal_index_reader_rejects_invalid_checkpoint_progress(
     assert _read_wal_index_checkpoint_state(database)["reason"] == (
         "wal_checkpoint_progress_invalid"
     )
+
+
+def test_wal_index_reader_supports_big_endian_checksums(tmp_path: Path) -> None:
+    database, _ = _write_wal_index_files(tmp_path, mx_frame=1, big_end_cksum=True)
+    result = _read_wal_index_checkpoint_state(database)
+    assert result["available"] is True
+    assert result["log_frames"] == 1
 
 
 def test_wal_index_reader_selects_newer_valid_header(tmp_path: Path) -> None:
