@@ -1,3 +1,5 @@
+from typing import Any
+
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -117,3 +119,54 @@ def test_newsvendor_quantity_is_monotone_in_target_service_level(
     )
 
     assert low_result.quantity <= high_result.quantity
+
+
+def test_newsvendor_applies_safety_stock_multiplier_and_supplier_constraints() -> None:
+    result = newsvendor_order(
+        {0.1: 5.0, 0.5: 10.0, 0.9: 20.0},
+        underage_cost=9.0,
+        overage_cost=1.0,
+        inventory_position=0.0,
+        pack_size=6,
+        safety_stock_multiplier=0.5,
+        minimum_order_quantity=17,
+        supplier_pack_size=4,
+    )
+
+    assert result.target_stock_level == pytest.approx(15.0)
+    assert result.unrounded_quantity == pytest.approx(15.0)
+    assert result.quantity == 24
+
+
+def test_newsvendor_does_not_apply_supplier_moq_when_no_order_is_needed() -> None:
+    result = newsvendor_order(
+        {0.1: 5.0, 0.5: 10.0, 0.9: 20.0},
+        underage_cost=9.0,
+        overage_cost=1.0,
+        inventory_position=25.0,
+        minimum_order_quantity=100,
+        supplier_pack_size=12,
+    )
+
+    assert result.quantity == 0
+
+
+@pytest.mark.parametrize(
+    ("options", "message"),
+    [
+        ({"safety_stock_multiplier": True}, "safety_stock_multiplier"),
+        ({"minimum_order_quantity": -1}, "minimum_order_quantity"),
+        ({"supplier_pack_size": 0}, "supplier_pack_size"),
+    ],
+)
+def test_newsvendor_rejects_invalid_safety_stock_and_supplier_terms(
+    options: dict[str, Any], message: str
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        newsvendor_order(
+            {0.1: 5.0, 0.5: 10.0, 0.9: 20.0},
+            underage_cost=9.0,
+            overage_cost=1.0,
+            inventory_position=0.0,
+            **options,
+        )

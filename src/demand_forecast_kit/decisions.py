@@ -5,7 +5,7 @@ from __future__ import annotations
 from bisect import bisect_left
 from collections.abc import Mapping
 from dataclasses import dataclass
-from math import ceil, isfinite
+from math import ceil, isfinite, lcm
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,6 +26,9 @@ def newsvendor_order(
     overage_cost: float,
     inventory_position: float,
     pack_size: int = 1,
+    safety_stock_multiplier: float = 1.0,
+    minimum_order_quantity: int = 0,
+    supplier_pack_size: int = 1,
 ) -> OrderRecommendation:
     """Return a pack-size-rounded order quantity using the newsvendor critical fractile.
 
@@ -48,6 +51,16 @@ def newsvendor_order(
         raise ValueError("inventory_position must be finite")
     if type(pack_size) is not int or pack_size < 1:
         raise ValueError("pack_size must be a positive integer")
+    if (
+        isinstance(safety_stock_multiplier, bool)
+        or not isfinite(float(safety_stock_multiplier))
+        or safety_stock_multiplier < 0
+    ):
+        raise ValueError("safety_stock_multiplier must be finite and non-negative")
+    if type(minimum_order_quantity) is not int or minimum_order_quantity < 0:
+        raise ValueError("minimum_order_quantity must be a non-negative integer")
+    if type(supplier_pack_size) is not int or supplier_pack_size < 1:
+        raise ValueError("supplier_pack_size must be a positive integer")
     if not lead_time_demand_quantiles:
         raise ValueError("at least one lead-time demand quantile is required")
 
@@ -83,8 +96,31 @@ def newsvendor_order(
             values[upper_index] - values[lower_index]
         )
 
+    median_index = bisect_left(levels, 0.5)
+    if levels[median_index] == 0.5:
+        median_stock_level = values[median_index]
+    elif median_index == 0 or median_index == len(levels):
+        median_stock_level = target_stock_level
+    else:
+        lower_level, upper_level = levels[median_index - 1], levels[median_index]
+        weight = (0.5 - lower_level) / (upper_level - lower_level)
+        median_stock_level = values[median_index - 1] + weight * (
+            values[median_index] - values[median_index - 1]
+        )
+    if target_stock_level > median_stock_level:
+        target_stock_level = median_stock_level + safety_stock_multiplier * (
+            target_stock_level - median_stock_level
+        )
     unrounded_quantity = max(0.0, target_stock_level - inventory_position)
-    rounded_quantity = ceil(unrounded_quantity / pack_size) * pack_size if unrounded_quantity else 0
+    effective_pack_size = lcm(pack_size, supplier_pack_size)
+    minimum_adjusted_quantity = (
+        max(unrounded_quantity, float(minimum_order_quantity)) if unrounded_quantity > 0 else 0.0
+    )
+    rounded_quantity = (
+        ceil(minimum_adjusted_quantity / effective_pack_size) * effective_pack_size
+        if minimum_adjusted_quantity
+        else 0
+    )
     return OrderRecommendation(
         quantity=rounded_quantity,
         target_stock_level=target_stock_level,

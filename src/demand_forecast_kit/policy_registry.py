@@ -11,9 +11,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
-
-from demand_forecast_kit.sqlite_health import tracked_connection
+from typing import Any, cast
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,13 +106,15 @@ class ReplenishmentPolicyRegistry:
 
     @contextmanager
     def _connect(self) -> Generator[sqlite3.Connection]:
-        with tracked_connection(
-            self.database,
-            "policies",
-            timeout=15.0,
-            setup_sql=("PRAGMA foreign_keys = ON", "PRAGMA busy_timeout = 15000"),
-        ) as db:
-            yield db
+        db = sqlite3.connect(self.database, timeout=15.0)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys = ON")
+        db.execute("PRAGMA busy_timeout = 15000")
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
 
     @staticmethod
     def _required(value: str, field: str) -> str:
@@ -129,6 +129,9 @@ class ReplenishmentPolicyRegistry:
             "underage_cost",
             "overage_cost",
             "pack_size",
+            "review_period_days",
+            "safety_stock_multiplier",
+            "supplier_constraints",
             "description",
             "metadata",
         }
@@ -145,6 +148,59 @@ class ReplenishmentPolicyRegistry:
         pack_size = definition.get("pack_size", 1)
         if type(pack_size) is not int or pack_size < 1:
             raise ValueError("pack_size must be a positive integer")
+        review_period_days = definition.get("review_period_days", 0)
+        if type(review_period_days) is not int or not 0 <= review_period_days <= 365:
+            raise ValueError("review_period_days must be an integer between 0 and 365")
+        safety_stock_multiplier = definition.get("safety_stock_multiplier", 1.0)
+        if (
+            isinstance(safety_stock_multiplier, bool)
+            or not math.isfinite(float(safety_stock_multiplier))
+            or float(safety_stock_multiplier) < 0
+            or float(safety_stock_multiplier) > 10
+        ):
+            raise ValueError("safety_stock_multiplier must be finite and between 0 and 10")
+        supplier_constraints = definition.get("supplier_constraints", {})
+        if not isinstance(supplier_constraints, dict):
+            raise ValueError("supplier_constraints must be an object keyed by supplier_id")
+        raw_constraints = cast(dict[object, object], supplier_constraints)
+        normalized_constraints: dict[str, dict[str, Any]] = {}
+        for supplier_id, raw_constraint in raw_constraints.items():
+            if not isinstance(supplier_id, str) or not supplier_id.strip():
+                raise ValueError("supplier constraint keys must be non-blank supplier IDs")
+            if not isinstance(raw_constraint, dict):
+                raise ValueError("supplier constraints must be objects")
+            constraint = cast(dict[str, Any], raw_constraint)
+            if set(constraint) != {
+                "minimum_order_quantity",
+                "pack_size",
+                "evidence_reference",
+                "source_kind",
+            }:
+                raise ValueError(
+                    "supplier constraints require MOQ, pack_size, evidence_reference, "
+                    "and source_kind"
+                )
+            minimum_order_quantity = constraint["minimum_order_quantity"]
+            supplier_pack_size = constraint["pack_size"]
+            if type(minimum_order_quantity) is not int or minimum_order_quantity < 0:
+                raise ValueError("supplier minimum_order_quantity must be a non-negative integer")
+            if type(supplier_pack_size) is not int or supplier_pack_size < 1:
+                raise ValueError("supplier pack_size must be a positive integer")
+            evidence_reference = constraint["evidence_reference"]
+            source_kind = constraint["source_kind"]
+            if not isinstance(evidence_reference, str) or not evidence_reference.strip():
+                raise ValueError("supplier constraint evidence_reference must be non-blank")
+            if source_kind not in {"observed", "contract"}:
+                raise ValueError("supplier constraint source_kind must be observed or contract")
+            normalized_supplier_id = supplier_id.strip()
+            if normalized_supplier_id in normalized_constraints:
+                raise ValueError("supplier constraint keys must be unique after normalization")
+            normalized_constraints[normalized_supplier_id] = {
+                "minimum_order_quantity": minimum_order_quantity,
+                "pack_size": supplier_pack_size,
+                "evidence_reference": evidence_reference.strip(),
+                "source_kind": source_kind,
+            }
         description = definition.get("description")
         if description is not None and (
             not isinstance(description, str) or not description.strip()
@@ -152,7 +208,13 @@ class ReplenishmentPolicyRegistry:
             raise ValueError("description must be a non-blank string when provided")
         if not isinstance(definition.get("metadata", {}), dict):
             raise ValueError("metadata must be a JSON object")
-        normalized = {**definition, "pack_size": pack_size}
+        normalized = {
+            **definition,
+            "pack_size": pack_size,
+            "review_period_days": review_period_days,
+            "safety_stock_multiplier": float(safety_stock_multiplier),
+            "supplier_constraints": normalized_constraints,
+        }
         try:
             return json.dumps(normalized, sort_keys=True, separators=(",", ":"), allow_nan=False)
         except (TypeError, ValueError) as exc:

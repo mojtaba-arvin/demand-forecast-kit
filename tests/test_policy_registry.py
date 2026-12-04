@@ -1,5 +1,6 @@
 import sqlite3
 from contextlib import closing
+from typing import Any
 
 import pytest
 
@@ -78,3 +79,112 @@ def test_policy_version_and_activation_history_are_immutable(tmp_path) -> None:
             )
         with pytest.raises(sqlite3.IntegrityError, match="policy events are immutable"):
             db.execute("DELETE FROM replenishment_policy_events")
+
+
+def test_policy_schema_accepts_review_safety_stock_and_evidenced_supplier_terms(tmp_path) -> None:
+    registry = ReplenishmentPolicyRegistry(tmp_path / "policy-extension.sqlite")
+    record = registry.register_policy(
+        "tenant-a",
+        "periodic-policy",
+        "v1",
+        {
+            **_definition(),
+            "review_period_days": 7,
+            "safety_stock_multiplier": 0.75,
+            "supplier_constraints": {
+                "supplier-a": {
+                    "minimum_order_quantity": 24,
+                    "pack_size": 6,
+                    "evidence_reference": "contract://supplier-a/terms-v1",
+                    "source_kind": "contract",
+                }
+            },
+        },
+    )
+
+    assert record.definition["review_period_days"] == 7
+    assert record.definition["safety_stock_multiplier"] == 0.75
+    assert record.definition["supplier_constraints"]["supplier-a"]["minimum_order_quantity"] == 24
+
+
+@pytest.mark.parametrize(
+    "constraint",
+    [
+        {
+            "minimum_order_quantity": 10,
+            "pack_size": 2,
+            "evidence_reference": "",
+            "source_kind": "contract",
+        },
+        {
+            "minimum_order_quantity": -1,
+            "pack_size": 2,
+            "evidence_reference": "contract://supplier-a/v1",
+            "source_kind": "contract",
+        },
+        {
+            "minimum_order_quantity": 10,
+            "pack_size": 0,
+            "evidence_reference": "contract://supplier-a/v1",
+            "source_kind": "contract",
+        },
+        {
+            "minimum_order_quantity": 10,
+            "pack_size": 2,
+            "evidence_reference": "scenario://synthetic",
+            "source_kind": "simulated",
+        },
+    ],
+)
+def test_policy_schema_rejects_unproven_supplier_constraints(tmp_path, constraint) -> None:
+    registry = ReplenishmentPolicyRegistry(tmp_path / "invalid-policy.sqlite")
+    definition = {
+        **_definition(),
+        "supplier_constraints": {"supplier-a": constraint},
+    }
+    with pytest.raises(ValueError):
+        registry.register_policy("tenant-a", "bad-policy", "v1", definition)
+
+
+@pytest.mark.parametrize(
+    ("extra", "message"),
+    [
+        ({"review_period_days": -1}, "review_period_days"),
+        ({"review_period_days": 366}, "review_period_days"),
+        ({"safety_stock_multiplier": -0.1}, "safety_stock_multiplier"),
+        ({"safety_stock_multiplier": 11.0}, "safety_stock_multiplier"),
+        ({"supplier_constraints": []}, "supplier_constraints"),
+        ({"supplier_constraints": {1: {}}}, "supplier constraint keys"),
+        ({"supplier_constraints": {"supplier-a": []}}, "must be objects"),
+        ({"supplier_constraints": {"supplier-a": {"minimum_order_quantity": 1}}}, "require MOQ"),
+        ({"description": ""}, "description"),
+        ({"metadata": []}, "metadata"),
+    ],
+)
+def test_policy_schema_rejects_malformed_extension_fields(
+    tmp_path, extra: dict[str, Any], message: str
+) -> None:
+    registry = ReplenishmentPolicyRegistry(tmp_path / "malformed-policy.sqlite")
+    definition = _definition()
+    definition.update(extra)
+    with pytest.raises(ValueError, match=message):
+        registry.register_policy("tenant-a", "bad-policy", "v1", definition)
+
+
+def test_policy_schema_rejects_supplier_ids_that_collide_after_normalization(tmp_path) -> None:
+    registry = ReplenishmentPolicyRegistry(tmp_path / "duplicate-supplier.sqlite")
+    terms = {
+        "minimum_order_quantity": 1,
+        "pack_size": 1,
+        "evidence_reference": "contract://supplier-a/v1",
+        "source_kind": "contract",
+    }
+    definition = {
+        **_definition(),
+        "supplier_constraints": {
+            "supplier-a": terms,
+            " supplier-a ": terms,
+        },
+    }
+    with pytest.raises(ValueError, match="unique after normalization"):
+        registry.register_policy("tenant-a", "bad-policy", "v1", definition)

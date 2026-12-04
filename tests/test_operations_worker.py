@@ -1,4 +1,7 @@
 from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import pytest
 
 from demand_forecast_kit.operations import OperationalStore
 from demand_forecast_kit.operations_worker import OperationalWorker
@@ -447,12 +450,6 @@ def test_worker_heartbeat_is_tenant_scoped_and_stops_cleanly(tmp_path) -> None:
     assert active[0]["status"] == "running"
     assert active[0]["healthy"] is True
     assert store.list_worker_heartbeats("tenant-b") == []
-    process_metrics = store.list_sqlite_process_metrics()
-    assert len(process_metrics) == 1
-    assert len(process_metrics[0]["worker_key"]) == 16
-    assert process_metrics[0]["healthy"] is True
-    assert "operations" in process_metrics[0]["metrics"]
-    assert "tenant-a" not in str(process_metrics[0])
 
     assert worker.stop("tenant-a") is True
     stopped = store.list_worker_heartbeats("tenant-a")
@@ -538,7 +535,7 @@ def test_worker_uses_active_versioned_policy_instead_of_schedule_costs(tmp_path)
             "overage_cost": 99,
             "pack_size": 1,
         },
-        interval_seconds=300,
+        interval_seconds=172800,
         first_run_at=datetime.now(UTC) - timedelta(seconds=1),
     )
 
@@ -557,40 +554,171 @@ def test_worker_uses_active_versioned_policy_instead_of_schedule_costs(tmp_path)
     assert run.model_version == "v2"
 
 
-def test_sqlite_process_metrics_are_bounded_and_expire_without_tenant_labels(
-    tmp_path,
+def test_worker_executes_periodic_review_with_versioned_supplier_terms(tmp_path) -> None:
+    from demand_forecast_kit.policy_registry import ReplenishmentPolicyRegistry
+
+    service = RunService(tmp_path / "state")
+    store = OperationalStore(service.state_dir / "operations.sqlite")
+    store.create_warehouse("tenant-a", "WH-1", "Main", "main")
+    store.record_inventory("tenant-a", "WH-1", "SKU-1", 0)
+    policies = ReplenishmentPolicyRegistry(service.state_dir / "policies.sqlite")
+    policies.register_policy(
+        "tenant-a",
+        "periodic-policy",
+        "v1",
+        {
+            "policy_type": "newsvendor",
+            "underage_cost": 9.0,
+            "overage_cost": 1.0,
+            "pack_size": 6,
+            "review_period_days": 2,
+            "safety_stock_multiplier": 0.5,
+            "supplier_constraints": {
+                "supplier-a": {
+                    "minimum_order_quantity": 17,
+                    "pack_size": 4,
+                    "evidence_reference": "contract://supplier-a/terms-v1",
+                    "source_kind": "contract",
+                }
+            },
+        },
+    )
+    policies.activate("tenant-a", "periodic-policy", "v1", expected_active_version=None)
+    store.create_schedule(
+        "tenant-a",
+        job_type="replenishment_review",
+        payload={
+            "warehouse_id": "WH-1",
+            "sku_id": "SKU-1",
+            "policy_id": "periodic-policy",
+            "lead_time_days": 2,
+            "protection_period_demand_quantiles": {"4": {"0.1": 5, "0.5": 10, "0.9": 20}},
+            "supplier_id": " supplier-a ",
+        },
+        interval_seconds=172800,
+        first_run_at=datetime.now(UTC) - timedelta(seconds=1),
+    )
+
+    report = OperationalWorker(service, store, policy_registry=policies).run_once("tenant-a")
+
+    assert report["failed"] == []
+    result = report["completed"][0]["result"]
+    stored_decisions = service.registry.list_inventory_decisions(result["run"]["run_id"])
+    decision = stored_decisions[0].decision
+    assert decision["quantity"] == 24
+    assert decision["review_period_days"] == 2
+    assert decision["protection_period_days"] == 4
+    assert decision["supplier_id"] == "supplier-a"
+    assert decision["supplier_constraint_evidence_reference"] == "contract://supplier-a/terms-v1"
+
+
+@pytest.mark.parametrize(
+    ("interval_seconds", "payload_overrides", "message"),
+    [
+        (300, {}, "scheduled job interval must match"),
+        (172800, {"lead_time_days": None}, "positive lead_time_days"),
+        (172800, {"protection_period_demand_quantiles": {}}, "missing quantiles"),
+        (172800, {"supplier_id": None}, "supplier_id is required"),
+        (172800, {"supplier_id": "supplier-b"}, "no constraints for supplier"),
+    ],
+)
+def test_worker_rejects_periodic_review_schedule_and_supplier_mismatches(
+    tmp_path, interval_seconds: int, payload_overrides: dict[str, Any], message: str
 ) -> None:
-    store = OperationalStore(tmp_path / "operations.sqlite")
-    recorded_at = datetime(2026, 11, 25, 12, 0, tzinfo=UTC)
-    store.record_sqlite_process_metrics(
-        "worker-host:1234",
-        {"operations": {"counters": {"transactions_committed": 4}}},
-        now=recorded_at,
+    from demand_forecast_kit.policy_registry import ReplenishmentPolicyRegistry
+
+    service = RunService(tmp_path / "state")
+    store = OperationalStore(service.state_dir / "operations.sqlite")
+    store.create_warehouse("tenant-a", "WH-1", "Main", "main")
+    store.record_inventory("tenant-a", "WH-1", "SKU-1", 0)
+    policies = ReplenishmentPolicyRegistry(service.state_dir / "policies.sqlite")
+    policies.register_policy(
+        "tenant-a",
+        "periodic-policy",
+        "v1",
+        {
+            "policy_type": "newsvendor",
+            "underage_cost": 9.0,
+            "overage_cost": 1.0,
+            "pack_size": 6,
+            "review_period_days": 2,
+            "safety_stock_multiplier": 0.5,
+            "supplier_constraints": {
+                "supplier-a": {
+                    "minimum_order_quantity": 17,
+                    "pack_size": 4,
+                    "evidence_reference": "contract://supplier-a/terms-v1",
+                    "source_kind": "contract",
+                }
+            },
+        },
+    )
+    policies.activate("tenant-a", "periodic-policy", "v1", expected_active_version=None)
+    payload: dict[str, Any] = {
+        "warehouse_id": "WH-1",
+        "sku_id": "SKU-1",
+        "policy_id": "periodic-policy",
+        "lead_time_days": 2,
+        "protection_period_demand_quantiles": {"4": {"0.1": 5, "0.5": 10, "0.9": 20}},
+        "supplier_id": "supplier-a",
+    }
+    payload.update(payload_overrides)
+    store.create_schedule(
+        "tenant-a",
+        job_type="replenishment_review",
+        payload=payload,
+        interval_seconds=interval_seconds,
+        first_run_at=datetime.now(UTC) - timedelta(seconds=1),
     )
 
-    current = store.list_sqlite_process_metrics(
-        stale_after_seconds=90,
-        now=recorded_at + timedelta(seconds=91),
+    report = OperationalWorker(service, store, policy_registry=policies).run_once("tenant-a")
+
+    assert report["completed"] == []
+    assert message in report["failed"][0]["error"]
+
+
+@pytest.mark.parametrize(
+    "extended_fields",
+    [
+        {"review_period_days": 2},
+        {"safety_stock_multiplier": 0.5},
+        {
+            "supplier_constraints": {
+                "supplier-a": {
+                    "minimum_order_quantity": 1,
+                    "pack_size": 1,
+                    "evidence_reference": "contract://supplier-a/v1",
+                    "source_kind": "contract",
+                }
+            }
+        },
+    ],
+)
+def test_worker_requires_versioned_policy_for_extended_dimensions(
+    tmp_path, extended_fields: dict[str, Any]
+) -> None:
+    service = RunService(tmp_path / "state")
+    store = OperationalStore(service.state_dir / "operations.sqlite")
+    store.create_warehouse("tenant-a", "WH-1", "Main", "main")
+    store.record_inventory("tenant-a", "WH-1", "SKU-1", 0)
+    payload: dict[str, Any] = {
+        "warehouse_id": "WH-1",
+        "sku_id": "SKU-1",
+        "lead_time_demand_quantiles": {"0.1": 5, "0.5": 10, "0.9": 20},
+        "underage_cost": 9.0,
+        "overage_cost": 1.0,
+        "pack_size": 1,
+    }
+    payload.update(extended_fields)
+    store.create_schedule(
+        "tenant-a",
+        job_type="replenishment_review",
+        payload=payload,
+        interval_seconds=300,
+        first_run_at=datetime.now(UTC) - timedelta(seconds=1),
     )
 
-    assert len(current) == 1
-    assert current[0]["healthy"] is False
-    assert current[0]["worker_key"] != "worker-host:1234"
-    assert current[0]["metrics"]["operations"]["counters"]["transactions_committed"] == 4
-    assert "tenant" not in str(current[0])
+    report = OperationalWorker(service, store).run_once("tenant-a")
 
-
-def test_sqlite_process_metric_history_is_capped_at_one_hundred_workers(tmp_path) -> None:
-    store = OperationalStore(tmp_path / "operations.sqlite")
-    recorded_at = datetime(2026, 11, 25, 12, 0, tzinfo=UTC)
-    for index in range(105):
-        store.record_sqlite_process_metrics(
-            f"worker-{index}",
-            {"operations": {"counters": {"transactions_committed": index}}},
-            now=recorded_at + timedelta(seconds=index),
-        )
-
-    snapshots = store.list_sqlite_process_metrics(now=recorded_at + timedelta(seconds=105))
-
-    assert len(snapshots) == 100
-    assert snapshots[0]["metrics"]["operations"]["counters"]["transactions_committed"] == 104
+    assert report["completed"] == []
+    assert "require an active versioned policy" in report["failed"][0]["error"]

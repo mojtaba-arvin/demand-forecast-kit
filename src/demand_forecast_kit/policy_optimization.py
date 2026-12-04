@@ -6,11 +6,11 @@ import hashlib
 import itertools
 import json
 import random
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from math import isfinite
 from statistics import fmean
-from typing import Any
+from typing import Any, cast
 
 from demand_forecast_kit.inventory import InventoryScenario, evaluate_inventory_policy
 from demand_forecast_kit.policy_registry import ReplenishmentPolicyRegistry
@@ -42,6 +42,9 @@ def _policy_costs(
     holding_cost_per_unit: float,
     shortage_cost_per_unit: float,
     pack_size: int,
+    review_period_days: int = 0,
+    safety_stock_multiplier: float = 1.0,
+    supplier_constraints: Mapping[str, Mapping[str, object]] | None = None,
 ) -> tuple[float, ...]:
     return tuple(
         evaluate_inventory_policy(
@@ -51,6 +54,9 @@ def _policy_costs(
             holding_cost_per_unit=holding_cost_per_unit,
             shortage_cost_per_unit=shortage_cost_per_unit,
             pack_size=pack_size,
+            review_period_days=review_period_days,
+            safety_stock_multiplier=safety_stock_multiplier,
+            supplier_constraints=supplier_constraints,
         ).average_cost_per_scenario
         for scenario in scenarios
     )
@@ -73,6 +79,9 @@ def optimize_replenishment_policy(
     source_kind: str,
     source_assumptions: Sequence[str],
     evidence_reference: str | None = None,
+    review_period_days_options: Sequence[int] = (0,),
+    safety_stock_multipliers: Sequence[float] = (1.0,),
+    supplier_constraints: Mapping[str, Mapping[str, object]] | None = None,
 ) -> dict[str, Any]:
     """Tune a bounded newsvendor grid on calibration data and score untouched holdout.
 
@@ -113,6 +122,24 @@ def optimize_replenishment_policy(
     baseline_underage = _validate_number(baseline["underage_cost"], "baseline underage_cost")
     baseline_overage = _validate_number(baseline["overage_cost"], "baseline overage_cost")
     baseline_pack_size = baseline["pack_size"]
+    baseline_review_period_days = int(baseline.get("review_period_days", 0))
+    baseline_safety_stock_multiplier = float(baseline.get("safety_stock_multiplier", 1.0))
+    active_supplier_constraints = cast(
+        Mapping[str, Mapping[str, object]], baseline.get("supplier_constraints") or {}
+    )
+    if (
+        active_supplier_constraints
+        and supplier_constraints
+        and dict(active_supplier_constraints) != dict(supplier_constraints)
+    ):
+        raise ValueError(
+            "optimizer cannot change supplier terms; baseline and candidate must use "
+            "identical terms"
+        )
+    effective_supplier_constraints: Mapping[str, Mapping[str, object]] = (
+        active_supplier_constraints or supplier_constraints or {}
+    )
+    baseline_supplier_constraints = effective_supplier_constraints
 
     holding = float(holding_cost_per_unit)
     shortage = float(shortage_cost_per_unit)
@@ -121,15 +148,38 @@ def optimize_replenishment_policy(
     if type(baseline_pack_size) is not int or baseline_pack_size < 1:
         raise ValueError("active baseline pack_size is invalid")
 
-    candidate_grid: list[tuple[float, float, int]] = []
-    for underage, overage, pack_size in itertools.product(
-        underage_costs, overage_costs, pack_sizes
+    candidate_grid: list[tuple[float, float, int, int, float]] = []
+    for underage, overage, pack_size, review_period_days, safety_multiplier in itertools.product(
+        underage_costs,
+        overage_costs,
+        pack_sizes,
+        review_period_days_options,
+        safety_stock_multipliers,
     ):
         normalized_underage = _validate_number(underage, "underage_cost")
         normalized_overage = _validate_number(overage, "overage_cost")
         if type(pack_size) is not int or pack_size < 1:
             raise ValueError("pack_sizes must contain positive integers")
-        candidate_grid.append((normalized_underage, normalized_overage, pack_size))
+        if type(review_period_days) is not int or not 0 <= review_period_days <= 365:
+            raise ValueError("review_period_days_options must contain integers between 0 and 365")
+        if (
+            isinstance(safety_multiplier, bool)
+            or not isfinite(float(safety_multiplier))
+            or float(safety_multiplier) < 0
+        ):
+            raise ValueError("safety_stock_multiplier must be finite and non-negative")
+        normalized_safety_multiplier = float(safety_multiplier)
+        if normalized_safety_multiplier > 10:
+            raise ValueError("safety_stock_multipliers must not exceed 10")
+        candidate_grid.append(
+            (
+                normalized_underage,
+                normalized_overage,
+                pack_size,
+                review_period_days,
+                normalized_safety_multiplier,
+            )
+        )
     if not candidate_grid:
         raise ValueError("candidate search space must not be empty")
     candidate_grid = sorted(set(candidate_grid))
@@ -144,13 +194,41 @@ def optimize_replenishment_policy(
 
     evaluation_scenarios = (*calibration, *holdout)
 
-    def supports_service_level(scenario: InventoryScenario, service_level: float) -> bool:
-        levels = scenario.lead_time_demand_quantiles
+    def scenario_quantiles(
+        scenario: InventoryScenario, review_period_days: int
+    ) -> Mapping[float, float]:
+        if review_period_days == 0:
+            return scenario.lead_time_demand_quantiles
+        if type(scenario.lead_time_days) is not int or scenario.lead_time_days < 1:
+            raise ValueError("periodic review candidates require positive lead_time_days")
+        horizon = scenario.lead_time_days + review_period_days
+        if scenario.protection_period_demand_quantiles is None:
+            raise ValueError("periodic review candidates require protection-period quantiles")
+        quantiles = scenario.protection_period_demand_quantiles.get(horizon)
+        if quantiles is None:
+            raise ValueError(
+                f"scenario {scenario.scenario_id} lacks quantiles for "
+                f"{horizon}-day protection period"
+            )
+        if (
+            scenario.realized_protection_period_demand is None
+            or horizon not in scenario.realized_protection_period_demand
+        ):
+            raise ValueError(
+                f"scenario {scenario.scenario_id} lacks realized demand for "
+                f"{horizon}-day protection period"
+            )
+        return quantiles
+
+    def supports_service_level(
+        scenario: InventoryScenario, service_level: float, review_period_days: int
+    ) -> bool:
+        levels = scenario_quantiles(scenario, review_period_days)
         return bool(levels) and min(levels) <= service_level <= max(levels)
 
     baseline_service_level = baseline_underage / (baseline_underage + baseline_overage)
     if not all(
-        supports_service_level(scenario, baseline_service_level)
+        supports_service_level(scenario, baseline_service_level, baseline_review_period_days)
         for scenario in evaluation_scenarios
     ):
         raise ValueError(
@@ -162,7 +240,11 @@ def optimize_replenishment_policy(
         candidate
         for candidate in candidate_grid
         if all(
-            supports_service_level(scenario, candidate[0] / (candidate[0] + candidate[1]))
+            supports_service_level(
+                scenario,
+                candidate[0] / (candidate[0] + candidate[1]),
+                candidate[3],
+            )
             for scenario in evaluation_scenarios
         )
     ]
@@ -172,7 +254,7 @@ def optimize_replenishment_policy(
     if len(candidate_grid) > max_candidates:
         candidate_grid = random.Random(seed).sample(candidate_grid, max_candidates)
 
-    scored: list[tuple[float, tuple[float, float, int]]] = []
+    scored: list[tuple[float, tuple[float, float, int, int, float]]] = []
     for candidate in candidate_grid:
         costs = _policy_costs(
             calibration,
@@ -181,6 +263,9 @@ def optimize_replenishment_policy(
             holding_cost_per_unit=holding,
             shortage_cost_per_unit=shortage,
             pack_size=candidate[2],
+            review_period_days=candidate[3],
+            safety_stock_multiplier=candidate[4],
+            supplier_constraints=effective_supplier_constraints,
         )
         scored.append((fmean(costs), candidate))
     selected_score, selected = min(scored, key=lambda item: (item[0], item[1]))
@@ -192,6 +277,9 @@ def optimize_replenishment_policy(
         holding_cost_per_unit=holding,
         shortage_cost_per_unit=shortage,
         pack_size=baseline_pack_size,
+        review_period_days=baseline_review_period_days,
+        safety_stock_multiplier=baseline_safety_stock_multiplier,
+        supplier_constraints=baseline_supplier_constraints,
     )
     candidate_holdout = _policy_costs(
         holdout,
@@ -200,6 +288,9 @@ def optimize_replenishment_policy(
         holding_cost_per_unit=holding,
         shortage_cost_per_unit=shortage,
         pack_size=selected[2],
+        review_period_days=selected[3],
+        safety_stock_multiplier=selected[4],
+        supplier_constraints=effective_supplier_constraints,
     )
     paired_deltas = [
         candidate_cost - baseline_cost
@@ -213,6 +304,9 @@ def optimize_replenishment_policy(
         holding_cost_per_unit=holding,
         shortage_cost_per_unit=shortage,
         pack_size=baseline_pack_size,
+        review_period_days=baseline_review_period_days,
+        safety_stock_multiplier=baseline_safety_stock_multiplier,
+        supplier_constraints=baseline_supplier_constraints,
     )
     candidate_metrics = evaluate_inventory_policy(
         holdout,
@@ -221,6 +315,9 @@ def optimize_replenishment_policy(
         holding_cost_per_unit=holding,
         shortage_cost_per_unit=shortage,
         pack_size=selected[2],
+        review_period_days=selected[3],
+        safety_stock_multiplier=selected[4],
+        supplier_constraints=effective_supplier_constraints,
     )
     rng = random.Random(seed)
     bootstrap_means = [
@@ -241,6 +338,10 @@ def optimize_replenishment_policy(
             },
             "realized_demand": scenario.realized_lead_time_demand,
             "inventory_position": scenario.inventory_position,
+            "lead_time_days": scenario.lead_time_days,
+            "protection_period_demand_quantiles": scenario.protection_period_demand_quantiles,
+            "realized_protection_period_demand": scenario.realized_protection_period_demand,
+            "supplier_id": scenario.supplier_id,
         }
         for timestamp, scenario in ordered
     ]
@@ -250,7 +351,7 @@ def optimize_replenishment_policy(
     dataset_fingerprint = hashlib.sha256(dataset_bytes).hexdigest()
     report = {
         "schema_version": 1,
-        "optimizer": "bounded-newsvendor-grid-v1",
+        "optimizer": "bounded-periodic-review-grid-v2",
         "seed": seed,
         "tenant_id": tenant_id,
         "policy_id": policy_id,
@@ -259,6 +360,9 @@ def optimize_replenishment_policy(
             "underage_cost": selected[0],
             "overage_cost": selected[1],
             "pack_size": selected[2],
+            "review_period_days": selected[3],
+            "safety_stock_multiplier": selected[4],
+            "supplier_constraints": effective_supplier_constraints,
         },
         "calibration_average_cost": selected_score,
         "holdout_baseline_average_cost": fmean(baseline_holdout),
@@ -299,6 +403,9 @@ def optimize_replenishment_policy(
         "underage_cost": selected[0],
         "overage_cost": selected[1],
         "pack_size": selected[2],
+        "review_period_days": selected[3],
+        "safety_stock_multiplier": selected[4],
+        "supplier_constraints": effective_supplier_constraints,
         "description": "Evidence-gated candidate; requires explicit operator approval",
         "metadata": {
             "optimizer": report["optimizer"],
