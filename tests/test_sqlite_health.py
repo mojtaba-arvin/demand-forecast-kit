@@ -35,7 +35,16 @@ def test_wal_health_snapshot_does_not_checkpoint_or_modify_database(tmp_path: Pa
     assert snapshot["database_bytes"] > 0
     assert snapshot["wal_bytes"] == wal_bytes_before
     assert snapshot["checkpoint"]["available"] is True
-    assert PROCESS_SQLITE_METRICS.snapshot()["operations"]["counters"]["checkpoint_probes"] == 1
+    assert snapshot["checkpoint"]["probe_mode"] == "wal_index_read"
+    assert snapshot["checkpoint"]["busy"] is None
+    assert snapshot["checkpoint"]["busy_available"] is False
+    assert snapshot["checkpoint"]["checkpoint_incomplete"] is False
+    assert snapshot["checkpoint"]["pending_frames"] == (
+        snapshot["checkpoint"]["log_frames"] - snapshot["checkpoint"]["checkpointed_frames"]
+    )
+    counters = PROCESS_SQLITE_METRICS.snapshot()["operations"]["counters"]
+    assert counters["checkpoint_probes"] == 1
+    assert counters["checkpoint_probe_errors"] == 0
     assert wal_path.stat().st_size == wal_bytes_before
     assert database.stat().st_mtime_ns == database_mtime_before
     assert wal_path.stat().st_mtime_ns == wal_mtime_before
