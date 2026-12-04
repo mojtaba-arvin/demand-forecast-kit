@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from demand_forecast_kit.artifacts import FileArtifactStore
+from demand_forecast_kit.sqlite_health import tracked_connection
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,15 +75,13 @@ class ModelArtifactRegistry:
 
     @contextmanager
     def _connect(self) -> Generator[sqlite3.Connection]:
-        connection = sqlite3.connect(self.database, timeout=15.0)
-        connection.row_factory = sqlite3.Row
-        connection.execute("PRAGMA foreign_keys = ON")
-        connection.execute("PRAGMA busy_timeout = 15000")
-        try:
-            with connection:
-                yield connection
-        finally:
-            connection.close()
+        with tracked_connection(
+            self.database,
+            "models",
+            timeout=15.0,
+            setup_sql=("PRAGMA foreign_keys = ON", "PRAGMA busy_timeout = 15000"),
+        ) as connection:
+            yield connection
 
     def _initialize_schema(
         self, connection: sqlite3.Connection, *, legacy_tenant_id: str | None
