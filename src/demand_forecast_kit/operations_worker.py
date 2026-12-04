@@ -115,9 +115,7 @@ class OperationalWorker:
             os.getpid(),
             self.started_at,
         )
-        self.store.record_sqlite_process_metrics(
-            self.worker_id, PROCESS_SQLITE_METRICS.snapshot()
-        )
+        self.store.record_sqlite_process_metrics(self.worker_id, PROCESS_SQLITE_METRICS.snapshot())
         return heartbeat
 
     def stop(self, tenant_id: str) -> bool:
