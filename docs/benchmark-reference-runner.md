@@ -47,8 +47,10 @@ docker build --platform linux/amd64 \
 Export the token in the current shell (do not paste it into a committed file):
 
 ```bash
-export GH_TOKEN='YOUR_FINE_GRAINED_TOKEN'
-docker run --rm --init \
+read -s -p "GitHub fine-grained token: " GH_TOKEN
+printf '\\n'
+export GH_TOKEN
+docker run --rm --init \\
   --name demand-forecast-reference-batch \
   --platform linux/amd64 \
   --volume /var/run/docker.sock:/var/run/docker.sock \
