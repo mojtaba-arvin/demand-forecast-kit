@@ -44,7 +44,14 @@ def test_legacy_retraining_schema_is_migrated_with_claim_tokens(tmp_path) -> Non
     store = OperationalStore(database)
     with closing(sqlite3.connect(database)) as connection, connection:
         columns = {row[1] for row in connection.execute("PRAGMA table_info(retraining_requests)")}
-    assert "claim_token" in columns
+    assert {
+        "claim_token",
+        "cancel_requested_at",
+        "cancelled_at",
+        "finalizing_at",
+        "resource_limits_json",
+        "resource_usage_json",
+    }.issubset(columns)
 
     _warehouse(store)
     request = store.queue_retraining(

@@ -275,11 +275,18 @@ def test_retraining_worker_registers_new_version_and_baseline(store: Operational
 
     lifecycle.register_trainer(
         "model-a",
-        lambda _request, history: TrainingResult("v2", 0.75, len(history)),
+        lambda _request, history, context: (
+            context.checkpoint(),
+            TrainingResult("v2", 0.75, len(history)),
+        )[1],
+        supports_context=True,
     )
     result = lifecycle.process_retraining_request("tenant-a", request["request_id"])
     assert result["status"] == "completed"
     assert result["new_model_version"] == "v2"
+    assert result["resource_usage"]["wall_seconds"] >= 0
+    assert result["resource_usage"]["process_cpu_seconds"] >= 0
+    assert store.list_retraining_requests("tenant-a")[0]["resource_usage"]["wall_seconds"] >= 0
     health = store.model_health(
         "tenant-a",
         warehouse_id="WH-1",
@@ -386,6 +393,9 @@ def test_reclaimed_worker_cannot_finish_or_persist_a_stale_baseline(
     assert store.list_retraining_requests("tenant-a")[0]["status"] == "claimed"
 
     current_baseline = {**stale_baseline, "model_version": "current-v2", "baseline_mae": 0.8}
+    assert store.begin_retraining_finalization(
+        "tenant-a", request["request_id"], claim_token=second_claim["claim_token"]
+    )
     finished = store.finish_retraining(
         "tenant-a",
         request["request_id"],
@@ -527,6 +537,9 @@ def test_retraining_can_be_queued_again_after_a_completed_cycle(store: Operation
         reason="first-drift",
     )
     first_claim = store.claim_retraining("tenant-a", first["request_id"])
+    assert store.begin_retraining_finalization(
+        "tenant-a", first["request_id"], claim_token=first_claim["claim_token"]
+    )
     store.finish_retraining(
         "tenant-a", first["request_id"], success=True, claim_token=first_claim["claim_token"]
     )
@@ -540,6 +553,9 @@ def test_retraining_can_be_queued_again_after_a_completed_cycle(store: Operation
         reason="second-drift",
     )
     second_claim = store.claim_retraining("tenant-a", second["request_id"])
+    assert store.begin_retraining_finalization(
+        "tenant-a", second["request_id"], claim_token=second_claim["claim_token"]
+    )
     finished = store.finish_retraining(
         "tenant-a", second["request_id"], success=True, claim_token=second_claim["claim_token"]
     )

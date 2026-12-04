@@ -41,6 +41,7 @@ class OperationalWorker:
         retraining_stale_after_seconds: int = 3600,
         model_artifact_registry: ModelArtifactRegistry | None = None,
         policy_registry: ReplenishmentPolicyRegistry | None = None,
+        retraining_resource_limits: dict[str, Any] | None = None,
     ) -> None:
         if type(retraining_stale_after_seconds) is not int or retraining_stale_after_seconds < 1:
             raise ValueError("retraining_stale_after_seconds must be a positive integer")
@@ -50,10 +51,16 @@ class OperationalWorker:
         self.worker_id = f"{self.hostname}:{os.getpid()}"
         self.started_at = datetime.now(UTC)
         self.lifecycle = lifecycle or ModelLifecycle(
-            store, artifact_registry=model_artifact_registry
+            store,
+            artifact_registry=model_artifact_registry,
+            resource_limits=retraining_resource_limits,
         )
         if model_artifact_registry is not None and self.lifecycle.artifact_registry is None:
             self.lifecycle.artifact_registry = model_artifact_registry
+        if lifecycle is not None and retraining_resource_limits is not None:
+            self.lifecycle.resource_limits = store.validate_retraining_resource_limits(
+                retraining_resource_limits
+            )
         self.retraining_stale_after_seconds = retraining_stale_after_seconds
         self.model_artifact_registry = model_artifact_registry
         self.policy_registry = policy_registry
@@ -71,7 +78,7 @@ class OperationalWorker:
                 SEASONAL_NAIVE_MEDIA_TYPE, self._load_trained_seasonal_naive
             )
             if "seasonal-naive" not in self.lifecycle.trainers:
-                self.register_trainer("seasonal-naive", train_seasonal_naive)
+                self.register_trainer("seasonal-naive", train_seasonal_naive, supports_context=True)
 
     @staticmethod
     def _load_trained_seasonal_naive(
@@ -167,9 +174,11 @@ class OperationalWorker:
             self._artifact_adapter_cache[cache_key] = adapter
         return adapter
 
-    def register_trainer(self, model_id: str, trainer: Any) -> None:
-        """Register the model-specific trainer used for queued automatic retraining."""
-        self.lifecycle.register_trainer(model_id, trainer)
+    def register_trainer(
+        self, model_id: str, trainer: Any, *, supports_context: bool = False
+    ) -> None:
+        """Register a trainer and explicitly declare cooperative budget support."""
+        self.lifecycle.register_trainer(model_id, trainer, supports_context=supports_context)
 
     def run_once(self, tenant_id: str, *, limit: int = 20) -> dict[str, Any]:
         self.heartbeat(tenant_id)
@@ -543,7 +552,28 @@ def main() -> None:
         service.state_dir / "model-artifacts",
         legacy_tenant_id=os.environ.get("DEMAND_FORECAST_LEGACY_MODEL_TENANT_ID"),
     )
-    worker = OperationalWorker(service, store, model_artifact_registry=model_registry)
+    resource_limits = {
+        "max_history_rows": int(
+            os.environ.get("DEMAND_FORECAST_RETRAINING_MAX_HISTORY_ROWS", "2048")
+        ),
+        "max_wall_seconds": float(
+            os.environ.get("DEMAND_FORECAST_RETRAINING_MAX_WALL_SECONDS", "300")
+        ),
+        "max_cpu_seconds": float(
+            os.environ.get("DEMAND_FORECAST_RETRAINING_MAX_CPU_SECONDS", "120")
+        ),
+        "max_memory_bytes": (
+            int(os.environ["DEMAND_FORECAST_RETRAINING_MAX_MEMORY_BYTES"])
+            if os.environ.get("DEMAND_FORECAST_RETRAINING_MAX_MEMORY_BYTES")
+            else None
+        ),
+    }
+    worker = OperationalWorker(
+        service,
+        store,
+        model_artifact_registry=model_registry,
+        retraining_resource_limits=resource_limits,
+    )
     shutdown_event = threading.Event()
     heartbeat_stop_event = threading.Event()
 

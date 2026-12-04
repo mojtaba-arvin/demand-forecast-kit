@@ -2,23 +2,29 @@
 
 Issue #31 must not be closed using GitHub-hosted runners. The reference baseline
 requires ten independent full-profile workflow runs on one stable Linux x64
-self-hosted runner. Install the official GitHub Actions runner package on the
-dedicated host first; do not run unrelated workloads on that host during the
-benchmark.
+self-hosted runner. Install the official GitHub Actions runner package and Docker Engine on the
+dedicated Linux x64 host first; do not run unrelated workloads on that host
+during the benchmark. Python and benchmark dependencies are installed inside
+the immutable `bench/reference.Dockerfile` image, not on the host. The workflow
+builds the image from the exact source SHA and runs the offline workload with
+container networking disabled. The host therefore needs Docker, not a local
+Python environment or a cloned repository.
 
 ## 1. Inspect and register the runner
 
 Check existing runners:
 
-    gh api repos/mojtaba-arvin/demand-forecast-kit/actions/runners \
-      --jq '.runners[] | [.name, .status, ([.labels[].name] | join(","))] | @tsv'
+    gh api --repo mojtaba-arvin/demand-forecast-kit \
+      repos/mojtaba-arvin/demand-forecast-kit/actions/runners \
+      | python3 -c 'import json,sys; data=json.load(sys.stdin); [print("|".join([r["name"], r["status"], ",".join(label["name"] for label in r["labels"])])) for r in data["runners"]]'
 
 If there is no dedicated runner with the required labels, request a one-time
 registration token (valid for a limited time):
 
-    export RUNNER_TOKEN="$(gh api --method POST \
+    RUNNER_TOKEN="$(gh api --method POST --repo mojtaba-arvin/demand-forecast-kit \
       repos/mojtaba-arvin/demand-forecast-kit/actions/runners/registration-token \
-      --jq .token)"
+      | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')"
+    export RUNNER_TOKEN
 
 From the extracted official Linux x64 runner directory on the dedicated host:
 
@@ -28,6 +34,7 @@ From the extracted official Linux x64 runner directory on the dedicated host:
       --labels demand-forecast-reference \
       --unattended \
       --replace
+    unset RUNNER_TOKEN
     ./run.sh
 
 GitHub supplies the standard self-hosted, Linux, and X64 labels; the additional
@@ -39,8 +46,10 @@ benchmark batch. Do not paste the registration token into an issue or commit it.
 After all intended code changes are merged, create an immutable tag pointing
 to the exact main commit to be benchmarked:
 
-    MAIN_SHA="$(gh api repos/mojtaba-arvin/demand-forecast-kit/commits/main --jq .sha)"
-    gh api --method POST \
+    MAIN_SHA="$(gh api --repo mojtaba-arvin/demand-forecast-kit \
+      repos/mojtaba-arvin/demand-forecast-kit/commits/main \
+      | python3 -c 'import json,sys; print(json.load(sys.stdin)["sha"])')"
+    gh api --method POST --repo mojtaba-arvin/demand-forecast-kit \
       repos/mojtaba-arvin/demand-forecast-kit/git/refs \
       -f ref=refs/tags/benchmark-reference-2026-11-25 \
       -f sha="$MAIN_SHA"
@@ -67,14 +76,16 @@ Do not filter by `integration/parallel-workstreams`: that historical integration
 branch is not the current benchmark target, and the benchmark workflow is now
 configured on `main`.
 
-    TAG_SHA="$(gh api repos/mojtaba-arvin/demand-forecast-kit/git/ref/tags/benchmark-reference-2026-11-25 --jq .object.sha)"
+    TAG_SHA="$(gh api --repo mojtaba-arvin/demand-forecast-kit \
+      repos/mojtaba-arvin/demand-forecast-kit/git/ref/tags/benchmark-reference-2026-11-25 \
+      | python3 -c 'import json,sys; print(json.load(sys.stdin)["object"]["sha"])')"
     gh run list \
       --repo mojtaba-arvin/demand-forecast-kit \
       --workflow performance-benchmarks.yml \
       --event workflow_dispatch \
       --limit 100 \
       --json databaseId,headSha,headBranch,event,status,conclusion \
-      | jq --arg sha "$TAG_SHA" '.[] | select(.headSha == $sha) | [.databaseId, .headSha, .headBranch, .event, .status, .conclusion] | @tsv'
+      | TAG_SHA="$TAG_SHA" python3 -c 'import json,os,sys; sha=os.environ["TAG_SHA"]; [print("|".join(str(run[key]) for key in ("databaseId", "headSha", "headBranch", "event", "status", "conclusion"))) for run in json.load(sys.stdin) if run["headSha"] == sha]'
 
 Confirm all ten runs used the same tagged SHA and the dedicated reference
 runner. If any run used another runner class or a different SHA, it does not
