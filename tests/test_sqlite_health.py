@@ -115,8 +115,16 @@ def test_wal_index_reader_rejects_missing_or_invalid_shared_memory_index(
     )
 
 
-def test_wal_index_reader_rejects_invalid_checkpoint_progress(tmp_path: Path) -> None:
-    database, _ = _write_wal_index_files(tmp_path, n_backfill=1)
+@pytest.mark.parametrize(
+    ("n_backfill", "n_backfill_attempted"),
+    [(1, 0), (0, 1)],
+)
+def test_wal_index_reader_rejects_invalid_checkpoint_progress(
+    tmp_path: Path, n_backfill: int, n_backfill_attempted: int
+) -> None:
+    database, _ = _write_wal_index_files(
+        tmp_path, n_backfill=n_backfill, n_backfill_attempted=n_backfill_attempted
+    )
     assert _read_wal_index_checkpoint_state(database)["reason"] == (
         "wal_checkpoint_progress_invalid"
     )
