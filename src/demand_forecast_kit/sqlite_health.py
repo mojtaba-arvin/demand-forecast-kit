@@ -240,6 +240,7 @@ def _read_wal_index_checkpoint_state(database: Path) -> dict[str, Any]:
             page_size = 65536
         if page_size not in {512, 1024, 2048, 4096, 8192, 16384, 32768, 65536}:
             return {"available": False, "reason": "wal_page_size_invalid"}
+        expected_big_end_cksum = 1 if magic == 0x377F0683 else 0
         available_frames = max(0, (wal_size - 32) // (24 + page_size))
         if not shm_path.exists():
             return {"available": False, "reason": "wal_index_missing"}
@@ -279,6 +280,7 @@ def _read_wal_index_checkpoint_state(database: Path) -> dict[str, Any]:
                 "valid": (
                     read_u32(header, 0) == 3007000
                     and header[12] == 1
+                    and header[13] == expected_big_end_cksum
                     and stored_page_size == page_size
                     and header[32:40] == wal_header[16:24]
                     and mx_frame <= available_frames
