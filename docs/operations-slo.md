@@ -107,7 +107,10 @@ collector never issues `PRAGMA wal_checkpoint` or opens a read-write connection.
 It reports pending frames as `mxFrame - nBackfill`; OS-level busy-lock state is
 not read and is reported as unavailable. Missing, unstable, or unsupported
 WAL-index data is reported as unavailable rather than triggering a checkpoint.
-Health reads never run VACUUM, checkpoint, or integrity repair.
+Health reads never run VACUUM, checkpoint, or integrity repair. The collector
+intentionally avoids `PRAGMA wal_checkpoint(NOOP)`: that mode was added in
+SQLite 3.51.3, while Python 3.13 runtimes commonly bundle older SQLite builds;
+unknown checkpoint modes must never be treated as non-mutating.
 
 The endpoint also exposes bounded connection and transaction counters by fixed
 database role: committed/rolled-back transactions, operation errors, SQLite
