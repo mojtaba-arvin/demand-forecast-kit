@@ -11,6 +11,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from demand_forecast_kit.sqlite_health import tracked_connection
+
 
 @dataclass(frozen=True, slots=True)
 class InventoryDecisionRecord:
@@ -96,14 +98,10 @@ class SQLiteRunRegistry:
 
     @contextmanager
     def _connect(self) -> Generator[sqlite3.Connection]:
-        connection = sqlite3.connect(self.database, timeout=10.0)
-        try:
-            connection.row_factory = sqlite3.Row
-            connection.execute("PRAGMA foreign_keys = ON")
-            with connection:
-                yield connection
-        finally:
-            connection.close()
+        with tracked_connection(
+            self.database, "runs", timeout=10.0, setup_sql=("PRAGMA foreign_keys = ON",)
+        ) as connection:
+            yield connection
 
     @staticmethod
     def _json(value: dict[str, Any]) -> str:
