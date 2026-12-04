@@ -349,11 +349,7 @@ class OperationalWorker:
             review_period_days = int(payload.get("review_period_days", 0))
             safety_stock_multiplier = float(payload.get("safety_stock_multiplier", 1.0))
             supplier_constraints = payload.get("supplier_constraints", {})
-            if (
-                review_period_days != 0
-                or safety_stock_multiplier != 1.0
-                or supplier_constraints
-            ):
+            if review_period_days != 0 or safety_stock_multiplier != 1.0 or supplier_constraints:
                 raise ValueError(
                     "extended replenishment policy dimensions require an active versioned policy"
                 )
