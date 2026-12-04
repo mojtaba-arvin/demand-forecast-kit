@@ -36,6 +36,11 @@ on:
           - reference-self-hosted
           - bencher-free
         default: github-hosted
+      release_tag:
+        description: "Draft release tag receiving each reference-run JSON asset"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -237,6 +242,8 @@ jobs:
 
   benchmark:
     if: github.event_name != 'pull_request' && !(github.event_name == 'workflow_dispatch' && inputs.runner_class == 'bencher-free')
+    permissions:
+      contents: write
     runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.runner_class == 'reference-self-hosted' && fromJSON('["self-hosted","linux","x64","demand-forecast-reference"]') || 'ubuntu-24.04' }}
     timeout-minutes: 90
     steps:
@@ -281,3 +288,16 @@ jobs:
           path: artifacts/performance-baseline.json
           if-no-files-found: error
           retention-days: 90
+      - name: Attach reference-run evidence to the draft GitHub Release
+        if: github.event_name == 'workflow_dispatch' && inputs.runner_class == 'reference-self-hosted'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          if [ -z "$RELEASE_TAG" ]; then
+            echo "::error::release_tag is required for reference-self-hosted runs."
+            exit 1
+          fi
+          asset="artifacts/performance-run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.json"
+          cp artifacts/performance-baseline.json "$asset"
+          gh release upload "$RELEASE_TAG" "$asset" --repo "$GITHUB_REPOSITORY"
