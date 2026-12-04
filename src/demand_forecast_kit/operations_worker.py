@@ -349,6 +349,14 @@ class OperationalWorker:
             review_period_days = int(payload.get("review_period_days", 0))
             safety_stock_multiplier = float(payload.get("safety_stock_multiplier", 1.0))
             supplier_constraints = payload.get("supplier_constraints", {})
+            if (
+                review_period_days != 0
+                or safety_stock_multiplier != 1.0
+                or supplier_constraints
+            ):
+                raise ValueError(
+                    "extended replenishment policy dimensions require an active versioned policy"
+                )
         if review_period_days:
             expected_interval_seconds = review_period_days * 86_400
             if int(job["interval_seconds"]) != expected_interval_seconds:
@@ -386,6 +394,7 @@ class OperationalWorker:
                 raise ValueError(
                     "supplier_id is required by the active policy supplier constraints"
                 )
+            supplier_id = supplier_id.strip()
             constraint = supplier_constraints.get(supplier_id)
             if constraint is None:
                 raise ValueError(f"active policy has no constraints for supplier {supplier_id!r}")
