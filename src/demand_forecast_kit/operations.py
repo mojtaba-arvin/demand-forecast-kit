@@ -2167,6 +2167,13 @@ class OperationalStore:
                      metrics_json=excluded.metrics_json""",
                 (worker_key, last_seen, metrics_json),
             )
+            db.execute(
+                """DELETE FROM sqlite_process_metrics
+                   WHERE worker_key NOT IN (
+                     SELECT worker_key FROM sqlite_process_metrics
+                     ORDER BY last_seen_at DESC LIMIT 100
+                   )"""
+            )
 
     def list_sqlite_process_metrics(
         self,
