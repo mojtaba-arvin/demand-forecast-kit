@@ -50,6 +50,8 @@ python bench/run_operations_load.py \
   --duration-seconds 300 \
   --concurrency 8 \
   --timeout-seconds 5 \
+  --token-env DEMAND_FORECAST_ADMIN_TOKEN \
+  --include-sqlite-status \
   --output artifacts/operations-readiness.json
 ```
 
@@ -91,6 +93,38 @@ and may be absent when the collector is outside a container. Preserve this
 artifact beside the HTTP load report, scheduler status samples, deployment
 commit/image digest, and host inventory. Do not treat a short sample as a
 24-hour SLO result.
+
+## SQLite storage diagnostics
+
+The admin-only `GET /v1/ops/sqlite/status` endpoint returns tenant-neutral,
+read-only snapshots for the known application databases (runs, operations,
+policies, and model artifacts). It reports database/WAL/SHM file bytes,
+logical page bytes, free pages, journal mode, WAL auto-checkpoint configuration,
+and WAL checkpoint progress read directly from the first 136 bytes of SQLite's
+`-shm` WAL-index file. The two checksummed `WalIndexHdr` copies provide
+`mxFrame`; `WalCkptInfo` provides `nBackfill` and `nBackfillAttempted` (see
+[SQLite WAL-mode file format](https://www.sqlite.org/walformat.html)). The
+collector never reads the OS-managed lock bytes at offsets 120–127, never issues
+`PRAGMA wal_checkpoint`, and never opens a read-write connection.
+It reports pending frames as `mxFrame - nBackfill`; OS-level busy-lock state is
+not read and is reported as unavailable. Missing, unstable, or unsupported
+WAL-index data is reported as unavailable rather than triggering a checkpoint.
+Health reads never run VACUUM, checkpoint, or integrity repair. The collector
+intentionally avoids `PRAGMA wal_checkpoint(NOOP)`: that mode was added in
+SQLite 3.51.3, while Python 3.13 runtimes commonly bundle older SQLite builds;
+unknown checkpoint modes must never be treated as non-mutating.
+
+The endpoint also exposes bounded connection and transaction counters by fixed
+database role: committed/rolled-back transactions, operation errors, SQLite
+busy/locked errors, and transaction/connection duration count/sum/min/max.
+The API process reports its in-memory counters; the worker publishes a hashed,
+tenant-neutral counter snapshot with its heartbeat, including a freshness flag.
+API counters reset on process restart, and worker snapshots are refreshed only
+when the worker heartbeats; neither is a durable billing or audit record. The
+endpoint requires `ops:admin`; it never returns
+tenant identifiers, SQL text, parameters, credentials, or row contents.
+Thresholds remain informational until reference-host load and soak evidence
+justifies them.
 
 ## Acceptance gaps
 

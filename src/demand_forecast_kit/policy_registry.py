@@ -13,6 +13,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from demand_forecast_kit.sqlite_health import tracked_connection
+
 
 @dataclass(frozen=True, slots=True)
 class ReplenishmentPolicyRecord:
@@ -106,15 +108,13 @@ class ReplenishmentPolicyRegistry:
 
     @contextmanager
     def _connect(self) -> Generator[sqlite3.Connection]:
-        db = sqlite3.connect(self.database, timeout=15.0)
-        db.row_factory = sqlite3.Row
-        db.execute("PRAGMA foreign_keys = ON")
-        db.execute("PRAGMA busy_timeout = 15000")
-        try:
-            with db:
-                yield db
-        finally:
-            db.close()
+        with tracked_connection(
+            self.database,
+            "policies",
+            timeout=15.0,
+            setup_sql=("PRAGMA foreign_keys = ON", "PRAGMA busy_timeout = 15000"),
+        ) as db:
+            yield db
 
     @staticmethod
     def _required(value: str, field: str) -> str:

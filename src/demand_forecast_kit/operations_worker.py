@@ -26,6 +26,7 @@ from demand_forecast_kit.policy_registry import (
     ReplenishmentPolicyRegistry,
 )
 from demand_forecast_kit.run_service import RunService
+from demand_forecast_kit.sqlite_health import PROCESS_SQLITE_METRICS
 from demand_forecast_kit.trainers import SEASONAL_NAIVE_MEDIA_TYPE, train_seasonal_naive
 
 
@@ -107,13 +108,15 @@ class OperationalWorker:
 
     def heartbeat(self, tenant_id: str) -> dict[str, Any]:
         """Refresh this process's tenant-scoped liveness record."""
-        return self.store.heartbeat_worker(
+        heartbeat = self.store.heartbeat_worker(
             tenant_id,
             self.worker_id,
             self.hostname,
             os.getpid(),
             self.started_at,
         )
+        self.store.record_sqlite_process_metrics(self.worker_id, PROCESS_SQLITE_METRICS.snapshot())
+        return heartbeat
 
     def stop(self, tenant_id: str) -> bool:
         """Mark this worker stopped after a graceful shutdown."""
