@@ -19,9 +19,7 @@ class SQLiteProcessMetrics:
     def __init__(self) -> None:
         self._lock = Lock()
         self._counters: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
-        self._durations: dict[str, list[float]] = defaultdict(
-            lambda: [0.0, 0.0, float("inf"), 0.0]
-        )
+        self._durations: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0, float("inf"), 0.0])
         self._connection_durations: dict[str, list[float]] = defaultdict(
             lambda: [0.0, 0.0, float("inf"), 0.0]
         )
@@ -205,9 +203,7 @@ def collect_database_health(database: Path, role: str) -> dict[str, Any]:
         "sqlite_version": sqlite3.sqlite_version,
     }
     try:
-        connection = sqlite3.connect(
-            f"{resolved.as_uri()}?mode=ro", uri=True, timeout=0.25
-        )
+        connection = sqlite3.connect(f"{resolved.as_uri()}?mode=ro", uri=True, timeout=0.25)
     except sqlite3.Error:
         result["snapshot_error"] = "sqlite_connection_unavailable"
         return result
