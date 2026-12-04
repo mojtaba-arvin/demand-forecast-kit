@@ -24,7 +24,7 @@ def read_cpu_counters(proc_root: Path = Path("/proc")) -> tuple[int, int]:
     values = [int(value) for value in cpu_line.split()[1:]]
     if len(values) < 4:
         raise RuntimeError("/proc/stat aggregate CPU counters are incomplete")
-    total = sum(values)
+    total = sum(values[:8])
     idle = values[3] + (values[4] if len(values) > 4 else 0)
     return total, idle
 
