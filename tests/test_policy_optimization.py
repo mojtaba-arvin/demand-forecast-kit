@@ -226,3 +226,77 @@ def test_optimizer_rejects_periodic_review_without_horizon_specific_actuals(tmp_
             source_assumptions=["Test scenario"],
             review_period_days_options=[2],
         )
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        ({"tenant_id": ""}, "must not be blank"),
+        ({"seed": -1}, "seed"),
+        ({"max_candidates": 0}, "max_candidates"),
+        ({"bootstrap_samples": 99}, "bootstrap_samples"),
+        ({"source_kind": "unknown"}, "source_kind"),
+        ({"source_kind": "observed"}, "evidence_reference"),
+        ({"source_assumptions": []}, "source_assumptions"),
+        ({"dated_scenarios": [_scenario(index) for index in range(49)]}, "at least 50"),
+        ({"holding_cost_per_unit": -1.0}, "finite and non-negative"),
+        ({"pack_sizes": [0]}, "pack_sizes"),
+        ({"review_period_days_options": [366]}, "review_period_days_options"),
+        ({"safety_stock_multipliers": [11.0]}, "must not exceed 10"),
+        ({"underage_costs": []}, "search space must not be empty"),
+        ({"underage_costs": [99.0]}, "no candidate target service levels"),
+    ],
+)
+def test_optimizer_rejects_invalid_bounded_search_inputs(
+    tmp_path, overrides: dict[str, object], message: str
+) -> None:
+    registry = _registry(tmp_path)
+    kwargs: dict[str, object] = {
+        "tenant_id": "tenant-a",
+        "policy_id": "service-level",
+        "dated_scenarios": [_scenario(index) for index in range(60)],
+        "underage_costs": [9.0],
+        "overage_costs": [1.0],
+        "pack_sizes": [1],
+        "holding_cost_per_unit": 1.0,
+        "shortage_cost_per_unit": 5.0,
+        "seed": 1,
+        "source_kind": "simulated",
+        "source_assumptions": ["Deterministic test fixture"],
+    }
+    kwargs.update(overrides)
+    with pytest.raises(ValueError, match=message):
+        optimize_replenishment_policy(registry, **kwargs)
+
+
+def test_optimizer_rejects_duplicate_timestamps_and_scenario_ids(tmp_path) -> None:
+    registry = _registry(tmp_path)
+    scenarios = [_scenario(index) for index in range(60)]
+    duplicate_time = list(scenarios)
+    duplicate_time[1] = (duplicate_time[0][0], duplicate_time[1][1])
+    duplicate_id = list(scenarios)
+    duplicate_id[1] = (
+        duplicate_id[1][0],
+        InventoryScenario(
+            scenario_id=duplicate_id[0][1].scenario_id,
+            lead_time_demand_quantiles=duplicate_id[1][1].lead_time_demand_quantiles,
+            realized_lead_time_demand=duplicate_id[1][1].realized_lead_time_demand,
+            inventory_position=duplicate_id[1][1].inventory_position,
+        ),
+    )
+    base: dict[str, object] = {
+        "tenant_id": "tenant-a",
+        "policy_id": "service-level",
+        "underage_costs": [9.0],
+        "overage_costs": [1.0],
+        "pack_sizes": [1],
+        "holding_cost_per_unit": 1.0,
+        "shortage_cost_per_unit": 5.0,
+        "seed": 1,
+        "source_kind": "simulated",
+        "source_assumptions": ["Deterministic test fixture"],
+    }
+    with pytest.raises(ValueError, match="timestamps must be unique"):
+        optimize_replenishment_policy(registry, dated_scenarios=duplicate_time, **base)
+    with pytest.raises(ValueError, match="scenario identifiers must be unique"):
+        optimize_replenishment_policy(registry, dated_scenarios=duplicate_id, **base)
