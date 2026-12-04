@@ -143,3 +143,28 @@ def test_policy_schema_rejects_unproven_supplier_constraints(tmp_path, constrain
     }
     with pytest.raises(ValueError):
         registry.register_policy("tenant-a", "bad-policy", "v1", definition)
+
+
+@pytest.mark.parametrize(
+    ("extra", "message"),
+    [
+        ({"review_period_days": -1}, "review_period_days"),
+        ({"review_period_days": 366}, "review_period_days"),
+        ({"safety_stock_multiplier": -0.1}, "safety_stock_multiplier"),
+        ({"safety_stock_multiplier": 11.0}, "safety_stock_multiplier"),
+        ({"supplier_constraints": []}, "supplier_constraints"),
+        ({"supplier_constraints": {1: {}}}, "supplier constraint keys"),
+        ({"supplier_constraints": {"supplier-a": []}}, "must be objects"),
+        ({"supplier_constraints": {"supplier-a": {"minimum_order_quantity": 1}}}, "require MOQ"),
+        ({"description": ""}, "description"),
+        ({"metadata": []}, "metadata"),
+    ],
+)
+def test_policy_schema_rejects_malformed_extension_fields(
+    tmp_path, extra: dict[str, object], message: str
+) -> None:
+    registry = ReplenishmentPolicyRegistry(tmp_path / "malformed-policy.sqlite")
+    definition = _definition()
+    definition.update(extra)
+    with pytest.raises(ValueError, match=message):
+        registry.register_policy("tenant-a", "bad-policy", "v1", definition)
