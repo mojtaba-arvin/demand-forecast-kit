@@ -50,6 +50,8 @@ python bench/run_operations_load.py \
   --duration-seconds 300 \
   --concurrency 8 \
   --timeout-seconds 5 \
+  --token-env DEMAND_FORECAST_ADMIN_TOKEN \
+  --include-sqlite-status \
   --output artifacts/operations-readiness.json
 ```
 
