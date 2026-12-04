@@ -468,5 +468,6 @@ def test_sqlite_health_endpoint_is_admin_only_and_tenant_neutral(tmp_path, monke
     status = response.json()
     assert status["read_only"] is True
     assert status["tenant_labels_included"] is False
+    assert status["worker_process_metrics"] == []
     assert {item["database"] for item in status["databases"]} == {"runs", "operations"}
     assert "tenant-a" not in json.dumps(status)
