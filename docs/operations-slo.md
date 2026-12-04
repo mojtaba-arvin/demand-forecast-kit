@@ -68,10 +68,34 @@ The bearer token is read from the environment and is never written to the report
 
 Repeat a 5-minute smoke, 1-hour steady-state, and 24-hour soak with the same workload and host profile. Preserve raw JSON artifacts, deployment commit SHA, container image digest, database size before/after, and host monitoring exports. Run one target at a time to avoid conflating readiness and worker route contention.
 
+## Host resource telemetry
+
+Run the standard-library Linux collector on the deployment host during the same
+load window as the HTTP probe. It records host CPU utilization, available memory,
+per-device disk read/write throughput, filesystem capacity for the durable
+state directory, and cgroup CPU/memory/PID limits and usage when cgroup v2 is
+visible. Raw samples and derived p50/p95/max summaries are written to JSON.
+No thresholds are enforced.
+
+```bash
+python bench/collect_host_metrics.py \
+  --state-dir ./state \
+  --duration-seconds 3600 \
+  --interval-seconds 5 \
+  --output artifacts/host-resource-metrics.json
+```
+
+Run it on the Linux host (not inside a container) when host-wide CPU, memory,
+and block-device measurements are required. The cgroup fields are supplemental
+and may be absent when the collector is outside a container. Preserve this
+artifact beside the HTTP load report, scheduler status samples, deployment
+commit/image digest, and host inventory. Do not treat a short sample as a
+24-hour SLO result.
+
 ## Acceptance gaps
 
-- Add scheduler due/claim/start/finish timestamps and tenant-safe lag summaries; validate delayed, retried, expired and permanently failed jobs.
-- Export CPU, resident memory, disk capacity/IO and SQLite size/transaction health from the host/container monitor. Do not infer host saturation from API latency alone.
+- Scheduler due/claim/start/finish timestamps and tenant-safe lag summaries are implemented by PR #215, including lateness percentiles, overdue jobs, and failed/expired attempt counts. Continue validating delayed, retried, expired and permanently failed jobs during the operational drill.
+- Run the new Linux host resource collector alongside the HTTP probe to record host CPU, memory, per-device disk I/O, state-filesystem capacity, and available cgroup usage/limits. SQLite size/transaction health and container-specific saturation still require deployment-side observation; do not infer host saturation from API latency alone.
 - Exercise worker crash/restart, API restart, SQLite busy/locked behavior, disk-full and dependency-unavailable cases. Confirm durable jobs remain idempotent and recover through lease fencing.
 - Collect repeated measurements on a documented reference host before converting candidate objectives into enforced CI or release gates.
 - Document the measured safe operating envelope and saturation behavior; do not extrapolate beyond the tested host and workload.
