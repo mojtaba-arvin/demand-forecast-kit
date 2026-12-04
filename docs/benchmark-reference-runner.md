@@ -1,100 +1,124 @@
 # Reference benchmark runner runbook
 
-Issue #31 must not be closed using GitHub-hosted runners. The reference baseline
-requires ten independent full-profile workflow runs on one stable Linux x64
-self-hosted runner. Install the official GitHub Actions runner package and Docker Engine on the
-dedicated Linux x64 host first; do not run unrelated workloads on that host
-during the benchmark. Python and benchmark dependencies are installed inside
-the immutable `bench/reference.Dockerfile` image, not on the host. The workflow
-builds the image from the exact source SHA and runs the offline workload with
-container networking disabled. The host therefore needs Docker, not a local
-Python environment or a cloned repository.
+Issue #31 is a measurement task, not a code-only task. Calibration requires ten independent Full Profile workflow runs on one stable Linux x86_64 self-hosted runner. GitHub-hosted and shared Bencher runners are not substitutes.
 
-## 1. Inspect and register the runner
+## Recommended: one-shot Docker-hosted runner and Release publisher
 
-Check existing runners:
+The repository provides `bench/reference-runner.Dockerfile` and
+`bench/reference-runner-entrypoint.sh`. The container registers a temporary
+repository runner, freezes the current source SHA in a new immutable tag,
+creates a draft GitHub Release, dispatches ten separate `workflow_dispatch`
+Full Profile runs, waits for all ten, downloads the ten run JSON assets,
+calibrates the variance-aware baseline, uploads the baseline and run summary,
+and publishes the Release as a prerelease. It unregisters the temporary runner
+on exit. A failed/incomplete batch leaves the Release as a draft.
 
-    gh api --repo mojtaba-arvin/demand-forecast-kit \
-      repos/mojtaba-arvin/demand-forecast-kit/actions/runners \
-      | python3 -c 'import json,sys; data=json.load(sys.stdin); [print("|".join([r["name"], r["status"], ",".join(label["name"] for label in r["labels"])])) for r in data["runners"]]'
+The host needs only Docker Engine and outbound HTTPS access. It does not need
+Python, Git, the GitHub Actions runner package, or a repository clone. The
+container uses the host Docker socket to build/run the isolated benchmark image;
+therefore use a dedicated Linux x86_64 host, not a shared or production server.
+Do not run unrelated workloads during the batch.
 
-If there is no dedicated runner with the required labels, request a one-time
-registration token (valid for a limited time):
+### Token
 
-    RUNNER_TOKEN="$(gh api --method POST --repo mojtaba-arvin/demand-forecast-kit \
-      repos/mojtaba-arvin/demand-forecast-kit/actions/runners/registration-token \
-      | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')"
-    export RUNNER_TOKEN
+Create a fine-grained GitHub token restricted to
+`mojtaba-arvin/demand-forecast-kit` with:
 
-From the extracted official Linux x64 runner directory on the dedicated host:
+- **Administration: Read and write** — temporary runner registration/removal.
+- **Actions: Read and write** — workflow dispatch and run inspection.
+- **Contents: Read and write** — immutable tag and draft Release assets.
 
-    ./config.sh \
-      --url https://github.com/mojtaba-arvin/demand-forecast-kit \
-      --token "$RUNNER_TOKEN" \
-      --labels demand-forecast-reference \
-      --unattended \
-      --replace
-    unset RUNNER_TOKEN
-    ./run.sh
+The token is passed only to the orchestrator. It is explicitly removed from the
+environment inherited by the GitHub Actions runner process. Do not put it in
+the repository, issue comments, command history, or logs.
 
-GitHub supplies the standard self-hosted, Linux, and X64 labels; the additional
-label is demand-forecast-reference. Keep this runner online for the entire
-benchmark batch. Do not paste the registration token into an issue or commit it.
+### Build without cloning the repository
 
-## 2. Freeze the benchmark revision
+Run on the dedicated Linux x86_64 host after the implementation has been merged
+to `main`:
 
-After all intended code changes are merged, create an immutable tag pointing
-to the exact main commit to be benchmarked:
+```bash
+docker build --platform linux/amd64 \
+  --file bench/reference-runner.Dockerfile \
+  --tag demand-forecast-reference-runner:local \
+  https://github.com/mojtaba-arvin/demand-forecast-kit.git#main
+```
 
-    MAIN_SHA="$(gh api --repo mojtaba-arvin/demand-forecast-kit \
-      repos/mojtaba-arvin/demand-forecast-kit/commits/main \
-      | python3 -c 'import json,sys; print(json.load(sys.stdin)["sha"])')"
-    gh api --method POST --repo mojtaba-arvin/demand-forecast-kit \
-      repos/mojtaba-arvin/demand-forecast-kit/git/refs \
-      -f ref=refs/tags/benchmark-reference-2026-11-25 \
-      -f sha="$MAIN_SHA"
+Export the token in the current shell (do not paste it into a committed file):
 
-If that tag already exists, inspect its target; never move an existing
-reference tag to a different commit. Use a new date/versioned tag instead.
+```bash
+export GH_TOKEN='YOUR_FINE_GRAINED_TOKEN'
+docker run --rm --init \
+  --name demand-forecast-reference-batch \
+  --platform linux/amd64 \
+  --volume /var/run/docker.sock:/var/run/docker.sock \
+  --env GH_TOKEN \
+  --env GITHUB_REPOSITORY=mojtaba-arvin/demand-forecast-kit \
+  --env BENCHMARK_SOURCE_REF=main \
+  demand-forecast-reference-runner:local
+unset GH_TOKEN
+```
 
-## 3. Dispatch ten independent full-profile runs
+The batch intentionally fixes the number of independent workflow runs at ten.
+Each run uses `profile=full`, five within-run repetitions, the same immutable
+source tag, and the same runner identity. The workflow uploads
+`performance-run-<run-id>-<attempt>.json` to the draft Release. The orchestrator
+accepts the batch only if all ten distinct workflow run IDs completed
+successfully on the frozen SHA and the calibrator accepts all ten artifacts.
 
-Each loop iteration creates a separate workflow run. Five repeats inside one
-workflow do not substitute for ten independent runs:
+### Release output
 
-    for i in {1..10}; do
-      gh workflow run performance-benchmarks.yml \
-        --repo mojtaba-arvin/demand-forecast-kit \
-        --ref benchmark-reference-2026-11-25 \
-        -f profile=full \
-        -f repeats=5 \
-        -f runner_class=reference-self-hosted
-    done
+On success, the published prerelease contains:
 
-Inspect the manually dispatched runs and filter them by the frozen commit SHA.
-Do not filter by `integration/parallel-workstreams`: that historical integration
-branch is not the current benchmark target, and the benchmark workflow is now
-configured on `main`.
+- Ten independent `performance-run-*.json` artifacts.
+- `calibrated-baseline.json`, with per-workload median, within-run dispersion,
+  between-run dispersion and calibrated regression tolerance.
+- `runner-batch-summary.json`, with source SHA, runner identity/version and
+  the ten GitHub workflow run IDs.
 
-    TAG_SHA="$(gh api --repo mojtaba-arvin/demand-forecast-kit \
-      repos/mojtaba-arvin/demand-forecast-kit/git/ref/tags/benchmark-reference-2026-11-25 \
-      | python3 -c 'import json,sys; print(json.load(sys.stdin)["object"]["sha"])')"
-    gh run list \
-      --repo mojtaba-arvin/demand-forecast-kit \
-      --workflow performance-benchmarks.yml \
-      --event workflow_dispatch \
-      --limit 100 \
-      --json databaseId,headSha,headBranch,event,status,conclusion \
-      | TAG_SHA="$TAG_SHA" python3 -c 'import json,os,sys; sha=os.environ["TAG_SHA"]; [print("|".join(str(run[key]) for key in ("databaseId", "headSha", "headBranch", "event", "status", "conclusion"))) for run in json.load(sys.stdin) if run["headSha"] == sha]'
+The calibrator uses the predeclared method in
+[the benchmarking protocol](benchmarking-protocol.md#performance-baseline-calibration):
+median run-level measurements and per-workload tolerance
+`max(5%, 3 × between-run robust sigma / baseline median)`. A 5% threshold is
+used only where measured noise supports it. Environment, source, workload,
+seed, workflow and runner mismatches fail closed. No gate is enabled by this
+batch; the baseline must be reviewed before enforcement is proposed.
 
-Confirm all ten runs used the same tagged SHA and the dedicated reference
-runner. If any run used another runner class or a different SHA, it does not
-count toward Issue #31. Record the hardware/OS/Python metadata and summarize
-variance before proposing a regression threshold.
+If any run fails, the image exits non-zero and retains the draft Release and
+its diagnostic assets. Do not delete the draft; inspect the failed run and
+repair the cause before creating a new batch/tag.
 
-## 4. Closure criteria
+## Manual fallback
 
-Close Issue #31 only after all ten independent artifacts exist, their metadata
-matches the frozen SHA and reference runner, and the resulting variance is
-reviewed. Do not enable a performance regression gate until the measured
-variance justifies a stable threshold.
+If you prefer to manage the Actions runner yourself, install the official
+GitHub Actions runner on the dedicated Linux x86_64 host, register it with the
+`demand-forecast-reference` label, and keep it online. The benchmark workflow
+builds `bench/reference.Dockerfile` from the exact source SHA and executes the
+offline workloads with container networking disabled.
+
+Freeze the exact source revision in a new immutable tag and create a draft
+Release for that tag. Never move or reuse an existing benchmark tag. Dispatch
+ten separate runs:
+
+```bash
+for i in {1..10}; do
+  gh workflow run performance-benchmarks.yml \
+    --repo mojtaba-arvin/demand-forecast-kit \
+    --ref YOUR_IMMUTABLE_TAG \
+    -f profile=full -f repeats=5 \
+    -f runner_class=reference-self-hosted \
+    -f release_tag=YOUR_IMMUTABLE_TAG
+done
+```
+
+Confirm all ten runs use the exact same tag SHA and reference runner. Retries,
+multiple repeats inside one workflow run, GitHub-hosted runs and shared Bencher
+runs do not count as independent calibration artifacts.
+
+## Closure criteria
+
+Close #123 only after the stable runner identity and ten successful distinct
+workflow runs are evidenced. Close #31 only after the ten artifacts pass the
+calibrator, the generated baseline is reviewed, and the regression comparison
+is verified on the same environment. Keep performance enforcement disabled
+until that evidence exists.
