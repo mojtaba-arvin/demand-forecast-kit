@@ -16,7 +16,7 @@ Check existing runners:
 
     gh api --repo mojtaba-arvin/demand-forecast-kit \
       repos/mojtaba-arvin/demand-forecast-kit/actions/runners \
-      | python3 -c 'import json,sys; data=json.load(sys.stdin); [print("\\t".join([r["name"], r["status"], ",".join(label["name"] for label in r["labels"])])) for r in data["runners"]]'
+      | python3 -c 'import json,sys; data=json.load(sys.stdin); [print("|".join([r["name"], r["status"], ",".join(label["name"] for label in r["labels"])])) for r in data["runners"]]'
 
 If there is no dedicated runner with the required labels, request a one-time
 registration token (valid for a limited time):
@@ -85,7 +85,7 @@ configured on `main`.
       --event workflow_dispatch \
       --limit 100 \
       --json databaseId,headSha,headBranch,event,status,conclusion \
-      | TAG_SHA="$TAG_SHA" python3 -c 'import json,os,sys; sha=os.environ["TAG_SHA"]; [print("\\t".join(str(run[key]) for key in ("databaseId", "headSha", "headBranch", "event", "status", "conclusion"))) for run in json.load(sys.stdin) if run["headSha"] == sha]'
+      | TAG_SHA="$TAG_SHA" python3 -c 'import json,os,sys; sha=os.environ["TAG_SHA"]; [print("|".join(str(run[key]) for key in ("databaseId", "headSha", "headBranch", "event", "status", "conclusion"))) for run in json.load(sys.stdin) if run["headSha"] == sha]'
 
 Confirm all ten runs used the same tagged SHA and the dedicated reference
 runner. If any run used another runner class or a different SHA, it does not
