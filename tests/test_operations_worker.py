@@ -654,9 +654,7 @@ def test_worker_rejects_periodic_review_schedule_and_supplier_mismatches(
         "sku_id": "SKU-1",
         "policy_id": "periodic-policy",
         "lead_time_days": 2,
-        "protection_period_demand_quantiles": {
-            "4": {"0.1": 5, "0.5": 10, "0.9": 20}
-        },
+        "protection_period_demand_quantiles": {"4": {"0.1": 5, "0.5": 10, "0.9": 20}},
         "supplier_id": "supplier-a",
     }
     payload.update(payload_overrides)
