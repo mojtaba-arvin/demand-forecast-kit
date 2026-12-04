@@ -1,16 +1,161 @@
 from __future__ import annotations
 
 import sqlite3
+import struct
+import sys
 from pathlib import Path
 
 import pytest
 
 from demand_forecast_kit.sqlite_health import (
     PROCESS_SQLITE_METRICS,
+    _read_wal_index_checkpoint_state,
     collect_database_health,
     collect_sqlite_status,
     tracked_connection,
 )
+
+
+def _write_wal_index_files(
+    tmp_path: Path,
+    *,
+    mx_frame: int = 0,
+    n_backfill: int = 0,
+    n_backfill_attempted: int = 0,
+    corrupt_headers: bool = False,
+    different_headers: bool = False,
+) -> tuple[Path, Path]:
+    database = tmp_path / "synthetic.sqlite"
+    page_size = 4096
+    salt = b"12345678"
+    wal_header = bytearray(32)
+    struct.pack_into(">III", wal_header, 0, 0x377F0682, 3007000, page_size)
+    wal_header[16:24] = salt
+    wal_path = Path(f"{database}-wal")
+    wal_path.write_bytes(bytes(wal_header) + bytes(mx_frame * (24 + page_size)))
+
+    native_endian = "<" if sys.byteorder == "little" else ">"
+
+    def make_header(change: int) -> bytearray:
+        header = bytearray(48)
+        struct.pack_into(f"{native_endian}I", header, 0, 3007000)
+        struct.pack_into(f"{native_endian}I", header, 8, change)
+        header[12] = 1
+        header[13] = 0
+        struct.pack_into(f"{native_endian}H", header, 14, page_size)
+        struct.pack_into(f"{native_endian}I", header, 16, mx_frame)
+        header[32:40] = salt
+        checksum_1 = 0
+        checksum_2 = 0
+        for position in range(0, 40, 8):
+            word_1 = int.from_bytes(header[position : position + 4], "little")
+            word_2 = int.from_bytes(header[position + 4 : position + 8], "little")
+            checksum_1 = (checksum_1 + word_1 + checksum_2) & 0xFFFFFFFF
+            checksum_2 = (checksum_2 + word_2 + checksum_1) & 0xFFFFFFFF
+        struct.pack_into(f"{native_endian}I", header, 40, checksum_1)
+        struct.pack_into(f"{native_endian}I", header, 44, checksum_2)
+        return header
+
+    first_header = make_header(1)
+    second_header = make_header(2 if different_headers else 1)
+    if corrupt_headers:
+        first_header[40] ^= 1
+        second_header[40] ^= 1
+    shm = bytearray(136)
+    shm[:48] = first_header
+    shm[48:96] = second_header
+    struct.pack_into(f"{native_endian}I", shm, 96, n_backfill)
+    struct.pack_into(f"{native_endian}I", shm, 128, n_backfill_attempted)
+    shm_path = Path(f"{database}-shm")
+    shm_path.write_bytes(shm)
+    return database, shm_path
+
+
+def test_wal_index_reader_handles_absent_and_empty_wal_files(tmp_path: Path) -> None:
+    absent = tmp_path / "absent.sqlite"
+    assert _read_wal_index_checkpoint_state(absent)["probe_mode"] == "wal_file_absent"
+
+    empty = tmp_path / "empty.sqlite"
+    Path(f"{empty}-wal").touch()
+    assert _read_wal_index_checkpoint_state(empty)["probe_mode"] == "wal_file_empty"
+
+
+@pytest.mark.parametrize(
+    ("wal_bytes", "expected_reason"),
+    [
+        (b"short", "wal_header_incomplete"),
+        (struct.pack(">III", 0, 3007000, 4096) + bytes(20), "wal_header_unsupported"),
+        (
+            struct.pack(">III", 0x377F0682, 3007000, 1234) + bytes(20),
+            "wal_page_size_invalid",
+        ),
+    ],
+)
+def test_wal_index_reader_rejects_invalid_wal_headers(
+    tmp_path: Path, wal_bytes: bytes, expected_reason: str
+) -> None:
+    database = tmp_path / "invalid.sqlite"
+    Path(f"{database}-wal").write_bytes(wal_bytes)
+    assert _read_wal_index_checkpoint_state(database)["reason"] == expected_reason
+
+
+def test_wal_index_reader_rejects_missing_or_invalid_shared_memory_index(
+    tmp_path: Path,
+) -> None:
+    database = tmp_path / "missing.sqlite"
+    wal_header = struct.pack(">III", 0x377F0682, 3007000, 4096) + bytes(20)
+    Path(f"{database}-wal").write_bytes(wal_header)
+    assert _read_wal_index_checkpoint_state(database)["reason"] == "wal_index_missing"
+
+    invalid_database, _ = _write_wal_index_files(tmp_path / "invalid", corrupt_headers=True)
+    assert _read_wal_index_checkpoint_state(invalid_database)["reason"] == (
+        "wal_index_header_invalid"
+    )
+
+
+def test_wal_index_reader_rejects_invalid_checkpoint_progress(tmp_path: Path) -> None:
+    database, _ = _write_wal_index_files(tmp_path, n_backfill=1)
+    assert _read_wal_index_checkpoint_state(database)["reason"] == (
+        "wal_checkpoint_progress_invalid"
+    )
+
+
+def test_wal_index_reader_selects_newer_valid_header(tmp_path: Path) -> None:
+    database, _ = _write_wal_index_files(tmp_path, mx_frame=1, different_headers=True)
+    result = _read_wal_index_checkpoint_state(database)
+    assert result["available"] is True
+    assert result["probe_mode"] == "wal_index_read"
+    assert result["log_frames"] == 1
+
+
+def test_wal_index_reader_reports_unstable_and_unreadable_snapshots(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    database, shm_path = _write_wal_index_files(tmp_path)
+    original_read_bytes = Path.read_bytes
+    calls = 0
+
+    def unstable_read(path: Path) -> bytes:
+        nonlocal calls
+        data = original_read_bytes(path)
+        if path == shm_path:
+            calls += 1
+            changed = bytearray(data)
+            changed[0] ^= calls & 1
+            return bytes(changed)
+        return data
+
+    monkeypatch.setattr(Path, "read_bytes", unstable_read)
+    assert _read_wal_index_checkpoint_state(database)["reason"] == "wal_index_unstable"
+
+    monkeypatch.setattr(
+        Path,
+        "read_bytes",
+        lambda path: (_ for _ in ()).throw(OSError("unreadable"))
+        if path == shm_path
+        else original_read_bytes(path),
+    )
+    assert _read_wal_index_checkpoint_state(database)["reason"] == "wal_index_unreadable"
 
 
 def test_wal_health_snapshot_does_not_checkpoint_or_modify_database(tmp_path: Path) -> None:
