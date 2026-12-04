@@ -1,6 +1,6 @@
 import sqlite3
-from typing import Any
 from contextlib import closing
+from typing import Any
 
 import pytest
 
