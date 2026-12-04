@@ -52,7 +52,7 @@ def test_snapshot_and_summary_report_host_and_cgroup_saturation_signals(
 ) -> None:
     proc, cgroup, state = _write_linux_fixture(tmp_path)
     first = collect_snapshot(state, proc_root=proc, cgroup_root=cgroup, monotonic_seconds=1.0)
-    (proc / "stat").write_text("cpu 150 0 75 900 0 0 0 0 0 0\n", encoding="utf-8")
+    (proc / "stat").write_text("cpu 150 0 50 900 0 0 0 0 0 0\n", encoding="utf-8")
     (proc / "diskstats").write_text(
         "8 0 sda 2 0 20 0 4 0 40 0\n", encoding="utf-8"
     )
