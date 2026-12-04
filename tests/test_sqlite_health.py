@@ -25,6 +25,7 @@ def test_wal_health_snapshot_does_not_checkpoint_or_modify_database(tmp_path: Pa
     writer.commit()
     wal_path = Path(f"{database}-wal")
     wal_bytes_before = wal_path.stat().st_size
+    PROCESS_SQLITE_METRICS.reset()
 
     snapshot = collect_database_health(database, "operations")
 
@@ -32,6 +33,7 @@ def test_wal_health_snapshot_does_not_checkpoint_or_modify_database(tmp_path: Pa
     assert snapshot["database_bytes"] > 0
     assert snapshot["wal_bytes"] == wal_bytes_before
     assert snapshot["checkpoint"]["available"] is True
+    assert PROCESS_SQLITE_METRICS.snapshot()["operations"]["counters"]["checkpoint_probes"] == 1
     assert wal_path.stat().st_size == wal_bytes_before
     writer.close()
 
