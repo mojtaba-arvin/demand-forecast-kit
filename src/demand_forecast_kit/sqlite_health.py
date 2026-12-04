@@ -214,6 +214,8 @@ def _read_wal_index_checkpoint_state(database: Path) -> dict[str, Any]:
             "pending_frames": 0,
             "checkpoint_incomplete": False,
         }
+    except OSError:
+        return {"available": False, "reason": "wal_file_unreadable"}
     if wal_size == 0:
         return {
             "available": True,
@@ -252,6 +254,7 @@ def _read_wal_index_checkpoint_state(database: Path) -> dict[str, Any]:
             time.sleep(0.005)
         if snapshot is None:
             return {"available": False, "reason": "wal_index_unstable"}
+        shm_snapshot = snapshot
 
         native_endian = "<" if sys.byteorder == "little" else ">"
 
@@ -259,7 +262,7 @@ def _read_wal_index_checkpoint_state(database: Path) -> dict[str, Any]:
             return struct.unpack_from(f"{native_endian}I", data, offset)[0]
 
         def read_header(offset: int) -> dict[str, Any]:
-            header = snapshot[offset : offset + 48]
+            header = shm_snapshot[offset : offset + 48]
             checksum_endian = "big" if header[13] else "little"
             checksum_1 = 0
             checksum_2 = 0
@@ -292,7 +295,7 @@ def _read_wal_index_checkpoint_state(database: Path) -> dict[str, Any]:
         ]
         if not valid_headers:
             return {"available": False, "reason": "wal_index_header_invalid"}
-        if len(valid_headers) == 1 or snapshot[:48] == snapshot[48:96]:
+        if len(valid_headers) == 1 or shm_snapshot[:48] == shm_snapshot[48:96]:
             selected_header = valid_headers[0]
         else:
             change_delta = (second_header["change"] - first_header["change"]) & 0xFFFFFFFF
@@ -302,8 +305,8 @@ def _read_wal_index_checkpoint_state(database: Path) -> dict[str, Any]:
                 else first_header
             )
         log_frames = int(selected_header["mx_frame"])
-        checkpointed_frames = read_u32(snapshot, 96)
-        checkpoint_attempted = read_u32(snapshot, 128)
+        checkpointed_frames = read_u32(shm_snapshot, 96)
+        checkpoint_attempted = read_u32(shm_snapshot, 128)
         if checkpointed_frames > log_frames or checkpoint_attempted > log_frames:
             return {"available": False, "reason": "wal_checkpoint_progress_invalid"}
         return {
