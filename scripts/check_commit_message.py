@@ -40,9 +40,7 @@ MERGE_SUBJECT = re.compile(
     r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$"
 )
 MAIN_SYNC_SUBJECT = re.compile(r"^Merge main into [a-z0-9][a-z0-9._/-]*$")
-MERGE_BRANCH_MAIN_SYNC_SUBJECT = re.compile(
-    r"^Merge branch 'main' into [a-z0-9][a-z0-9._/-]*$"
-)
+MERGE_BRANCH_MAIN_SYNC_SUBJECT = re.compile(r"^Merge branch 'main' into [a-z0-9][a-z0-9._/-]*$")
 GITHUB_SYNC_SUBJECT = re.compile(r"^Merge (?P<head>[0-9a-f]{40}) into (?P<base>[0-9a-f]{40})$")
 BREAKING_FOOTER = "BREAKING CHANGE:"
 API_ROOT = "https://api.github.com"
