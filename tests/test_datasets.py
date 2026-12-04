@@ -53,10 +53,7 @@ def test_prepare_uci_bike_sharing_aggregates_hourly_counts(tmp_path: Path) -> No
     source = tmp_path / "hour.csv"
     output = tmp_path / "nested" / "daily.parquet"
     source.write_text(
-        "instant,dteday,hr,cnt\n"
-        "1,2011-01-01,0,10\n"
-        "2,2011-01-01,1,12\n"
-        "3,2011-01-02,0,7\n",
+        "instant,dteday,hr,cnt\n1,2011-01-01,0,10\n2,2011-01-01,1,12\n3,2011-01-02,0,7\n",
         encoding="utf-8",
     )
 
