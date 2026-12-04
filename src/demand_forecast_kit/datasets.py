@@ -11,10 +11,7 @@ UCI_ELECTRICITY_SOURCE = (
     "https://archive.ics.uci.edu/ml/machine-learning-databases/00321/LD2011_2014.txt.zip"
 )
 UCI_BIKE_SHARING_DOI = "https://doi.org/10.24432/C5W894"
-UCI_BIKE_SHARING_SOURCE = (
-    "https://archive.ics.uci.edu/static/public/275/"
-    "bike+sharing+dataset.zip"
-)
+UCI_BIKE_SHARING_SOURCE = "https://archive.ics.uci.edu/static/public/275/bike+sharing+dataset.zip"
 
 
 def prepare_uci_electricity(
