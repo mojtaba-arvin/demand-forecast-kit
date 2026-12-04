@@ -2140,7 +2140,7 @@ class OperationalStore:
         assert row is not None
         return dict(row)
 
-    def record_worker_process_metrics(
+    def record_sqlite_process_metrics(
         self,
         worker_id: str,
         metrics: dict[str, Any],
@@ -2175,7 +2175,7 @@ class OperationalStore:
                    )"""
             )
 
-    def list_worker_process_metrics(
+    def list_sqlite_process_metrics(
         self,
         *,
         stale_after_seconds: int = 90,
