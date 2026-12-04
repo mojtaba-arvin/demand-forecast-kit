@@ -250,7 +250,7 @@ DATABASE_ROLES = {
     "runs.sqlite": "runs",
     "operations.sqlite": "operations",
     "policies.sqlite": "policies",
-    "model-artifacts.sqlite": "model_artifacts",
+    "models.sqlite": "models",
 }
 
 
