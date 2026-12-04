@@ -367,11 +367,16 @@ class OperationalWorker:
                 raise ValueError(
                     f"missing quantiles for {protection_period_days}-day protection period"
                 )
-            quantiles = raw_quantiles
+            quantiles = cast(dict[str | int | float, int | float], raw_quantiles)
         else:
             lead_time_days = payload.get("lead_time_days")
             protection_period_days = lead_time_days
-            quantiles = payload["lead_time_demand_quantiles"]
+            quantiles = cast(
+                dict[str | int | float, int | float], payload["lead_time_demand_quantiles"]
+            )
+        if not isinstance(supplier_constraints, dict):
+            raise ValueError("supplier_constraints must be an object keyed by supplier_id")
+        supplier_constraints = cast(dict[str, dict[str, Any]], supplier_constraints)
         supplier_id = payload.get("supplier_id")
         minimum_order_quantity = 0
         supplier_pack_size = 1
