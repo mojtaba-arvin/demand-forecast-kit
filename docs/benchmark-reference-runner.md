@@ -34,6 +34,7 @@ From the extracted official Linux x64 runner directory on the dedicated host:
       --labels demand-forecast-reference \
       --unattended \
       --replace
+    unset RUNNER_TOKEN
     ./run.sh
 
 GitHub supplies the standard self-hosted, Linux, and X64 labels; the additional
