@@ -115,6 +115,13 @@ class SQLiteProcessMetrics:
 PROCESS_SQLITE_METRICS = SQLiteProcessMetrics()
 
 
+def _pragma_scalar(connection: sqlite3.Connection, statement: str) -> Any:
+    row = connection.execute(statement).fetchone()
+    if row is None:
+        raise sqlite3.DatabaseError("SQLite metadata pragma returned no row")
+    return row[0]
+
+
 @contextmanager
 def tracked_connection(
     database: str | Path,
@@ -198,10 +205,10 @@ def collect_database_health(database: Path, role: str) -> dict[str, Any]:
         return result
     try:
         connection.execute("PRAGMA query_only=ON")
-        journal_mode = str(connection.execute("PRAGMA journal_mode").fetchone()[0]).lower()
-        page_count = int(connection.execute("PRAGMA page_count").fetchone()[0])
-        page_size = int(connection.execute("PRAGMA page_size").fetchone()[0])
-        freelist_count = int(connection.execute("PRAGMA freelist_count").fetchone()[0])
+        journal_mode = str(_pragma_scalar(connection, "PRAGMA journal_mode")).lower()
+        page_count = int(_pragma_scalar(connection, "PRAGMA page_count"))
+        page_size = int(_pragma_scalar(connection, "PRAGMA page_size"))
+        freelist_count = int(_pragma_scalar(connection, "PRAGMA freelist_count"))
         result.update(
             {
                 "journal_mode": journal_mode,
@@ -211,7 +218,7 @@ def collect_database_health(database: Path, role: str) -> dict[str, Any]:
                 "freelist_pages": freelist_count,
                 "freelist_bytes": freelist_count * page_size,
                 "wal_autocheckpoint_pages": int(
-                    connection.execute("PRAGMA wal_autocheckpoint").fetchone()[0]
+                    _pragma_scalar(connection, "PRAGMA wal_autocheckpoint")
                 ),
             }
         )
