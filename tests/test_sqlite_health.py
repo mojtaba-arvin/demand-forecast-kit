@@ -177,6 +177,23 @@ def test_wal_index_reader_reports_unstable_and_unreadable_snapshots(
     assert _read_wal_index_checkpoint_state(database)["reason"] == "wal_index_unreadable"
 
 
+def test_checkpoint_probe_metrics_include_zero_counters_and_record_failures() -> None:
+    PROCESS_SQLITE_METRICS.reset()
+    PROCESS_SQLITE_METRICS.checkpoint_probe("operations", busy=False, failed=False)
+    initial = PROCESS_SQLITE_METRICS.snapshot()["operations"]["counters"]
+    assert initial == {
+        "checkpoint_probe_busy": 0,
+        "checkpoint_probe_errors": 0,
+        "checkpoint_probes": 1,
+    }
+
+    PROCESS_SQLITE_METRICS.checkpoint_probe("operations", busy=True, failed=True)
+    counters = PROCESS_SQLITE_METRICS.snapshot()["operations"]["counters"]
+    assert counters["checkpoint_probes"] == 2
+    assert counters["checkpoint_probe_busy"] == 1
+    assert counters["checkpoint_probe_errors"] == 1
+
+
 def test_wal_health_snapshot_does_not_checkpoint_or_modify_database(tmp_path: Path) -> None:
     database = tmp_path / "operations.sqlite"
     writer = sqlite3.connect(database)
