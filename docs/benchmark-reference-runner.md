@@ -2,9 +2,13 @@
 
 Issue #31 must not be closed using GitHub-hosted runners. The reference baseline
 requires ten independent full-profile workflow runs on one stable Linux x64
-self-hosted runner. Install the official GitHub Actions runner package on the
-dedicated host first; do not run unrelated workloads on that host during the
-benchmark.
+self-hosted runner. Install the official GitHub Actions runner package and Docker Engine on the
+dedicated Linux x64 host first; do not run unrelated workloads on that host
+during the benchmark. Python and benchmark dependencies are installed inside
+the immutable `bench/reference.Dockerfile` image, not on the host. The workflow
+builds the image from the exact source SHA and runs the offline workload with
+container networking disabled. The host therefore needs Docker, not a local
+Python environment or a cloned repository.
 
 ## 1. Inspect and register the runner
 
