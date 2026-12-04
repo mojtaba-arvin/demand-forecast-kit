@@ -292,11 +292,7 @@ def _read_wal_index_checkpoint_state(database: Path) -> dict[str, Any]:
 
         first_header = read_header(0)
         second_header = read_header(48)
-        valid_headers = [
-            header
-            for header in (first_header, second_header)
-            if header["valid"]
-        ]
+        valid_headers = [header for header in (first_header, second_header) if header["valid"]]
         if not valid_headers:
             return {"available": False, "reason": "wal_index_header_invalid"}
         if len(valid_headers) == 1 or shm_snapshot[:48] == shm_snapshot[48:96]:
