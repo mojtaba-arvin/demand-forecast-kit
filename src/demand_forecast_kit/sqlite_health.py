@@ -76,6 +76,14 @@ class SQLiteProcessMetrics:
             values[2] = min(values[2], duration_seconds)
             values[3] = max(values[3], duration_seconds)
 
+    def checkpoint_probe(self, role: str, *, busy: bool = False, failed: bool = False) -> None:
+        with self._lock:
+            self._counters[role]["checkpoint_probes"] += 1
+            if busy:
+                self._counters[role]["checkpoint_probe_busy"] += 1
+            if failed:
+                self._counters[role]["checkpoint_probe_errors"] += 1
+
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
             roles = sorted(
@@ -239,7 +247,9 @@ def collect_database_health(database: Path, role: str) -> dict[str, Any]:
                         else None
                     ),
                 }
+                PROCESS_SQLITE_METRICS.checkpoint_probe(role, busy=bool(busy))
             except sqlite3.Error:
+                PROCESS_SQLITE_METRICS.checkpoint_probe(role, failed=True)
                 result["checkpoint"] = {
                     "available": False,
                     "reason": "read_only_probe_unavailable",
