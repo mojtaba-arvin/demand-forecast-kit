@@ -1,4 +1,5 @@
 import sqlite3
+from typing import Any
 from contextlib import closing
 
 import pytest
@@ -161,7 +162,7 @@ def test_policy_schema_rejects_unproven_supplier_constraints(tmp_path, constrain
     ],
 )
 def test_policy_schema_rejects_malformed_extension_fields(
-    tmp_path, extra: dict[str, object], message: str
+    tmp_path, extra: dict[str, Any], message: str
 ) -> None:
     registry = ReplenishmentPolicyRegistry(tmp_path / "malformed-policy.sqlite")
     definition = _definition()
