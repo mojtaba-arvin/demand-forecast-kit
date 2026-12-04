@@ -53,7 +53,6 @@ def newsvendor_order(
         raise ValueError("pack_size must be a positive integer")
     if (
         isinstance(safety_stock_multiplier, bool)
-        or not isinstance(safety_stock_multiplier, (int, float))
         or not isfinite(float(safety_stock_multiplier))
         or safety_stock_multiplier < 0
     ):
