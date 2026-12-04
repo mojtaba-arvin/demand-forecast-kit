@@ -58,7 +58,7 @@ usermod -aG "$SOCKET_GID" runner
 printf 'Checking source revision: %s\n' "$SOURCE_REF"
 SOURCE_SHA="$(api "${API}/commits/${SOURCE_REF}" | jq -er '.sha')"
 SHORT_SHA="${SOURCE_SHA:0:8}"
-TAG="benchmark-reference-$(date -u +%Y%m%d)-${SHORT_SHA}"
+TAG="benchmark-reference-$(date -u +%Y%m%d%H%M%S)-${SHORT_SHA}"
 
 if api "${API}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
   fail "Immutable benchmark tag already exists: ${TAG}; refusing to move or reuse it."
