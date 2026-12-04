@@ -70,7 +70,11 @@ def test_main_sync_merge_commit_subject_has_a_narrow_exception() -> None:
 
 
 def test_git_main_sync_merge_commit_subject_requires_two_parents() -> None:
-    subject = "Merge branch 'main' into feat/issue-212-periodic-review-safety-stock-supplier-constraints"
+    branch = (
+        "feat/issue-212-periodic-review-safety-stock-"
+        "supplier-constraints"
+    )
+    subject = f"Merge branch 'main' into {branch}"
     assert validate_message(subject, allow_merge=True)
     assert validate_message(subject, allow_merge=True, allow_branch_main_sync=True) == []
 
@@ -80,7 +84,10 @@ def test_pr_accepts_git_main_sync_only_for_a_real_two_parent_merge_commit() -> N
     commit = {
         "sha": "c" * 40,
         "commit": {
-            "message": "Merge branch 'main' into feat/issue-212-periodic-review-safety-stock-supplier-constraints"
+            "message": (
+            "Merge branch 'main' into feat/issue-212-periodic-review-safety-stock-"
+            "supplier-constraints"
+        )
         },
         "parents": [{"sha": "a" * 40}, {"sha": "b" * 40}],
     }
