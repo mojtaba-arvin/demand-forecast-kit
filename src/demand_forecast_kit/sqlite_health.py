@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import sqlite3
+import struct
+import sys
 import time
 from collections import defaultdict
 from collections.abc import Generator
@@ -74,10 +76,12 @@ class SQLiteProcessMetrics:
             values[2] = min(values[2], duration_seconds)
             values[3] = max(values[3], duration_seconds)
 
-    def checkpoint_probe(self, role: str, *, busy: bool = False, failed: bool = False) -> None:
+    def checkpoint_probe(
+        self, role: str, *, busy: bool | None = None, failed: bool = False
+    ) -> None:
         with self._lock:
             self._counters[role]["checkpoint_probes"] += 1
-            if busy:
+            if busy is True:
                 self._counters[role]["checkpoint_probe_busy"] += 1
             if failed:
                 self._counters[role]["checkpoint_probe_errors"] += 1
@@ -189,6 +193,133 @@ def tracked_connection(
         PROCESS_SQLITE_METRICS.connection_closed(role, time.perf_counter() - started)
 
 
+def _read_wal_index_checkpoint_state(database: Path) -> dict[str, Any]:
+    """Read WAL progress from SQLite's shared-memory index without checkpointing.
+
+    The first 136 bytes of the -shm file contain two WalIndexHdr copies and
+    WalCkptInfo. This format is documented in SQLite's WAL-mode file format.
+    """
+    wal_path = Path(f"{database}-wal")
+    shm_path = Path(f"{database}-shm")
+    try:
+        wal_size = wal_path.stat().st_size
+    except FileNotFoundError:
+        return {
+            "available": True,
+            "probe_mode": "wal_file_absent",
+            "busy": None,
+            "busy_available": False,
+            "log_frames": 0,
+            "checkpointed_frames": 0,
+            "pending_frames": 0,
+            "checkpoint_incomplete": False,
+        }
+    if wal_size == 0:
+        return {
+            "available": True,
+            "probe_mode": "wal_file_empty",
+            "busy": None,
+            "busy_available": False,
+            "log_frames": 0,
+            "checkpointed_frames": 0,
+            "pending_frames": 0,
+            "checkpoint_incomplete": False,
+        }
+
+    try:
+        with wal_path.open("rb") as handle:
+            wal_header = handle.read(32)
+        if len(wal_header) != 32:
+            return {"available": False, "reason": "wal_header_incomplete"}
+        magic, version, page_size = struct.unpack(">III", wal_header[:12])
+        if magic not in {0x377F0682, 0x377F0683} or version != 3007000:
+            return {"available": False, "reason": "wal_header_unsupported"}
+        if page_size == 1:
+            page_size = 65536
+        if page_size not in {512, 1024, 2048, 4096, 8192, 16384, 32768, 65536}:
+            return {"available": False, "reason": "wal_page_size_invalid"}
+        available_frames = max(0, (wal_size - 32) // (24 + page_size))
+        if not shm_path.exists():
+            return {"available": False, "reason": "wal_index_missing"}
+
+        snapshot: bytes | None = None
+        for _ in range(3):
+            first = shm_path.read_bytes()
+            second = shm_path.read_bytes()
+            if len(second) >= 136 and first[:136] == second[:136]:
+                snapshot = second[:136]
+                break
+            time.sleep(0.005)
+        if snapshot is None:
+            return {"available": False, "reason": "wal_index_unstable"}
+
+        native_endian = "<" if sys.byteorder == "little" else ">"
+
+        def read_u32(data: bytes, offset: int) -> int:
+            return struct.unpack_from(f"{native_endian}I", data, offset)[0]
+
+        def read_header(offset: int) -> dict[str, Any]:
+            header = snapshot[offset : offset + 48]
+            checksum_endian = "big" if header[13] else "little"
+            checksum_1 = 0
+            checksum_2 = 0
+            for position in range(0, 40, 8):
+                word_1 = int.from_bytes(header[position : position + 4], checksum_endian)
+                word_2 = int.from_bytes(header[position + 4 : position + 8], checksum_endian)
+                checksum_1 = (checksum_1 + word_1 + checksum_2) & 0xFFFFFFFF
+                checksum_2 = (checksum_2 + word_2 + checksum_1) & 0xFFFFFFFF
+            stored_checksum = (read_u32(header, 40), read_u32(header, 44))
+            stored_page_size = struct.unpack_from(f"{native_endian}H", header, 14)[0]
+            stored_page_size = 65536 if stored_page_size == 1 else stored_page_size
+            mx_frame = read_u32(header, 16)
+            return {
+                "valid": (
+                    read_u32(header, 0) == 3007000
+                    and header[12] == 1
+                    and stored_page_size == page_size
+                    and header[32:40] == wal_header[16:24]
+                    and mx_frame <= available_frames
+                    and stored_checksum == (checksum_1, checksum_2)
+                ),
+                "change": read_u32(header, 8),
+                "mx_frame": mx_frame,
+            }
+
+        first_header = read_header(0)
+        second_header = read_header(48)
+        valid_headers = [
+            header for header in (first_header, second_header) if header["valid"]
+        ]
+        if not valid_headers:
+            return {"available": False, "reason": "wal_index_header_invalid"}
+        if len(valid_headers) == 1 or snapshot[:48] == snapshot[48:96]:
+            selected_header = valid_headers[0]
+        else:
+            change_delta = (second_header["change"] - first_header["change"]) & 0xFFFFFFFF
+            selected_header = (
+                second_header
+                if second_header["valid"] and 0 < change_delta < 0x80000000
+                else first_header
+            )
+        log_frames = int(selected_header["mx_frame"])
+        checkpointed_frames = read_u32(snapshot, 96)
+        checkpoint_attempted = read_u32(snapshot, 128)
+        if checkpointed_frames > log_frames or checkpoint_attempted > log_frames:
+            return {"available": False, "reason": "wal_checkpoint_progress_invalid"}
+        return {
+            "available": True,
+            "probe_mode": "wal_index_read",
+            "busy": None,
+            "busy_available": False,
+            "log_frames": log_frames,
+            "checkpointed_frames": checkpointed_frames,
+            "pending_frames": log_frames - checkpointed_frames,
+            "checkpoint_incomplete": checkpoint_attempted > checkpointed_frames,
+        }
+    except OSError:
+        return {"available": False, "reason": "wal_index_unreadable"}
+
+
 def collect_database_health(database: Path, role: str) -> dict[str, Any]:
     """Read SQLite metadata and WAL checkpoint state without writing or checkpointing."""
     resolved = database.expanduser().resolve()
@@ -227,38 +358,13 @@ def collect_database_health(database: Path, role: str) -> dict[str, Any]:
             }
         )
         if journal_mode == "wal":
-            try:
-                checkpoint_connection = sqlite3.connect(
-                    f"{resolved.as_uri()}?mode=rw", uri=True, timeout=0.25
-                )
-                try:
-                    checkpoint = checkpoint_connection.execute(
-                        "PRAGMA wal_checkpoint(NOOP)"
-                    ).fetchone()
-                finally:
-                    checkpoint_connection.close()
-                if checkpoint is None:
-                    raise sqlite3.DatabaseError("checkpoint status was not returned")
-                busy, log_frames, checkpointed_frames = (int(value) for value in checkpoint)
-                result["checkpoint"] = {
-                    "available": True,
-                    "probe_mode": "NOOP",
-                    "busy": bool(busy),
-                    "log_frames": log_frames,
-                    "checkpointed_frames": checkpointed_frames,
-                    "pending_frames": (
-                        max(0, log_frames - checkpointed_frames)
-                        if log_frames >= 0 and checkpointed_frames >= 0
-                        else None
-                    ),
-                }
-                PROCESS_SQLITE_METRICS.checkpoint_probe(role, busy=bool(busy))
-            except sqlite3.Error:
-                PROCESS_SQLITE_METRICS.checkpoint_probe(role, failed=True)
-                result["checkpoint"] = {
-                    "available": False,
-                    "reason": "noop_probe_unavailable",
-                }
+            checkpoint = _read_wal_index_checkpoint_state(resolved)
+            result["checkpoint"] = checkpoint
+            PROCESS_SQLITE_METRICS.checkpoint_probe(
+                role,
+                busy=checkpoint.get("busy"),
+                failed=not bool(checkpoint.get("available")),
+            )
         else:
             result["checkpoint"] = {"available": False, "reason": "wal_not_enabled"}
     except sqlite3.Error:
