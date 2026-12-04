@@ -578,3 +578,21 @@ def test_sqlite_process_metrics_are_bounded_and_expire_without_tenant_labels(
     assert current[0]["worker_key"] != "worker-host:1234"
     assert current[0]["metrics"]["operations"]["counters"]["transactions_committed"] == 4
     assert "tenant" not in str(current[0])
+
+
+def test_sqlite_process_metric_history_is_capped_at_one_hundred_workers(tmp_path) -> None:
+    store = OperationalStore(tmp_path / "operations.sqlite")
+    recorded_at = datetime(2026, 11, 25, 12, 0, tzinfo=UTC)
+    for index in range(105):
+        store.record_sqlite_process_metrics(
+            f"worker-{index}",
+            {"operations": {"counters": {"transactions_committed": index}}},
+            now=recorded_at + timedelta(seconds=index),
+        )
+
+    snapshots = store.list_sqlite_process_metrics(
+        now=recorded_at + timedelta(seconds=105)
+    )
+
+    assert len(snapshots) == 100
+    assert snapshots[0]["metrics"]["operations"]["counters"]["transactions_committed"] == 104
