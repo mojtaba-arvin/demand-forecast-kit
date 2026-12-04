@@ -590,9 +590,7 @@ def test_sqlite_process_metric_history_is_capped_at_one_hundred_workers(tmp_path
             now=recorded_at + timedelta(seconds=index),
         )
 
-    snapshots = store.list_sqlite_process_metrics(
-        now=recorded_at + timedelta(seconds=105)
-    )
+    snapshots = store.list_sqlite_process_metrics(now=recorded_at + timedelta(seconds=105))
 
     assert len(snapshots) == 100
     assert snapshots[0]["metrics"]["operations"]["counters"]["transactions_committed"] == 104
