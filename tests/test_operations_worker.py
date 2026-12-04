@@ -610,7 +610,7 @@ def test_worker_executes_periodic_review_with_versioned_supplier_terms(tmp_path)
 @pytest.mark.parametrize(
     ("interval_seconds", "payload_overrides", "message"),
     [
-        (300, {}, "scheduler interval must match"),
+        (300, {}, "scheduled job interval must match"),
         (172800, {"lead_time_days": None}, "positive lead_time_days"),
         (172800, {"protection_period_demand_quantiles": {}}, "missing quantiles"),
         (172800, {"supplier_id": None}, "supplier_id is required"),
