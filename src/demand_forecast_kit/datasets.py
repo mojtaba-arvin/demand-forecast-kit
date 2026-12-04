@@ -1,4 +1,9 @@
-"""Preparation adapters for independent public forecasting benchmarks."""
+"""Preparation adapters for independent public forecasting benchmarks.
+
+Preserves the UCI electricity source local 15-minute interval labels while
+converting power readings into interval energy, with explicit handling for
+malformed rows.
+"""
 
 from __future__ import annotations
 
@@ -18,7 +23,14 @@ def prepare_uci_electricity(
     source: str | Path,
     output: str | Path,
 ) -> dict[str, int | str]:
-    """Convert 15-minute UCI client loads into daily kWh demand histories."""
+    """Convert 15-minute UCI client loads into daily kWh demand histories.
+
+    The source records kW at 15-minute intervals. Dividing each observation by
+    four converts it to kWh; daily aggregation then sums those energy values.
+    Portuguese local-time labels are preserved as timezone-naive timestamps
+    because the source does not provide UTC offsets. DST-adjusted source days
+    are not normalized to a synthetic 96-row calendar.
+    """
     input_path = Path(source)
     output_path = Path(output)
     if not input_path.is_file():
