@@ -1,7 +1,19 @@
 # ERPNext live full-reconciliation validation (Issue #73)
 
-**Status: BLOCKED — disposable ERPNext site and owner-issued credentials were not available to this run.**  
+**Status: BLOCKED — the disposable ERPNext site is provisioned and live; owner-issued dedicated read-only credentials, the independent five-resource count manifest, and source-side fixture verification are still unavailable to this run.**  
 This document is the executable operator procedure and evidence template. It is not a claim that a live ERPNext validation passed.
+
+## Current disposable-site infrastructure snapshot
+
+The Railway validation environment is provisioned and healthy as of 2026-12-04:
+
+- Project: `dfk-erpnext-validation`, environment: `production`, region: `iad`.
+- ERPNext service: `https://erpnext-production-fd103bda.up.railway.app`, source `two-workspaces/erpnext` branch `main`, commit `0cd2cd824edfb5352943afc7104336bb1faecc7a`; latest deployment status `SUCCESS`.
+- Database service: `mariadb:11.8.10`; latest deployment status `SUCCESS`.
+- Both services have one replica and persistent 500 MB volumes; the environment reports zero service issues.
+
+This confirms infrastructure availability only. It does not prove that the site contains synthetic-only data, that the dedicated integration identity exists, that its effective permissions are least-privilege, or that the owner-verified count manifest is correct. The owner must confirm those conditions and issue the dedicated read-only API credentials through the approved secret channel before running the procedure.
+
 
 ## Scope and safety
 
