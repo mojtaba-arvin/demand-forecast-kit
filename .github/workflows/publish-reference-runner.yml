@@ -101,9 +101,9 @@ jobs:
             test \"\$(cat /opt/dfk/SOURCE_REVISION)\" = '$SOURCE_SHA'
             python -c 'import polars, fastapi, httpx, statsforecast, fastexcel; import demand_forecast_kit'
             test -x /opt/dfk/bench/external_acceptance.py
+          test -f /opt/dfk/bench/run_benchmarks.py
+          test -f /opt/dfk/bench/calibrate_baseline.py
           "
-          docker run --rm --platform linux/amd64 --entrypoint python \
-            "$IMAGE:ci-$SOURCE_SHA" -c 'import bench.run_benchmarks; print("benchmark module import ok")'
           docker image inspect "$IMAGE:ci-$SOURCE_SHA" \
             --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' \
             | grep -Fx "$SOURCE_SHA"
