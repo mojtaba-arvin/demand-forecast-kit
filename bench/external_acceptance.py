@@ -65,6 +65,82 @@ def request_json(
         return json.loads(response.read())
 
 
+def verify_image_build(
+    token: str, image_build: dict[str, Any], image_ref: str
+) -> dict[str, str]:
+    build_run_id = str(image_build.get("build_run_id", ""))
+    if not build_run_id.isdecimal():
+        raise RuntimeError("embedded build workflow run ID is invalid")
+    build_run = request_json(
+        f"https://api.github.com/repos/{REPO}/actions/runs/{build_run_id}", token
+    )
+    if (
+        build_run.get("id") != int(build_run_id)
+        or build_run.get("head_sha") != SOURCE_SHA
+        or build_run.get("head_branch") != "main"
+        or build_run.get("status") != "completed"
+        or build_run.get("conclusion") != "success"
+        or build_run.get("event") not in {"push", "workflow_dispatch"}
+        or build_run.get("path") != ".github/workflows/publish-reference-runner.yml"
+        or build_run.get("html_url") != image_build.get("build_run_url")
+    ):
+        raise RuntimeError(
+            "embedded image does not map to a successful main-branch source-SHA build"
+        )
+
+    lock_tag = f"reference-image-{SOURCE_SHA}"
+    release = request_json(
+        f"https://api.github.com/repos/{REPO}/releases/tags/{lock_tag}", token
+    )
+    if release.get("draft") or release.get("tag_name") != lock_tag:
+        raise RuntimeError("source-SHA image-lock Release is missing or still a draft")
+    lock_asset = next(
+        (
+            asset
+            for asset in release.get("assets", [])
+            if asset.get("name") == "image-lock.json"
+        ),
+        None,
+    )
+    if (
+        lock_asset is None
+        or lock_asset.get("state") != "uploaded"
+        or not isinstance(lock_asset.get("size"), int)
+    ):
+        raise RuntimeError("source-SHA image-lock Release asset is missing or not uploaded")
+    request = urllib.request.Request(
+        lock_asset["browser_download_url"],
+        headers={"User-Agent": "demand-forecast-kit-external-acceptance"},
+    )
+    with urllib.request.urlopen(request, timeout=60) as response:
+        lock_bytes = response.read()
+    if len(lock_bytes) != lock_asset["size"]:
+        raise RuntimeError("downloaded image-lock size differs from GitHub Release metadata")
+    lock = json.loads(lock_bytes)
+    expected_base = str(image_build.get("base_image", ""))
+    expected = {
+        "source_sha": SOURCE_SHA,
+        "image": IMAGE_NAME,
+        "image_ref": image_ref,
+        "image_digest": image_ref.rsplit("@", 1)[-1],
+        "base_image": expected_base,
+        "base_digest": expected_base.rsplit("@", 1)[-1],
+        "build_run_id": build_run_id,
+        "build_run_url": build_run["html_url"],
+        "platform": "linux/amd64",
+    }
+    for key, value in expected.items():
+        if lock.get(key) != value:
+            raise RuntimeError(f"image-lock mismatch for {key}")
+    if not lock.get("sbom") or not lock.get("provenance"):
+        raise RuntimeError("image-lock does not reference SBOM and provenance attestations")
+    return {
+        "build_run_url": build_run["html_url"],
+        "image_lock_release_url": release["html_url"],
+        "image_lock_sha256": hashlib.sha256(lock_bytes).hexdigest(),
+    }
+
+
 def upload_asset(upload_url: str, token: str, path: Path) -> dict[str, Any]:
     url = upload_url.split("{", 1)[0] + "?" + urllib.parse.urlencode({"name": path.name})
     request = urllib.request.Request(
@@ -280,6 +356,11 @@ def main() -> int:
         raise RuntimeError(
             "embedded image build provenance is missing or does not match the source SHA"
         )
+    image_build["verified_build"] = verify_image_build(token, image_build, image_ref)
+    log(
+        "Verified image build and lock: "
+        f"{image_build['verified_build']['image_lock_release_url']}"
+    )
     root = EVIDENCE_ROOT / batch_id
     root.mkdir(parents=True, exist_ok=False)
     global LOG_PATH
