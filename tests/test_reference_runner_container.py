@@ -39,6 +39,9 @@ def test_reference_image_bakes_source_and_runtime_dependencies() -> None:
     assert '".[api,api-test]"' in dockerfile
     assert "statsforecast" not in dockerfile
     assert "fastexcel" not in dockerfile
+    dockerignore = (ROOT / "bench" / "reference-runner.Dockerfile.dockerignore").read_text(encoding="utf-8")
+    assert "bench/*" in dockerignore
+    assert "!bench/run_benchmarks.py" in dockerignore
     assert "/opt/dfk/SOURCE_REVISION" in dockerfile
     assert "/opt/dfk/IMAGE_BUILD.json" in dockerfile
     assert 'ENTRYPOINT ["python", "/opt/dfk/bench/external_acceptance.py"]' in dockerfile
@@ -61,9 +64,6 @@ def test_external_image_does_not_require_docker_socket_or_runtime_installs() -> 
     assert "image_size_report_sha256" in runner
     assert "compressed_layer_bytes" in runner
     assert "platform_manifest_digest" in runner
-    assert "image-size-report.json" in runner
-    assert "image_size_report_sha256" in runner
-    assert "compressed_layer_bytes" in runner
 
 
 def test_reference_workflow_executes_exact_image_and_publishes_digest_lock() -> None:
@@ -87,14 +87,6 @@ def test_reference_workflow_executes_exact_image_and_publishes_digest_lock() -> 
     assert "compressed_layer_bytes" in workflow
     assert "image_uncompressed_bytes" in workflow
     assert "platform_manifest_digest" in workflow
-    assert "image-size-report.json" in workflow
-    assert "imagetools inspect --raw" in workflow
-    assert "compressed_layer_bytes" in workflow
-    assert "image_uncompressed_bytes" in workflow
-    assert "image-size-report.json" in workflow
-    assert "imagetools inspect --raw" in workflow
-    assert "compressed_layer_bytes" in workflow
-    assert "image_uncompressed_bytes" in workflow
     assert "gh release create" in workflow
 
 
@@ -115,6 +107,12 @@ def test_reference_runner_image_is_published_to_ghcr() -> None:
     )
     assert "packages: write" in workflow
     assert "ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner" in workflow
+    launcher = (ROOT / "scripts" / "physical-acceptance" / "run-reference-acceptance.sh").read_text(encoding="utf-8")
+    assert "BLOB_PROBE_START" in launcher
+    assert "BLOB_HOST_DNS" in launcher
+    assert "--range 0-65535" in launcher
+    assert "--ipv4" in launcher
+    assert "--ipv6" in launcher
     assert "docker buildx build" in workflow
     assert "--push" in workflow
     assert "--platform linux/amd64" in workflow
