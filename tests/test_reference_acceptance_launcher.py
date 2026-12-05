@@ -24,7 +24,11 @@ printf '%s\\n' "$*" >> "$DOCKER_LOG"
 case "$1" in
   info) exit 0 ;;
   version) printf '27.5.1/27.5.1\\n'; exit 0 ;;
-  login) printf 'DOCKER_CONFIG=%s\\n' "$DOCKER_CONFIG" >> "$DOCKER_LOG"; cat >/dev/null; exit "${MOCK_LOGIN_EXIT:-0}" ;;
+  login)
+    printf 'DOCKER_CONFIG=%s\\n' "$DOCKER_CONFIG" >> "$DOCKER_LOG"
+    cat >/dev/null
+    exit "${MOCK_LOGIN_EXIT:-0}"
+    ;;
   pull) exit "${MOCK_PULL_EXIT:-0}" ;;
   logout) exit 0 ;;
   run) exit "${MOCK_RUN_EXIT:-0}" ;;
