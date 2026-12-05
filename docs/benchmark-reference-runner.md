@@ -20,7 +20,7 @@ The lock records the full source SHA, image digest, base image digest, platform,
 - Native Linux x86_64; no ARM emulation.
 - Docker Engine/CLI, Bash 3.2+, and curl.
 - Network access to GHCR and GitHub API/Release uploads.
-- No local Python, Git, compiler, repository clone, Docker socket mount, privileged container, host volume, or secondary image pull.
+- No local Python, Git, compiler, repository clone, Docker socket mount, privileged container, or secondary image pull. The launcher mounts one writable evidence directory in the current working directory; no other host path is mounted.
 - The image runs as an unprivileged user.
 - Use a dedicated, trusted host. Docker users and privileged host administrators can inspect container process environments.
 
@@ -47,7 +47,7 @@ curl -fsSL https://raw.githubusercontent.com/mojtaba-arvin/demand-forecast-kit/<
 
 This command executes the launcher in a child Bash process, so a failed run does not close the caller's interactive SSH shell. The launcher rejects mutable tags, checks Docker daemon readiness, pulls the exact digest, passes only the evidence token and non-secret host metadata, streams container logs, and returns the container's actual exit code. The launcher logs out and clears token variables in its exit path.
 
-`curl | bash` executes the reviewed remote script. The URL is pinned to a commit, not a branch. For higher-assurance environments, download that exact URL to a temporary file and verify its SHA-256 against the launcher checksum recorded in the same source commit before execution.
+`curl | bash` executes the reviewed remote script. The URL is pinned to a commit, not a branch. For higher-assurance environments, verify the pinned commit's GitHub signature and inspect the exact launcher blob through the GitHub API before execution. The raw URL is immutable because it names a full commit SHA.
 
 ## External run and evidence
 
