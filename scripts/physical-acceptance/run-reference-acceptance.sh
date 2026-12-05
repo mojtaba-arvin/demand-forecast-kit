@@ -45,7 +45,8 @@ if { exec 3<>/dev/tty; } 2>/dev/null; then
   exec 3>&-
 else
   [[ -n "${GHCR_TOKEN:-}" && -n "${GH_TOKEN:-}" ]] || fail "Non-interactive mode requires GHCR_TOKEN and GH_TOKEN to be securely injected."
-fiexport GH_TOKEN
+fi
+export GH_TOKEN
 HOST_OS="$(uname -s)"
 HOST_OS_RELEASE="$(sed -n 's/^PRETTY_NAME=//p' /etc/os-release | tr -d '"')"
 HOST_ARCH="$(uname -m)"
