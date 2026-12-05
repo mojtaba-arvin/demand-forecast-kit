@@ -36,7 +36,9 @@ esac
     return bindir, log
 
 
-def _run_launcher(tmp_path: Path, image_ref: str = IMAGE_REF, run_exit: int = 0) -> subprocess.CompletedProcess[str]:
+def _run_launcher(
+    tmp_path: Path, image_ref: str = IMAGE_REF, run_exit: int = 0
+) -> subprocess.CompletedProcess[str]:
     bindir, log = _mock_docker(tmp_path)
     env = os.environ.copy()
     env.update(
@@ -64,7 +66,7 @@ def test_launcher_accepts_only_immutable_digest_and_propagates_success(tmp_path:
     assert result.returncode == 0, result.stderr
     log = (tmp_path / "docker.log").read_text(encoding="utf-8")
     assert f"pull --platform linux/amd64 {IMAGE_REF}" in log
-    assert f"run --rm --init --platform linux/amd64" in log
+    assert "run --rm --init --platform linux/amd64" in log
     assert "--user" in log
     assert "/work/evidence" in log
     assert "GH_TOKEN" in log
@@ -74,7 +76,8 @@ def test_launcher_accepts_only_immutable_digest_and_propagates_success(tmp_path:
 
 
 def test_launcher_rejects_mutable_tag_before_docker_operations(tmp_path: Path) -> None:
-    result = _run_launcher(tmp_path, "ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner:latest")
+    mutable_ref = "ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner:latest"
+    result = _run_launcher(tmp_path, mutable_ref)
     assert result.returncode == 2
     assert "mutable tags are rejected" in result.stderr
     assert not (tmp_path / "docker.log").exists()
@@ -91,7 +94,13 @@ def test_launcher_returns_container_failure_and_logs_out(tmp_path: Path) -> None
 def test_launcher_requires_both_credentials_in_noninteractive_mode(tmp_path: Path) -> None:
     bindir, log = _mock_docker(tmp_path)
     env = os.environ.copy()
-    env.update({"PATH": f"{bindir}:{env['PATH']}", "DOCKER_LOG": str(log), "GH_TOKEN": "upload-token"})
+    env.update(
+        {
+            "PATH": f"{bindir}:{env['PATH']}",
+            "DOCKER_LOG": str(log),
+            "GH_TOKEN": "upload-token",
+        }
+    )
     env.pop("GHCR_TOKEN", None)
     result = subprocess.run(
         ["bash", str(LAUNCHER), IMAGE_REF],
