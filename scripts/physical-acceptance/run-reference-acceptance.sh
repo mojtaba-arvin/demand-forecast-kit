@@ -54,7 +54,15 @@ DOCKER_VERSION="$(docker version --format '{{.Client.Version}}/{{.Server.Version
 
 EVIDENCE_DIR="$PWD/demand-forecast-evidence"
 PULL_DIAGNOSTICS_DIR="$EVIDENCE_DIR/launcher-diagnostics"
-mkdir -p "$PULL_DIAGNOSTICS_DIR"
+if ! mkdir -p "$PULL_DIAGNOSTICS_DIR" 2>/dev/null; then
+  log "WARN: cannot create diagnostics directory beside the working directory; trying temporary storage."
+  PULL_DIAGNOSTICS_DIR="$(mktemp -d "${TMPDIR:-/tmp}/dfk-pull-diagnostics.XXXXXX" 2>/dev/null || true)"
+fi
+if [[ -n "$PULL_DIAGNOSTICS_DIR" ]]; then
+  log "Pull diagnostics will be saved under: $PULL_DIAGNOSTICS_DIR"
+else
+  log "WARN: no writable diagnostics directory is available; pull output will stream to the terminal only."
+fi
 DOCKER_ROOT_DIR="$(docker info --format '{{.DockerRootDir}}' 2>/dev/null || true)"
 [[ -n "$DOCKER_ROOT_DIR" && -d "$DOCKER_ROOT_DIR" ]] || DOCKER_ROOT_DIR="$PWD"
 
@@ -91,13 +99,22 @@ pull_attempt=1
 pull_status=1
 pulled=false
 while (( pull_attempt <= PULL_ATTEMPTS )); do
-  pull_log="$PULL_DIAGNOSTICS_DIR/pull-attempt-$pull_attempt.log"
   pull_started_epoch="$(date +%s)"
-  log "PULL_START stage=image-pull attempt=$pull_attempt/$PULL_ATTEMPTS platform=linux/amd64 image=$IMAGE_REF log=$pull_log"
-  set +e
-  docker pull --platform linux/amd64 "$IMAGE_REF" 2>&1 | tee "$pull_log"
-  pull_status=${PIPESTATUS[0]}
-  set -e
+  if [[ -n "$PULL_DIAGNOSTICS_DIR" ]]; then
+    pull_log="$PULL_DIAGNOSTICS_DIR/pull-attempt-$pull_attempt.log"
+    log "PULL_START stage=image-pull attempt=$pull_attempt/$PULL_ATTEMPTS platform=linux/amd64 image=$IMAGE_REF log=$pull_log"
+    set +e
+    docker pull --platform linux/amd64 "$IMAGE_REF" 2>&1 | tee "$pull_log"
+    pull_status=${PIPESTATUS[0]}
+    set -e
+  else
+    pull_log="not-persisted"
+    log "PULL_START stage=image-pull attempt=$pull_attempt/$PULL_ATTEMPTS platform=linux/amd64 image=$IMAGE_REF log=terminal-only"
+    set +e
+    docker pull --platform linux/amd64 "$IMAGE_REF"
+    pull_status=$?
+    set -e
+  fi
   pull_finished_epoch="$(date +%s)"
   pull_elapsed=$((pull_finished_epoch - pull_started_epoch))
   if (( pull_status == 0 )); then
@@ -107,14 +124,14 @@ while (( pull_attempt <= PULL_ATTEMPTS )); do
   fi
 
   log "PULL_FAILURE stage=image-pull attempt=$pull_attempt/$PULL_ATTEMPTS exit_code=$pull_status elapsed_seconds=$pull_elapsed log=$pull_log"
-  if grep -Eqi 'no space left on device|disk quota exceeded|write.*no space' "$pull_log"; then
+  if [[ -f "$pull_log" ]] && grep -Eqi 'no space left on device|disk quota exceeded|write.*no space' "$pull_log"; then
     log "PULL_DIAGNOSIS=storage_exhaustion: Docker reported insufficient disk space or quota."
-  elif grep -Eqi 'unauthorized|authentication required|denied:|requested access to the resource is denied' "$pull_log"; then
+  elif [[ -f "$pull_log" ]] && grep -Eqi 'unauthorized|authentication required|denied:|requested access to the resource is denied' "$pull_log"; then
     log "PULL_DIAGNOSIS=registry_auth_or_permission: verify package access and the read:packages token; this is not classified as a transport interruption."
-  elif grep -Eqi 'unexpected EOF|connection reset|connection aborted|TLS handshake timeout|i/o timeout|context deadline exceeded|unexpected network error' "$pull_log"; then
+  elif [[ -f "$pull_log" ]] && grep -Eqi 'unexpected EOF|connection reset|connection aborted|TLS handshake timeout|i/o timeout|context deadline exceeded|unexpected network error' "$pull_log"; then
     log "PULL_DIAGNOSIS=interrupted_transfer: the registry/blob response ended or timed out unexpectedly. Possible causes include network/proxy interruption, registry/CDN path instability, or a Docker daemon transfer interruption. The client log alone cannot identify the exact cause."
   else
-    log "PULL_DIAGNOSIS=unclassified: inspect the preserved Docker output in $pull_log; no root cause is inferred."
+    log "PULL_DIAGNOSIS=unclassified: inspect the streamed Docker output; no root cause is inferred."
   fi
 
   if (( pull_attempt < PULL_ATTEMPTS )); then
