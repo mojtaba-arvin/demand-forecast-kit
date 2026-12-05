@@ -29,7 +29,13 @@ case "$1" in
     cat >/dev/null
     exit "${MOCK_LOGIN_EXIT:-0}"
     ;;
-  pull) exit "${MOCK_PULL_EXIT:-0}" ;;
+  pull)
+    attempts="$(grep -c '^pull ' "$DOCKER_LOG")"
+    if [ "$attempts" -le "${MOCK_PULL_FAIL_COUNT:-0}" ]; then
+      exit "${MOCK_PULL_EXIT:-24}"
+    fi
+    exit 0
+    ;;
   logout) exit 0 ;;
   run) exit "${MOCK_RUN_EXIT:-0}" ;;
   *) exit 91 ;;
@@ -46,7 +52,8 @@ def _run_launcher(
     image_ref: str = IMAGE_REF,
     run_exit: int = 0,
     login_exit: int = 0,
-    pull_exit: int = 0,
+    pull_exit: int = 24,
+    pull_fail_count: int = 0,
 ) -> subprocess.CompletedProcess[str]:
     bindir, log = _mock_docker(tmp_path)
     env = os.environ.copy()
@@ -59,6 +66,7 @@ def _run_launcher(
             "MOCK_RUN_EXIT": str(run_exit),
             "MOCK_LOGIN_EXIT": str(login_exit),
             "MOCK_PULL_EXIT": str(pull_exit),
+            "MOCK_PULL_FAIL_COUNT": str(pull_fail_count),
         }
     )
     return subprocess.run(
@@ -147,12 +155,23 @@ def test_launcher_stops_on_login_failure_and_cleans_credentials(tmp_path: Path) 
     assert not Path(config_line.split("=", 1)[1]).exists()
 
 
-def test_launcher_stops_on_pull_failure_and_cleans_credentials(tmp_path: Path) -> None:
-    result = _run_launcher(tmp_path, pull_exit=24)
+def test_launcher_retries_transient_pull_failure_then_runs_image(tmp_path: Path) -> None:
+    result = _run_launcher(tmp_path, pull_exit=24, pull_fail_count=1)
+    assert result.returncode == 0, result.stderr
+    log = (tmp_path / "docker.log").read_text(encoding="utf-8")
+    assert log.count("pull --platform") == 2
+    assert "run --rm --init" in log
+
+
+def test_launcher_stops_after_three_pull_failures_and_cleans_credentials(tmp_path: Path) -> None:
+    result = _run_launcher(tmp_path, pull_exit=24, pull_fail_count=3)
     assert result.returncode == 24
     log = (tmp_path / "docker.log").read_text(encoding="utf-8")
-    assert "pull --platform" in log
+    assert log.count("pull --platform") == 3
     assert "run --rm" not in log
+    assert "after 3 attempts" in result.stdout
+    # The mock records argv after the docker executable, not the executable name.
+    assert "system df" in log
     assert "logout ghcr.io" in log
     config_line = next(line for line in log.splitlines() if line.startswith("DOCKER_CONFIG="))
     assert not Path(config_line.split("=", 1)[1]).exists()
