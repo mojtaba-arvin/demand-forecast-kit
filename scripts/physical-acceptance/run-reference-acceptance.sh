@@ -52,6 +52,32 @@ HOST_ARCH="$(uname -m)"
 DOCKER_VERSION="$(docker version --format '{{.Client.Version}}/{{.Server.Version}}' 2>/dev/null)"
 [[ -n "$DOCKER_VERSION" ]] || fail "Could not read Docker client/server versions."
 
+EVIDENCE_DIR="$PWD/demand-forecast-evidence"
+PULL_DIAGNOSTICS_DIR="$EVIDENCE_DIR/launcher-diagnostics"
+mkdir -p "$PULL_DIAGNOSTICS_DIR"
+DOCKER_ROOT_DIR="$(docker info --format '{{.DockerRootDir}}' 2>/dev/null || true)"
+[[ -n "$DOCKER_ROOT_DIR" && -d "$DOCKER_ROOT_DIR" ]] || DOCKER_ROOT_DIR="$PWD"
+
+log "Host preflight: os=$HOST_OS release=${HOST_OS_RELEASE:-unknown} arch=$HOST_ARCH docker=$DOCKER_VERSION"
+log "Docker storage root: $DOCKER_ROOT_DIR"
+if docker_info_summary="$(docker info --format 'server={{.ServerVersion}} storage_driver={{.Driver}} root={{.DockerRootDir}} os={{.OperatingSystem}} arch={{.Architecture}}' 2>/dev/null)" && [[ -n "$docker_info_summary" ]]; then
+  log "Docker daemon: $docker_info_summary"
+else
+  log "Docker daemon summary unavailable; continuing with CLI/daemon version and filesystem probes."
+fi
+log "Filesystem capacity for Docker storage:"
+if df -h "$DOCKER_ROOT_DIR"; then :; else log "Could not read Docker storage filesystem capacity."; fi
+if df -i "$DOCKER_ROOT_DIR"; then :; else log "Could not read Docker storage filesystem inode usage."; fi
+log "Docker image/container storage usage before pull:"
+if docker system df; then :; else log "Docker storage usage query unavailable."; fi
+log "Checking HTTPS reachability of the GHCR registry endpoint (HTTP 401 is expected without an anonymous registry token)."
+if registry_probe="$(curl --silent --show-error --output /dev/null --write-out 'http_status=%{http_code} dns=%{time_namelookup}s connect=%{time_connect}s tls=%{time_appconnect}s total=%{time_total}s' --connect-timeout 10 --max-time 25 https://ghcr.io/v2/ 2>&1)"; then
+  log "GHCR endpoint probe: $registry_probe"
+else
+  registry_probe_status=$?
+  log "GHCR endpoint probe failed (curl exit $registry_probe_status): $registry_probe"
+fi
+
 DOCKER_CONFIG_DIR="$(mktemp -d "${TMPDIR:-/tmp}/dfk-docker-config.XXXXXX")"
 chmod 700 "$DOCKER_CONFIG_DIR"
 export DOCKER_CONFIG="$DOCKER_CONFIG_DIR"
@@ -65,30 +91,54 @@ pull_attempt=1
 pull_status=1
 pulled=false
 while (( pull_attempt <= PULL_ATTEMPTS )); do
-  log "Pulling immutable image (attempt $pull_attempt/$PULL_ATTEMPTS): $IMAGE_REF"
-  if docker pull --platform linux/amd64 "$IMAGE_REF"; then
+  pull_log="$PULL_DIAGNOSTICS_DIR/pull-attempt-$pull_attempt.log"
+  pull_started_epoch="$(date +%s)"
+  log "PULL_START stage=image-pull attempt=$pull_attempt/$PULL_ATTEMPTS platform=linux/amd64 image=$IMAGE_REF log=$pull_log"
+  set +e
+  docker pull --platform linux/amd64 "$IMAGE_REF" 2>&1 | tee "$pull_log"
+  pull_status=${PIPESTATUS[0]}
+  set -e
+  pull_finished_epoch="$(date +%s)"
+  pull_elapsed=$((pull_finished_epoch - pull_started_epoch))
+  if (( pull_status == 0 )); then
+    log "PULL_SUCCESS attempt=$pull_attempt elapsed_seconds=$pull_elapsed image=$IMAGE_REF"
     pulled=true
     break
-  else
-    pull_status=$?
   fi
+
+  log "PULL_FAILURE stage=image-pull attempt=$pull_attempt/$PULL_ATTEMPTS exit_code=$pull_status elapsed_seconds=$pull_elapsed log=$pull_log"
+  if grep -Eqi 'no space left on device|disk quota exceeded|write.*no space' "$pull_log"; then
+    log "PULL_DIAGNOSIS=storage_exhaustion: Docker reported insufficient disk space or quota."
+  elif grep -Eqi 'unauthorized|authentication required|denied:|requested access to the resource is denied' "$pull_log"; then
+    log "PULL_DIAGNOSIS=registry_auth_or_permission: verify package access and the read:packages token; this is not classified as a transport interruption."
+  elif grep -Eqi 'unexpected EOF|connection reset|connection aborted|TLS handshake timeout|i/o timeout|context deadline exceeded|unexpected network error' "$pull_log"; then
+    log "PULL_DIAGNOSIS=interrupted_transfer: the registry/blob response ended or timed out unexpectedly. Possible causes include network/proxy interruption, registry/CDN path instability, or a Docker daemon transfer interruption. The client log alone cannot identify the exact cause."
+  else
+    log "PULL_DIAGNOSIS=unclassified: inspect the preserved Docker output in $pull_log; no root cause is inferred."
+  fi
+
   if (( pull_attempt < PULL_ATTEMPTS )); then
     delay=$((pull_attempt * 2))
-    log "Image pull failed with exit code $pull_status; retrying in ${delay}s."
+    log "PULL_RETRY scheduled=true delay_seconds=$delay next_attempt=$((pull_attempt + 1))/$PULL_ATTEMPTS"
     sleep "$delay"
   fi
   ((pull_attempt += 1))
 done
 if [[ "$pulled" != true ]]; then
-  log "ERROR: immutable image pull failed after $PULL_ATTEMPTS attempts (last exit code $pull_status)."
-  log "Docker storage diagnostics:"
-  if docker system df; then :; else log "Docker storage diagnostics unavailable."; fi
-  if df -h "$PWD"; then :; else log "Host filesystem diagnostics unavailable."; fi
+  log "PULL_EXHAUSTED stage=image-pull attempts=$PULL_ATTEMPTS last_exit_code=$pull_status"
+  log "Pull logs preserved in: $PULL_DIAGNOSTICS_DIR"
+  log "Docker daemon/storage diagnostics after failed pull:"
+  if docker_info_summary="$(docker info --format 'server={{.ServerVersion}} storage_driver={{.Driver}} root={{.DockerRootDir}} os={{.OperatingSystem}} arch={{.Architecture}}' 2>/dev/null)" && [[ -n "$docker_info_summary" ]]; then
+    log "Docker daemon: $docker_info_summary"
+  else
+    log "Docker daemon summary unavailable."
+  fi
+  if docker system df; then :; else log "Docker storage usage query unavailable."; fi
+  if df -h "$DOCKER_ROOT_DIR"; then :; else log "Docker storage filesystem capacity unavailable."; fi
+  if df -i "$DOCKER_ROOT_DIR"; then :; else log "Docker storage filesystem inode usage unavailable."; fi
+  log "No container was started; external benchmark/acceptance did not run."
   exit "$pull_status"
 fi
-
-EVIDENCE_DIR="$PWD/demand-forecast-evidence"
-mkdir -p "$EVIDENCE_DIR"
 log "Starting external acceptance; live logs follow. Local evidence directory: $EVIDENCE_DIR"
 set +e
 docker run --rm --init --platform linux/amd64 \
