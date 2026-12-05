@@ -24,8 +24,8 @@ printf '%s\\n' "$*" >> "$DOCKER_LOG"
 case "$1" in
   info) exit 0 ;;
   version) printf '27.5.1/27.5.1\\n'; exit 0 ;;
-  login) printf 'DOCKER_CONFIG=%s\n' "$DOCKER_CONFIG" >> "$DOCKER_LOG"; cat >/dev/null; exit "\${MOCK_LOGIN_EXIT:-0}" ;;
-  pull) exit "\${MOCK_PULL_EXIT:-0}" ;;
+  login) printf 'DOCKER_CONFIG=%s\\n' "$DOCKER_CONFIG" >> "$DOCKER_LOG"; cat >/dev/null; exit "${MOCK_LOGIN_EXIT:-0}" ;;
+  pull) exit "${MOCK_PULL_EXIT:-0}" ;;
   logout) exit 0 ;;
   run) exit "${MOCK_RUN_EXIT:-0}" ;;
   *) exit 91 ;;
@@ -42,7 +42,7 @@ def _run_launcher(
     image_ref: str = IMAGE_REF,
     run_exit: int = 0,
     login_exit: int = 0,
-    pull_exit: int = 0
+    pull_exit: int = 0,
 ) -> subprocess.CompletedProcess[str]:
     bindir, log = _mock_docker(tmp_path)
     env = os.environ.copy()
