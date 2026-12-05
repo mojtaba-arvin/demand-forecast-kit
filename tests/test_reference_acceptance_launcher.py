@@ -1,0 +1,104 @@
+# SPDX-FileCopyrightText: 2026 Mojtaba Arvin
+# SPDX-License-Identifier: MIT
+
+from __future__ import annotations
+
+import os
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+LAUNCHER = ROOT / "scripts" / "physical-acceptance" / "run-reference-acceptance.sh"
+DIGEST = "sha256:" + "a" * 64
+IMAGE_REF = f"ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner@{DIGEST}"
+
+
+def _mock_docker(tmp_path: Path) -> tuple[Path, Path]:
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    log = tmp_path / "docker.log"
+    docker = bindir / "docker"
+    docker.write_text(
+        """#!/bin/sh
+printf '%s\\n' "$*" >> "$DOCKER_LOG"
+case "$1" in
+  info) exit 0 ;;
+  version) printf '27.5.1/27.5.1\\n'; exit 0 ;;
+  login) cat >/dev/null; exit 0 ;;
+  pull|logout) exit 0 ;;
+  run) exit "${MOCK_RUN_EXIT:-0}" ;;
+  *) exit 91 ;;
+esac
+""",
+        encoding="utf-8",
+    )
+    docker.chmod(0o755)
+    return bindir, log
+
+
+def _run_launcher(tmp_path: Path, image_ref: str = IMAGE_REF, run_exit: int = 0) -> subprocess.CompletedProcess[str]:
+    bindir, log = _mock_docker(tmp_path)
+    env = os.environ.copy()
+    env.update(
+        {
+            "PATH": f"{bindir}:{env['PATH']}",
+            "DOCKER_LOG": str(log),
+            "GHCR_TOKEN": "ghcr-secret-not-for-argv",
+            "GH_TOKEN": "upload-secret-not-for-argv",
+            "MOCK_RUN_EXIT": str(run_exit),
+        }
+    )
+    return subprocess.run(
+        ["bash", str(LAUNCHER), image_ref],
+        cwd=ROOT,
+        env=env,
+        text=True,
+        capture_output=True,
+        check=False,
+        timeout=30,
+    )
+
+
+def test_launcher_accepts_only_immutable_digest_and_propagates_success(tmp_path: Path) -> None:
+    result = _run_launcher(tmp_path)
+    assert result.returncode == 0, result.stderr
+    log = (tmp_path / "docker.log").read_text(encoding="utf-8")
+    assert f"pull --platform linux/amd64 {IMAGE_REF}" in log
+    assert f"run --rm --init --platform linux/amd64" in log
+    assert "GH_TOKEN" in log
+    assert "ghcr-secret-not-for-argv" not in log
+    assert "upload-secret-not-for-argv" not in log
+    assert "docker logout ghcr.io" in log
+
+
+def test_launcher_rejects_mutable_tag_before_docker_operations(tmp_path: Path) -> None:
+    result = _run_launcher(tmp_path, "ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner:latest")
+    assert result.returncode == 2
+    assert "mutable tags are rejected" in result.stderr
+    assert not (tmp_path / "docker.log").exists()
+
+
+def test_launcher_returns_container_failure_and_logs_out(tmp_path: Path) -> None:
+    result = _run_launcher(tmp_path, run_exit=17)
+    assert result.returncode == 17
+    log = (tmp_path / "docker.log").read_text(encoding="utf-8")
+    assert "docker logout ghcr.io" in log
+    assert "exit 17" in result.stderr
+
+
+def test_launcher_requires_both_credentials_in_noninteractive_mode(tmp_path: Path) -> None:
+    bindir, log = _mock_docker(tmp_path)
+    env = os.environ.copy()
+    env.update({"PATH": f"{bindir}:{env['PATH']}", "DOCKER_LOG": str(log), "GH_TOKEN": "upload-token"})
+    env.pop("GHCR_TOKEN", None)
+    result = subprocess.run(
+        ["bash", str(LAUNCHER), IMAGE_REF],
+        cwd=ROOT,
+        env=env,
+        text=True,
+        capture_output=True,
+        check=False,
+        timeout=30,
+    )
+    assert result.returncode == 2
+    assert "Non-interactive mode requires" in result.stderr
