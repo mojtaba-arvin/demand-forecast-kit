@@ -143,7 +143,11 @@ while (( pull_attempt <= PULL_ATTEMPTS )); do
 done
 if [[ "$pulled" != true ]]; then
   log "PULL_EXHAUSTED stage=image-pull attempts=$PULL_ATTEMPTS last_exit_code=$pull_status"
-  log "Pull logs preserved in: $PULL_DIAGNOSTICS_DIR"
+  if [[ -n "$PULL_DIAGNOSTICS_DIR" ]]; then
+    log "Pull logs preserved in: $PULL_DIAGNOSTICS_DIR"
+  else
+    log "Pull logs were streamed to the terminal only because no writable diagnostics directory was available."
+  fi
   log "Docker daemon/storage diagnostics after failed pull:"
   if docker_info_summary="$(docker info --format 'server={{.ServerVersion}} storage_driver={{.Driver}} root={{.DockerRootDir}} os={{.OperatingSystem}} arch={{.Architecture}}' 2>/dev/null)" && [[ -n "$docker_info_summary" ]]; then
     log "Docker daemon: $docker_info_summary"
