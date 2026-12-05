@@ -60,8 +60,32 @@ log "Authenticating to GHCR using an isolated temporary Docker credential store.
 printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username mojtaba-arvin --password-stdin
 unset GHCR_TOKEN
 
-log "Pulling immutable image: $IMAGE_REF"
-docker pull --platform linux/amd64 "$IMAGE_REF"
+PULL_ATTEMPTS=3
+pull_attempt=1
+pull_status=1
+pulled=false
+while (( pull_attempt <= PULL_ATTEMPTS )); do
+  log "Pulling immutable image (attempt $pull_attempt/$PULL_ATTEMPTS): $IMAGE_REF"
+  if docker pull --platform linux/amd64 "$IMAGE_REF"; then
+    pulled=true
+    break
+  else
+    pull_status=$?
+  fi
+  if (( pull_attempt < PULL_ATTEMPTS )); then
+    delay=$((pull_attempt * 2))
+    log "Image pull failed with exit code $pull_status; retrying in ${delay}s."
+    sleep "$delay"
+  fi
+  ((pull_attempt += 1))
+done
+if [[ "$pulled" != true ]]; then
+  log "ERROR: immutable image pull failed after $PULL_ATTEMPTS attempts (last exit code $pull_status)."
+  log "Docker storage diagnostics:"
+  if docker system df; then :; else log "Docker storage diagnostics unavailable."; fi
+  if df -h "$PWD"; then :; else log "Host filesystem diagnostics unavailable."; fi
+  exit "$pull_status"
+fi
 
 EVIDENCE_DIR="$PWD/demand-forecast-evidence"
 mkdir -p "$EVIDENCE_DIR"
