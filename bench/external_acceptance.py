@@ -39,7 +39,7 @@ def log(message: str) -> None:
     print(line, flush=True)
     if LOG_PATH is not None:
         with LOG_PATH.open("a", encoding="utf-8") as stream:
-            stream.write(line + "\\n")
+            stream.write(line + "\n")
 
 
 def request_json(url: str, token: str, method: str = "GET", payload: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -150,7 +150,7 @@ def run_one(index: int, batch_id: str, run_id: str, output: Path, log_path: Path
     started = time.monotonic()
     global ACTIVE_PROCESS
     with log_path.open("w", encoding="utf-8") as log_file:
-        log_file.write("COMMAND: python bench/run_benchmarks.py --profile full --repeats [configured]\\n")
+        log_file.write("COMMAND: python bench/run_benchmarks.py --profile full --repeats [configured]\n")
         log_file.flush()
         process = subprocess.Popen(
             command,
