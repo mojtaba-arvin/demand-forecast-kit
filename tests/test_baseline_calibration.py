@@ -246,7 +246,6 @@ def test_comparator_requires_calibrated_tolerance_for_every_workload() -> None:
         compare(current, baseline)
 
 
-
 def test_calibration_accepts_ten_distinct_external_host_runs() -> None:
     reports = [make_artifact(index) for index in range(10)]
     for index, report in enumerate(reports):
