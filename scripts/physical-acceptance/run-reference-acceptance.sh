@@ -12,17 +12,20 @@ IMAGE_REF="${1:-}"
 command -v docker >/dev/null 2>&1 || fail "Docker CLI is required."
 command -v curl >/dev/null 2>&1 || fail "curl is required."
 docker info >/dev/null 2>&1 || fail "Docker daemon is unavailable."
+[[ "$(id -u)" -ne 0 ]] || fail "Run the launcher as an unprivileged Linux user with Docker access."
 [[ "$(uname -s)" == "Linux" ]] || fail "Native Linux is required; macOS/Windows hosts are not supported."
 [[ "$(uname -m)" == "x86_64" ]] || fail "Native x86_64 is required; ARM and emulation are not supported."
 
 GHCR_TOKEN="${GHCR_TOKEN:-}"
 GH_TOKEN="${GH_TOKEN:-}"
+DOCKER_CONFIG_DIR=""
 cleanup() {
   status=$?
   trap - EXIT INT TERM
   [[ -z "$GHCR_TOKEN" ]] || unset GHCR_TOKEN
   [[ -z "$GH_TOKEN" ]] || unset GH_TOKEN
   docker logout ghcr.io >/dev/null 2>&1 || true
+  if [[ -n "$DOCKER_CONFIG_DIR" ]]; then rm -rf "$DOCKER_CONFIG_DIR"; fi
   if (( status != 0 )); then log "External acceptance launcher failed with exit code $status"; fi
   exit "$status"
 }
@@ -48,7 +51,11 @@ HOST_ARCH="$(uname -m)"
 DOCKER_VERSION="$(docker version --format '{{.Client.Version}}/{{.Server.Version}}' 2>/dev/null)"
 [[ -n "$DOCKER_VERSION" ]] || fail "Could not read Docker client/server versions."
 
-log "Authenticating to GHCR."
+DOCKER_CONFIG_DIR="$(mktemp -d "${TMPDIR:-/tmp}/dfk-docker-config.XXXXXX")"
+chmod 700 "$DOCKER_CONFIG_DIR"
+export DOCKER_CONFIG="$DOCKER_CONFIG_DIR"
+
+log "Authenticating to GHCR using an isolated temporary Docker credential store."
 printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username mojtaba-arvin --password-stdin
 unset GHCR_TOKEN
 
