@@ -12,6 +12,8 @@ IMAGE_REF="${1:-}"
 command -v docker >/dev/null 2>&1 || fail "Docker CLI is required."
 command -v curl >/dev/null 2>&1 || fail "curl is required."
 docker info >/dev/null 2>&1 || fail "Docker daemon is unavailable."
+[[ "$(uname -s)" == "Linux" ]] || fail "Native Linux is required; macOS/Windows hosts are not supported."
+[[ "$(uname -m)" == "x86_64" ]] || fail "Native x86_64 is required; ARM and emulation are not supported."
 
 GHCR_TOKEN="${GHCR_TOKEN:-}"
 GH_TOKEN="${GH_TOKEN:-}"
