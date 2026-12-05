@@ -40,7 +40,9 @@ def test_reference_image_bakes_source_and_runtime_dependencies() -> None:
     assert "statsforecast" not in dockerfile
     assert "fastexcel" not in dockerfile
     assert "chown -R" not in dockerfile
-    dockerignore = (ROOT / "bench" / "reference-runner.Dockerfile.dockerignore").read_text(encoding="utf-8")
+    dockerignore = (ROOT / "bench" / "reference-runner.Dockerfile.dockerignore").read_text(
+        encoding="utf-8"
+    )
     assert "bench/*" in dockerignore
     assert "!bench/run_benchmarks.py" in dockerignore
     assert "/opt/dfk/SOURCE_REVISION" in dockerfile
@@ -108,7 +110,9 @@ def test_reference_runner_image_is_published_to_ghcr() -> None:
     )
     assert "packages: write" in workflow
     assert "ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner" in workflow
-    launcher = (ROOT / "scripts" / "physical-acceptance" / "run-reference-acceptance.sh").read_text(encoding="utf-8")
+    launcher = (
+        ROOT / "scripts" / "physical-acceptance" / "run-reference-acceptance.sh"
+    ).read_text(encoding="utf-8")
     assert "BLOB_PROBE_START" in launcher
     assert "BLOB_HOST_DNS" in launcher
     assert "--range 0-65535" in launcher
