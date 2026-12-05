@@ -1,0 +1,360 @@
+#!/usr/bin/env python3
+"""Run ten independent full-profile benchmarks and publish verifiable evidence."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import platform
+import signal
+import subprocess
+import sys
+import tarfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+ROOT = Path("/opt/dfk")
+SOURCE_SHA = (ROOT / "SOURCE_REVISION").read_text(encoding="utf-8").strip()
+REPO = "mojtaba-arvin/demand-forecast-kit"
+IMAGE_NAME = "ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner"
+EVIDENCE_ROOT = Path("/work/evidence")
+TIMEOUT_SECONDS = int(os.environ.get("BENCHMARK_TIMEOUT_SECONDS", "86400"))
+REPEATS = int(os.environ.get("BENCHMARK_REPEATS", "5"))
+RUN_COUNT = 10
+STOP_REQUESTED = False
+
+
+def log(message: str) -> None:
+    print(f"[{datetime.now(UTC).isoformat()}] {message}", flush=True)
+
+
+def request_json(url: str, token: str, method: str = "GET", payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    data = json.dumps(payload).encode() if payload is not None else None
+    request = urllib.request.Request(
+        url,
+        data=data,
+        method=method,
+        headers={
+            "Accept": "application/vnd.github+json",
+            "Authorization": f"Bearer {token}",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "Content-Type": "application/json",
+            "User-Agent": "demand-forecast-kit-external-acceptance",
+        },
+    )
+    with urllib.request.urlopen(request, timeout=60) as response:
+        return json.loads(response.read())
+
+
+def upload_asset(upload_url: str, token: str, path: Path) -> dict[str, Any]:
+    url = upload_url.split("{", 1)[0] + "?" + urllib.parse.urlencode({"name": path.name})
+    request = urllib.request.Request(
+        url,
+        data=path.read_bytes(),
+        method="POST",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/octet-stream",
+            "Content-Length": str(path.stat().st_size),
+            "User-Agent": "demand-forecast-kit-external-acceptance",
+        },
+    )
+    with urllib.request.urlopen(request, timeout=300) as response:
+        return json.loads(response.read())
+
+
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def create_release(token: str, batch_id: str) -> tuple[str, str]:
+    tag = f"external-acceptance-{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}-{batch_id[:8]}"
+    request_json(
+        f"https://api.github.com/repos/{REPO}/git/refs",
+        token,
+        "POST",
+        {"ref": f"refs/tags/{tag}", "sha": SOURCE_SHA},
+    )
+    release = request_json(
+        f"https://api.github.com/repos/{REPO}/releases",
+        token,
+        "POST",
+        {
+            "tag_name": tag,
+            "target_commitish": SOURCE_SHA,
+            "name": f"External benchmark acceptance {batch_id}",
+            "body": (
+                f"External-host benchmark batch. Source SHA: {SOURCE_SHA}. "
+                "Draft remains unpublished unless all ten runs, calibration, "
+                "asset uploads, and remote verification succeed."
+            ),
+            "draft": True,
+            "prerelease": True,
+        },
+    )
+    return tag, release["upload_url"]
+
+
+def run_one(index: int, batch_id: str, run_id: str, output: Path, log_path: Path) -> dict[str, Any]:
+    env = os.environ.copy()
+    env.update(
+        {
+            "GITHUB_SHA": SOURCE_SHA,
+            "GITHUB_RUN_ID": "",
+            "GITHUB_RUN_ATTEMPT": "1",
+            "GITHUB_WORKFLOW": "external-host-reference-batch",
+            "GITHUB_EVENT_NAME": "external-host",
+            "GITHUB_REF": SOURCE_SHA,
+            "REFERENCE_RUNNER_LABEL": "demand-forecast-reference",
+            "RUNNER_OS": "Linux",
+            "RUNNER_ARCH": "X64",
+            "RUNNER_NAME": env.get("HOSTNAME", "external-linux-x64"),
+            "EXTERNAL_BATCH_ID": batch_id,
+            "EXTERNAL_RUN_ID": run_id,
+            "REFERENCE_IMAGE_DIGEST": env.get("IMAGE_REF", ""),
+            "REFERENCE_HOST_OS": env.get("HOST_OS", "Linux"),
+            "REFERENCE_HOST_ARCH": env.get("HOST_ARCH", platform.machine()),
+            "REFERENCE_DOCKER_VERSION": env.get("DOCKER_VERSION", "not-reported"),
+        }
+    )
+    command = [
+        sys.executable,
+        str(ROOT / "bench" / "run_benchmarks.py"),
+        "--profile",
+        "full",
+        "--repeats",
+        str(REPEATS),
+        "--output",
+        str(output),
+    ]
+    log(f"RUN {index}/{RUN_COUNT} starting; external_run_id={run_id}")
+    started = time.monotonic()
+    with log_path.open("w", encoding="utf-8") as log_file:
+        log_file.write("COMMAND: python bench/run_benchmarks.py --profile full --repeats [configured]\n")
+        log_file.flush()
+        process = subprocess.Popen(
+            command,
+            cwd=ROOT,
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            bufsize=1,
+        )
+        try:
+            assert process.stdout is not None
+            for line in process.stdout:
+                log_file.write(line)
+                log_file.flush()
+                print(f"[run {index:02d}] {line}", end="", flush=True)
+                if time.monotonic() - started > TIMEOUT_SECONDS:
+                    process.terminate()
+                    raise TimeoutError(f"run {index} exceeded timeout")
+            code = process.wait(timeout=30)
+        except BaseException:
+            process.kill()
+            process.wait()
+            raise
+    if code != 0:
+        raise RuntimeError(f"benchmark process {index} returned exit code {code}")
+    report = json.loads(output.read_text(encoding="utf-8"))
+    execution = report.setdefault("execution", {})
+    execution.update(
+        {
+            "mode": "external-host",
+            "external_batch_id": batch_id,
+            "external_run_id": run_id,
+            "workflow": "external-host-reference-batch",
+            "event": "external-host",
+            "ref": SOURCE_SHA,
+            "workflow_run_attempt": "1",
+        }
+    )
+    report["source_revision"] = SOURCE_SHA
+    report["external_image_ref"] = env["REFERENCE_IMAGE_DIGEST"]
+    output.write_text(json.dumps(report, sort_keys=True, indent=2, allow_nan=False) + "\n")
+    log(f"RUN {index}/{RUN_COUNT} completed in {time.monotonic() - started:.1f}s")
+    return report
+
+
+def signal_handler(signum: int, _frame: Any) -> None:
+    global STOP_REQUESTED
+    STOP_REQUESTED = True
+    log(f"Received signal {signum}; batch will be marked incomplete.")
+
+
+def main() -> int:
+    if len(sys.argv) > 1 and sys.argv[1] == "--ci-smoke":
+        if os.environ.get("GITHUB_SHA") != SOURCE_SHA:
+            raise RuntimeError("CI source SHA does not match the image's embedded source revision")
+        report_path = EVIDENCE_ROOT / "ci-smoke.json"
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        from bench.run_benchmarks import run
+
+        result = run("smoke", report_path, 3)
+        result["source_revision"] = SOURCE_SHA
+        result["execution"]["mode"] = "ci-smoke"
+        report_path.write_text(json.dumps(result, sort_keys=True, indent=2) + "\n")
+        log(f"CI exact-image smoke passed: {report_path}")
+        return 0
+
+    token = os.environ.get("GH_TOKEN", "")
+    image_ref = os.environ.get("IMAGE_REF", "")
+    if not token:
+        raise RuntimeError("GH_TOKEN is required for evidence publication")
+    if not image_ref.startswith(IMAGE_NAME + "@sha256:") or len(image_ref.rsplit("sha256:", 1)[-1]) != 64:
+        raise RuntimeError("IMAGE_REF must be the exact immutable published image digest")
+    if REPEATS < 3:
+        raise RuntimeError("BENCHMARK_REPEATS must be at least 3")
+    if os.environ.get("GITHUB_SHA") not in (None, "", SOURCE_SHA):
+        raise RuntimeError("Runtime source SHA differs from the image's embedded source SHA")
+
+    signal.signal(signal.SIGINT, signal_handler)
+    signal.signal(signal.SIGTERM, signal_handler)
+    batch_id = uuid.uuid4().hex
+    started = datetime.now(UTC)
+    root = EVIDENCE_ROOT / batch_id
+    root.mkdir(parents=True, exist_ok=False)
+    (root / "runs").mkdir()
+    (root / "logs").mkdir()
+    tag = ""
+    upload_url = ""
+    status = "incomplete"
+    error: str | None = None
+    reports: list[dict[str, Any]] = []
+    try:
+        log(f"External batch {batch_id}; source={SOURCE_SHA}; image={image_ref}")
+        log(f"Host: os={os.environ.get('HOST_OS')} arch={os.environ.get('HOST_ARCH')} docker={os.environ.get('DOCKER_VERSION')}")
+        tag, upload_url = create_release(token, batch_id)
+        log(f"Created immutable draft evidence release: {tag}")
+        for index in range(1, RUN_COUNT + 1):
+            if STOP_REQUESTED:
+                raise InterruptedError("external batch interrupted")
+            run_id = uuid.uuid4().hex
+            output = root / "runs" / f"performance-run-{index:02d}-{run_id}.json"
+            log_file = root / "logs" / f"run-{index:02d}.log"
+            reports.append(run_one(index, batch_id, run_id, output, log_file))
+        from bench.calibrate_baseline import calibrate
+
+        baseline = calibrate(reports, minimum_runs=10, minimum_tolerance=0.05, sigma_multiplier=3.0)
+        baseline["source_revision"] = SOURCE_SHA
+        baseline["external_batch_id"] = batch_id
+        baseline["image_ref"] = image_ref
+        baseline_path = root / "calibrated-baseline.json"
+        baseline_path.write_text(json.dumps(baseline, sort_keys=True, indent=2) + "\n")
+        summary = {
+            "status": "completed",
+            "batch_id": batch_id,
+            "source_sha": SOURCE_SHA,
+            "image_ref": image_ref,
+            "host": {
+                "os": os.environ.get("HOST_OS"),
+                "kernel": platform.release(),
+                "architecture": os.environ.get("HOST_ARCH"),
+                "docker_version": os.environ.get("DOCKER_VERSION"),
+            },
+            "started_at": started.isoformat(),
+            "completed_at": datetime.now(UTC).isoformat(),
+            "run_count": len(reports),
+            "external_run_ids": [item["execution"]["external_run_id"] for item in reports],
+            "calibration": "passed",
+        }
+        status = "completed"
+    except BaseException as exc:
+        error = f"{type(exc).__name__}: {exc}"
+        status = "incomplete"
+        log(f"ERROR: {error}")
+        summary = {
+            "status": status,
+            "batch_id": batch_id,
+            "source_sha": SOURCE_SHA,
+            "image_ref": image_ref,
+            "started_at": started.isoformat(),
+            "completed_at": datetime.now(UTC).isoformat(),
+            "completed_run_count": len(reports),
+            "error": error,
+        }
+
+    summary_path = root / "runner-batch-summary.json"
+    summary_path.write_text(json.dumps(summary, sort_keys=True, indent=2) + "\n")
+    manifest = {
+        "schema_version": 1,
+        "status": status,
+        "source_sha": SOURCE_SHA,
+        "image_ref": image_ref,
+        "batch_id": batch_id,
+        "started_at": started.isoformat(),
+        "completed_at": datetime.now(UTC).isoformat(),
+        "files": [],
+    }
+    for path in sorted(p for p in root.rglob("*") if p.is_file()):
+        manifest["files"].append(
+            {"path": str(path.relative_to(root)), "size_bytes": path.stat().st_size, "sha256": sha256(path)}
+        )
+    manifest_path = root / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest, sort_keys=True, indent=2) + "\n")
+    sums_path = root / "SHA256SUMS"
+    sums_path.write_text(
+        "".join(f"{sha256(path)}  {path.relative_to(root)}\n" for path in sorted(p for p in root.rglob("*") if p.is_file() and p != sums_path)),
+        encoding="utf-8",
+    )
+    archive = root.parent / f"external-acceptance-{batch_id}.tar.gz"
+    with tarfile.open(archive, "w:gz") as bundle:
+        bundle.add(root, arcname=f"external-acceptance-{batch_id}")
+
+    if not tag:
+        try:
+            tag, upload_url = create_release(token, batch_id)
+        except Exception as exc:
+            log(f"Could not create failure-evidence Release: {exc}")
+            return 1
+    try:
+        upload_paths = [archive, manifest_path, sums_path, summary_path]
+        uploaded = []
+        for path in upload_paths:
+            result = upload_asset(upload_url, token, path)
+            uploaded.append({"name": result["name"], "size": result["size"], "state": result["state"], "url": result["browser_download_url"]})
+            log(f"Uploaded evidence asset: {result['name']} ({result['size']} bytes)")
+        assets = request_json(f"https://api.github.com/repos/{REPO}/releases/tags/{tag}", token)["assets"]
+        for item in uploaded:
+            match = next((asset for asset in assets if asset["name"] == item["name"]), None)
+            if match is None or match["state"] != "uploaded" or match["size"] != item["size"]:
+                raise RuntimeError(f"GitHub asset verification failed: {item['name']}")
+        log(f"Verified {len(uploaded)} GitHub Release assets.")
+        if status == "completed":
+            release = request_json(
+                f"https://api.github.com/repos/{REPO}/releases/tags/{tag}",
+                token,
+            )
+            request_json(
+                f"https://api.github.com/repos/{REPO}/releases/{release['id']}",
+                token,
+                "PATCH",
+                {"draft": False, "prerelease": True},
+            )
+            log(f"SUCCESS: external acceptance evidence published: https://github.com/{REPO}/releases/tag/{tag}")
+            return 0
+        log(f"INCOMPLETE: failure evidence retained in draft release https://github.com/{REPO}/releases/tag/{tag}")
+        return 1
+    except Exception as exc:
+        log(f"EVIDENCE_PUBLICATION_FAILED: {type(exc).__name__}: {exc}")
+        return 1
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except Exception as exc:
+        log(f"FATAL: {type(exc).__name__}: {exc}")
+        raise SystemExit(1)
