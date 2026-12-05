@@ -60,6 +60,10 @@ def test_external_image_does_not_require_docker_socket_or_runtime_installs() -> 
     assert "image-size-report.json" in runner
     assert "image_size_report_sha256" in runner
     assert "compressed_layer_bytes" in runner
+    assert "platform_manifest_digest" in runner
+    assert "image-size-report.json" in runner
+    assert "image_size_report_sha256" in runner
+    assert "compressed_layer_bytes" in runner
 
 
 def test_reference_workflow_executes_exact_image_and_publishes_digest_lock() -> None:
@@ -78,6 +82,11 @@ def test_reference_workflow_executes_exact_image_and_publishes_digest_lock() -> 
     assert "--sbom=true" in workflow
     assert "--provenance=mode=max" in workflow
     assert "image-lock.json" in workflow
+    assert "image-size-report.json" in workflow
+    assert "imagetools inspect --raw" in workflow
+    assert "compressed_layer_bytes" in workflow
+    assert "image_uncompressed_bytes" in workflow
+    assert "platform_manifest_digest" in workflow
     assert "image-size-report.json" in workflow
     assert "imagetools inspect --raw" in workflow
     assert "compressed_layer_bytes" in workflow
