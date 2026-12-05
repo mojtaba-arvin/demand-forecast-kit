@@ -85,7 +85,9 @@ def calibrate(
     ]
     execution_mode = execution_metadata[0].get("mode", "github-actions")
     if any(item.get("mode", "github-actions") != execution_mode for item in execution_metadata):
-        raise ValueError("calibration artifacts mix GitHub Actions and external-host execution modes")
+        raise ValueError(
+            "calibration artifacts mix GitHub Actions and external-host execution modes"
+        )
     workflow_names = [item.get("workflow") for item in execution_metadata]
     workflow_events = [item.get("event") for item in execution_metadata]
     workflow_refs = [item.get("ref") for item in execution_metadata]
@@ -107,7 +109,10 @@ def calibrate(
             raise ValueError("every external artifact must identify its external_run_id")
         if len(set(external_ids)) != len(external_ids):
             raise ValueError("external artifacts must come from distinct execution IDs")
-        if any(not isinstance(value, str) or not value for value in batch_ids) or len(set(batch_ids)) != 1:
+        if (
+            any(not isinstance(value, str) or not value for value in batch_ids)
+            or len(set(batch_ids)) != 1
+        ):
             raise ValueError("external artifacts must belong to one non-empty batch ID")
         if any(value != "external-host" for value in workflow_events):
             raise ValueError("external calibration requires external-host execution events")
