@@ -376,6 +376,37 @@ def main() -> int:
             if match is None or match["state"] != "uploaded" or match["size"] != item["size"]:
                 raise RuntimeError(f"GitHub asset verification failed: {item['name']}")
         log(f"Verified {len(uploaded)} GitHub Release assets.")
+        verification_path = root.parent / f"evidence-publication-verification-{batch_id}.json"
+        verification_path.write_text(
+            json.dumps(
+                {
+                    "status": "verified",
+                    "release_tag": tag,
+                    "release_url": f"https://github.com/{REPO}/releases/tag/{tag}",
+                    "verified_at": datetime.now(UTC).isoformat(),
+                    "assets": uploaded,
+                },
+                sort_keys=True,
+                indent=2,
+            )
+            + "\\n"
+        )
+        verification_asset = upload_asset(upload_url, token, verification_path)
+        verified_assets = request_json(
+            f"https://api.github.com/repos/{REPO}/releases/tags/{tag}", token
+        )["assets"]
+        verification_match = next(
+            (asset for asset in verified_assets if asset["name"] == verification_path.name),
+            None,
+        )
+        if (
+            verification_match is None
+            or verification_match["state"] != "uploaded"
+            or verification_match["size"] != verification_path.stat().st_size
+            or verification_asset["size"] != verification_path.stat().st_size
+        ):
+            raise RuntimeError("GitHub evidence-publication verification asset failed size/state validation")
+        log(f"Verified publication record asset: {verification_path.name}")
         if status == "completed":
             release = request_json(
                 f"https://api.github.com/repos/{REPO}/releases/tags/{tag}",
