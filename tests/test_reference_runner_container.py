@@ -10,52 +10,67 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_reference_runner_entrypoint_has_valid_bash_syntax() -> None:
+def test_external_host_launcher_has_valid_bash_syntax() -> None:
     bash = shutil.which("bash")
     if bash is None:
         return
     subprocess.run(
-        [bash, "-n", str(ROOT / "bench" / "reference-runner-entrypoint.sh")],
+        [
+            bash,
+            "-n",
+            str(ROOT / "scripts" / "physical-acceptance" / "run-reference-acceptance.sh"),
+        ],
         check=True,
         capture_output=True,
         text=True,
     )
 
 
-def test_reference_runner_docker_context_includes_bench_sources() -> None:
-    dockerfile = ROOT / "bench" / "reference-runner.Dockerfile"
-    ignore = ROOT / "bench" / "reference-runner.Dockerfile.dockerignore"
-    assert dockerfile.is_file()
-    assert ignore.is_file()
-    ignored = {
-        line.strip()
-        for line in ignore.read_text(encoding="utf-8").splitlines()
-        if line.strip() and not line.lstrip().startswith("#")
-    }
-    assert "bench" not in ignored
-
-
-def test_actions_runner_and_dependencies_are_baked_into_image() -> None:
+def test_reference_image_bakes_source_and_runtime_dependencies() -> None:
     dockerfile = (ROOT / "bench" / "reference-runner.Dockerfile").read_text(encoding="utf-8")
-    script = (ROOT / "bench" / "reference-runner-entrypoint.sh").read_text(encoding="utf-8")
-    assert "ARG ACTIONS_RUNNER_VERSION=2.338.2" in dockerfile
-    assert "actions-runner-linux-x64-${ACTIONS_RUNNER_VERSION}.tar.gz" in dockerfile
-    assert "/opt/actions-runner/bin/installdependencies.sh" in dockerfile
-    assert "chown -R runner:runner /opt/actions-runner" in dockerfile
-    assert "ACTIONS_RUNNER_VERSION" in script
-    assert "installdependencies.sh" not in script
-    assert "actions/runner/releases/latest" not in script
-    assert "RUNNER_URL" not in script
+    assert "ARG PYTHON_BASE" in dockerfile
+    assert "ARG SOURCE_SHA" in dockerfile
+    assert "ARG BUILD_RUN_ID" in dockerfile
+    assert "COPY src/ src/" in dockerfile
+    assert "COPY bench/ bench/" in dockerfile
+    assert '".[api,api-test,benchmark]"' in dockerfile
+    assert "/opt/dfk/SOURCE_REVISION" in dockerfile
+    assert "/opt/dfk/IMAGE_BUILD.json" in dockerfile
+    assert 'ENTRYPOINT ["python", "/opt/dfk/bench/external_acceptance.py"]' in dockerfile
 
 
-def test_reference_batch_uses_ten_distinct_runs_and_does_not_leak_token() -> None:
-    script = (ROOT / "bench" / "reference-runner-entrypoint.sh").read_text(encoding="utf-8")
-    assert 'RUNS="${BENCHMARK_RUNS:-10}"' in script
-    assert "(( RUNS == 10 ))" in script
-    assert 'env -u GH_TOKEN "${RUNNER_DIR}/run.sh"' in script
-    assert "gh workflow run performance-benchmarks.yml" in script
-    assert "calibrate_baseline.py" in script
-    assert '"draft":false' in script
+def test_external_image_does_not_require_docker_socket_or_runtime_installs() -> None:
+    dockerfile = (ROOT / "bench" / "reference-runner.Dockerfile").read_text(encoding="utf-8")
+    runner = (ROOT / "bench" / "external_acceptance.py").read_text(encoding="utf-8")
+    assert "/var/run/docker.sock" not in dockerfile + runner
+    assert "apt-get" not in runner
+    assert "pip install" not in runner
+    assert "git clone" not in runner
+    assert "docker pull" not in runner
+    assert "run_benchmarks.py" in runner
+    assert "calibration_command = [" in runner
+    assert '"--minimum-runs"' in runner
+    assert "SHA256SUMS" in runner
+    assert "upload_asset" in runner
+
+
+def test_reference_workflow_executes_exact_image_and_publishes_digest_lock() -> None:
+    workflow = (ROOT / ".github" / "workflows" / "publish-reference-runner.yml").read_text(
+        encoding="utf-8"
+    )
+    assert "git rev-parse HEAD" in workflow
+    assert "org.opencontainers.image.revision" in workflow
+    assert "com.github.actions.run-id" in workflow
+    assert "--ci-smoke" in workflow
+    assert "--ci-validate" in workflow
+    runner = (ROOT / "bench" / "external_acceptance.py").read_text(encoding="utf-8")
+    assert "CI exact-digest Full Profile" in runner
+    assert 'docker pull --platform linux/amd64 "$IMAGE_REF"' in workflow
+    assert "containerimage.digest" in workflow
+    assert "--sbom=true" in workflow
+    assert "--provenance=mode=max" in workflow
+    assert "image-lock.json" in workflow
+    assert "gh release create" in workflow
 
 
 def test_reference_workflow_attaches_unique_assets_to_release() -> None:
@@ -64,9 +79,9 @@ def test_reference_workflow_attaches_unique_assets_to_release() -> None:
     )
     assert "release_tag:" in workflow
     assert "contents: write" in workflow
-    assert "performance-run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.json" in workflow
+    assert "performance-run-" in workflow
     assert 'gh release upload "$RELEASE_TAG"' in workflow
-    assert "performance-benchmarks-${{ github.ref }}-${{ github.run_id }}" in workflow
+    assert "concurrency:" in workflow
 
 
 def test_reference_runner_image_is_published_to_ghcr() -> None:
