@@ -108,6 +108,7 @@ def test_launcher_accepts_only_immutable_digest_and_propagates_success(tmp_path:
     assert "PULL_START stage=image-pull attempt=1/3" in result.stdout
     assert "PULL_SUCCESS attempt=1" in result.stdout
     assert "GHCR endpoint probe: http_status=401" in result.stdout
+    assert "BLOB_PROBE_" in result.stdout
     assert "--user" in log
     assert "--read-only" in log
     assert "--cap-drop ALL" in log
