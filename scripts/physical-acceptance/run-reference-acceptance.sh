@@ -22,8 +22,8 @@ DOCKER_CONFIG_DIR=""
 cleanup() {
   status=$?
   trap - EXIT INT TERM
-  [[ -z "$GHCR_TOKEN" ]] || unset GHCR_TOKEN
-  [[ -z "$GH_TOKEN" ]] || unset GH_TOKEN
+  [[ -z "${GHCR_TOKEN:-}" ]] || unset GHCR_TOKEN
+  [[ -z "${GH_TOKEN:-}" ]] || unset GH_TOKEN
   docker logout ghcr.io >/dev/null 2>&1 || true
   if [[ -n "$DOCKER_CONFIG_DIR" ]]; then rm -rf "$DOCKER_CONFIG_DIR"; fi
   if (( status != 0 )); then log "External acceptance launcher failed with exit code $status"; fi
