@@ -305,7 +305,7 @@ def run(profile: str, output: Path, repeats: int) -> dict[str, Any]:
                 **_environment_metadata(),
                 "reference_image": os.environ.get("REFERENCE_IMAGE_DIGEST"),
                 "host_os": os.environ.get("REFERENCE_HOST_OS"),
-        "host_os_release": os.environ.get("REFERENCE_HOST_OS_RELEASE"),
+                "host_os_release": os.environ.get("REFERENCE_HOST_OS_RELEASE"),
                 "host_arch": os.environ.get("REFERENCE_HOST_ARCH"),
                 "docker_version": os.environ.get("REFERENCE_DOCKER_VERSION"),
             },
