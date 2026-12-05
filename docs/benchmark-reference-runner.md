@@ -52,6 +52,7 @@ or after the image starts.
   set -euo pipefail
   read -s -p "GitHub fine-grained token: " GH_TOKEN
   printf '\n'
+  export GH_TOKEN
   docker pull ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner:latest
   docker run --rm --init \
     --name demand-forecast-reference-batch \
