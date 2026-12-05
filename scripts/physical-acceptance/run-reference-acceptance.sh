@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Mojtaba Arvin
+# SPDX-License-Identifier: MIT
+set -Eeuo pipefail
+
+fail() { printf 'ERROR: %s\n' "$*" >&2; exit 2; }
+log() { printf '[%s] %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$*"; }
+
+IMAGE_REF="${1:-}"
+[[ "$IMAGE_REF" =~ ^ghcr\.io/mojtaba-arvin/demand-forecast-kit-reference-runner@sha256:[a-f0-9]{64}$ ]] \
+  || fail "Pass the complete published ghcr.io image@sha256 digest; mutable tags are rejected."
+command -v docker >/dev/null 2>&1 || fail "Docker CLI is required."
+command -v curl >/dev/null 2>&1 || fail "curl is required."
+docker info >/dev/null 2>&1 || fail "Docker daemon is unavailable."
+
+GHCR_TOKEN=""
+GH_TOKEN=""
+cleanup() {
+  status=$?
+  trap - EXIT INT TERM
+  [[ -z "$GHCR_TOKEN" ]] || unset GHCR_TOKEN
+  [[ -z "$GH_TOKEN" ]] || unset GH_TOKEN
+  docker logout ghcr.io >/dev/null 2>&1 || true
+  if (( status != 0 )); then log "External acceptance launcher failed with exit code $status"; fi
+  exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+if [[ -r /dev/tty ]]; then
+  printf 'GHCR classic token (read:packages): ' >/dev/tty
+  IFS= read -r -s GHCR_TOKEN </dev/tty || fail "Could not read GHCR token."
+  printf '\n' >/dev/tty
+  [[ -n "$GHCR_TOKEN" ]] || fail "GHCR token must not be empty."
+  printf 'GitHub fine-grained token (repository Contents:write): ' >/dev/tty
+  IFS= read -r -s GH_TOKEN </dev/tty || fail "Could not read evidence-upload token."
+  printf '\n' >/dev/tty
+  [[ -n "$GH_TOKEN" ]] || fail "Evidence-upload token must not be empty."
+else
+  [[ -n "${GHCR_TOKEN:-}" && -n "${GH_TOKEN:-}" ]] || fail "Non-interactive mode requires GHCR_TOKEN and GH_TOKEN to be securely injected."
+fi
+
+log "Authenticating to GHCR."
+printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username mojtaba-arvin --password-stdin
+unset GHCR_TOKEN
+
+log "Pulling immutable image: $IMAGE_REF"
+docker pull --platform linux/amd64 "$IMAGE_REF"
+
+log "Starting external acceptance; live logs follow."
+set +e
+docker run --rm --init --platform linux/amd64 \
+  --env GH_TOKEN \
+  --env IMAGE_REF="$IMAGE_REF" \
+  --env ACCEPTANCE_STARTED_AT="$(date -u '+%Y-%m-%dT%H:%M:%SZ')" \
+  "$IMAGE_REF"
+status=$?
+set -e
+
+docker logout ghcr.io >/dev/null 2>&1 || true
+unset GH_TOKEN
+if (( status != 0 )); then
+  log "Container reported failure/incomplete acceptance (exit $status)."
+  exit "$status"
+fi
+log "External acceptance and evidence publication completed successfully."
