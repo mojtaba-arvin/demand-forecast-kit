@@ -65,9 +65,7 @@ def request_json(
         return json.loads(response.read())
 
 
-def verify_image_build(
-    token: str, image_build: dict[str, Any], image_ref: str
-) -> dict[str, str]:
+def verify_image_build(token: str, image_build: dict[str, Any], image_ref: str) -> dict[str, str]:
     build_run_id = str(image_build.get("build_run_id", ""))
     if not build_run_id.isdecimal():
         raise RuntimeError("embedded build workflow run ID is invalid")
@@ -89,17 +87,11 @@ def verify_image_build(
         )
 
     lock_tag = f"reference-image-{SOURCE_SHA}"
-    release = request_json(
-        f"https://api.github.com/repos/{REPO}/releases/tags/{lock_tag}", token
-    )
+    release = request_json(f"https://api.github.com/repos/{REPO}/releases/tags/{lock_tag}", token)
     if release.get("draft") or release.get("tag_name") != lock_tag:
         raise RuntimeError("source-SHA image-lock Release is missing or still a draft")
     lock_asset = next(
-        (
-            asset
-            for asset in release.get("assets", [])
-            if asset.get("name") == "image-lock.json"
-        ),
+        (asset for asset in release.get("assets", []) if asset.get("name") == "image-lock.json"),
         None,
     )
     if (
@@ -248,10 +240,7 @@ def run_one(index: int, batch_id: str, run_id: str, output: Path, log_path: Path
     started = time.monotonic()
     global ACTIVE_PROCESS
     with log_path.open("w", encoding="utf-8") as log_file:
-        log_file.write(
-            "COMMAND: python bench/run_benchmarks.py "
-            "--profile full --repeats [configured]\n"
-        )
+        log_file.write("COMMAND: python bench/run_benchmarks.py --profile full --repeats [configured]\n")
         log_file.flush()
         process = subprocess.Popen(
             command,
@@ -276,7 +265,7 @@ def run_one(index: int, batch_id: str, run_id: str, output: Path, log_path: Path
         try:
             remaining = BATCH_DEADLINE - time.monotonic()
             if remaining <= 0:
-                raise TimeoutError('external acceptance batch deadline elapsed')
+                raise TimeoutError("external acceptance batch deadline elapsed")
             code = process.wait(timeout=remaining)
         except subprocess.TimeoutExpired as exc:
             process.terminate()
@@ -392,9 +381,9 @@ def main() -> int:
     reports: list[dict[str, Any]] = []
     try:
         image_build = json.loads((ROOT / "IMAGE_BUILD.json").read_text(encoding="utf-8"))
-        if (
-            image_build.get("source_sha") != SOURCE_SHA
-            or image_build.get("build_run_id") in (None, "")
+        if image_build.get("source_sha") != SOURCE_SHA or image_build.get("build_run_id") in (
+            None,
+            "",
         ):
             raise RuntimeError(
                 "embedded image build provenance is missing or does not match the source SHA"
@@ -489,9 +478,7 @@ def main() -> int:
     sums_path = root / "SHA256SUMS"
     sum_lines = (
         f"{sha256(path)}  {path.relative_to(root)}\n"
-        for path in sorted(
-            item for item in root.rglob("*") if item.is_file() and item != sums_path
-        )
+        for path in sorted(item for item in root.rglob("*") if item.is_file() and item != sums_path)
     )
     sums_path.write_text("".join(sum_lines), encoding="utf-8")
     archive = root.parent / f"external-acceptance-{batch_id}.tar.gz"
@@ -518,9 +505,9 @@ def main() -> int:
                 }
             )
             log(f"Uploaded evidence asset: {result['name']} ({result['size']} bytes)")
-        assets = request_json(
-            f"https://api.github.com/repos/{REPO}/releases/tags/{tag}", token
-        )["assets"]
+        assets = request_json(f"https://api.github.com/repos/{REPO}/releases/tags/{tag}", token)[
+            "assets"
+        ]
         for item in uploaded:
             match = next((asset for asset in assets if asset["name"] == item["name"]), None)
             if match is None or match["state"] != "uploaded" or match["size"] != item["size"]:
