@@ -241,22 +241,27 @@ def run(profile: str, output: Path, repeats: int) -> dict[str, Any]:
     with tempfile.TemporaryDirectory(prefix="demand-forecast-bench-") as directory:
         root = Path(directory)
         parquet_path = root / "history.parquet"
+        print(f"stage=generate_dataset rows={rows} series={series_count}", flush=True)
         dataset_sha = _write_parquet(parquet_path, rows, min(series_count, 10_000), seed)
 
+        print("stage=parquet_scan_validation", flush=True)
         parquet_result = _measure(
             lambda: validate_history(scan_history(parquet_path)),
             repeats,
         )
+        print("stage=streaming_scan_memory", flush=True)
         memory_result = _streaming_memory(parquet_path, repeats)
         quality = validate_history(scan_history(parquet_path))
         if not quality.is_valid or quality.row_count != rows or memory_result["row_count"] != rows:
             raise RuntimeError("generated Parquet benchmark workload failed validation")
 
+        print(f"stage=statistical_series_throughput series={series_count}", flush=True)
         series_result = _measure(
             lambda: _benchmark_series(series_count, history_size, horizon),
             repeats,
         )
 
+        print("stage=cli_cold_start", flush=True)
         cli_result = _measure(
             lambda: subprocess.run(
                 ["demand-forecast", "--help"],
@@ -266,7 +271,9 @@ def run(profile: str, output: Path, repeats: int) -> dict[str, Any]:
             ),
             repeats,
         )
+        print(f"stage=api_forecast_latency requests={api_requests}", flush=True)
         api_result = _api_forecast(api_requests, root / "api-state")
+        print("stage=benchmark_complete", flush=True)
 
         return {
             "schema_version": 2,
