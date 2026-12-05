@@ -92,6 +92,15 @@ export DOCKER_CONFIG="$DOCKER_CONFIG_DIR"
 
 log "Authenticating to GHCR using an isolated temporary Docker credential store."
 printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username mojtaba-arvin --password-stdin
+
+BLOB_PROBE_SCRIPT="$(dirname "$0")/probe-ghcr-blob-path.sh"
+if [[ -f "$BLOB_PROBE_SCRIPT" ]]; then
+  log "Starting optional, bounded GHCR blob/CDN path diagnostics before the full image pull."
+  GHCR_TOKEN="$GHCR_TOKEN" bash "$BLOB_PROBE_SCRIPT" "$IMAGE_REF" || \
+    log "BLOB_PROBE_INCONCLUSIVE helper_exit=$?; continuing to the normal Docker pull."
+else
+  log "BLOB_PROBE_SKIPPED reason=diagnostic_helper_missing"
+fi
 unset GHCR_TOKEN
 
 PULL_ATTEMPTS=3
