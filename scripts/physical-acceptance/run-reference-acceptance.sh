@@ -55,9 +55,13 @@ unset GHCR_TOKEN
 log "Pulling immutable image: $IMAGE_REF"
 docker pull --platform linux/amd64 "$IMAGE_REF"
 
-log "Starting external acceptance; live logs follow."
+EVIDENCE_DIR="$PWD/demand-forecast-evidence"
+mkdir -p "$EVIDENCE_DIR"
+log "Starting external acceptance; live logs follow. Local evidence directory: $EVIDENCE_DIR"
 set +e
 docker run --rm --init --platform linux/amd64 \
+  --user "$(id -u):$(id -g)" \
+  --volume "$EVIDENCE_DIR:/work/evidence" \
   --env GH_TOKEN \
   --env IMAGE_REF="$IMAGE_REF" \
   --env ACCEPTANCE_STARTED_AT="$(date -u '+%Y-%m-%dT%H:%M:%SZ')" \
