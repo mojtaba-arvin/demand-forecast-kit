@@ -50,7 +50,7 @@ def _run_launcher(tmp_path: Path, image_ref: str = IMAGE_REF, run_exit: int = 0)
     )
     return subprocess.run(
         ["bash", str(LAUNCHER), image_ref],
-        cwd=ROOT,
+        cwd=tmp_path,
         env=env,
         text=True,
         capture_output=True,
@@ -65,6 +65,8 @@ def test_launcher_accepts_only_immutable_digest_and_propagates_success(tmp_path:
     log = (tmp_path / "docker.log").read_text(encoding="utf-8")
     assert f"pull --platform linux/amd64 {IMAGE_REF}" in log
     assert f"run --rm --init --platform linux/amd64" in log
+    assert "--user" in log
+    assert "/work/evidence" in log
     assert "GH_TOKEN" in log
     assert "ghcr-secret-not-for-argv" not in log
     assert "upload-secret-not-for-argv" not in log
