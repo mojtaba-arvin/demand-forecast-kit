@@ -13,8 +13,8 @@ command -v docker >/dev/null 2>&1 || fail "Docker CLI is required."
 command -v curl >/dev/null 2>&1 || fail "curl is required."
 docker info >/dev/null 2>&1 || fail "Docker daemon is unavailable."
 
-GHCR_TOKEN=""
-GH_TOKEN=""
+GHCR_TOKEN="${GHCR_TOKEN:-}"
+GH_TOKEN="${GH_TOKEN:-}"
 cleanup() {
   status=$?
   trap - EXIT INT TERM
