@@ -145,10 +145,63 @@ def verify_image_build(token: str, image_build: dict[str, Any], image_ref: str) 
         or provenance.get("subject_digest") != digest
     ):
         raise RuntimeError("image-lock does not identify the SLSA provenance for this digest")
+    size_report_asset = next(
+        (
+            asset
+            for asset in release.get("assets", [])
+            if asset.get("name") == "image-size-report.json"
+        ),
+        None,
+    )
+    if (
+        size_report_asset is None
+        or size_report_asset.get("state") != "uploaded"
+        or not isinstance(size_report_asset.get("size"), int)
+    ):
+        raise RuntimeError("source-SHA image-size-report Release asset is missing or not uploaded")
+    size_request = urllib.request.Request(
+        size_report_asset["browser_download_url"],
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/octet-stream",
+            "User-Agent": "demand-forecast-kit-external-acceptance",
+        },
+    )
+    with urllib.request.urlopen(size_request, timeout=60) as response:
+        size_report_bytes = response.read()
+    if len(size_report_bytes) != size_report_asset["size"]:
+        raise RuntimeError("downloaded image-size-report size differs from GitHub Release metadata")
+    size_report_sha256 = hashlib.sha256(size_report_bytes).hexdigest()
+    if size_report_sha256 != lock.get("image_size_report_sha256"):
+        raise RuntimeError("image-size-report SHA-256 differs from image-lock.json")
+    size_report = json.loads(size_report_bytes)
+    layers = size_report.get("layers")
+    compressed_bytes = size_report.get("compressed_layer_bytes")
+    if (
+        size_report.get("source_sha") != SOURCE_SHA
+        or size_report.get("image_ref") != image_ref
+        or size_report.get("platform") != "linux/amd64"
+        or not isinstance(layers, list)
+        or not layers
+        or isinstance(compressed_bytes, bool)
+        or not isinstance(compressed_bytes, int)
+        or compressed_bytes != lock.get("compressed_layer_bytes")
+        or sum(
+            item.get("compressed_bytes", 0)
+            for item in layers
+            if isinstance(item, dict)
+            and isinstance(item.get("compressed_bytes"), int)
+            and not isinstance(item.get("compressed_bytes"), bool)
+        )
+        != compressed_bytes
+    ):
+        raise RuntimeError("image-size-report metadata is inconsistent with image-lock.json")
     return {
         "build_run_url": build_run["html_url"],
         "image_lock_release_url": release["html_url"],
         "image_lock_sha256": hashlib.sha256(lock_bytes).hexdigest(),
+        "image_size_report_sha256": size_report_sha256,
+        "compressed_layer_bytes": str(compressed_bytes),
     }
 
 
