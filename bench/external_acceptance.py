@@ -277,7 +277,9 @@ def main() -> int:
         image_build.get("source_sha") != SOURCE_SHA
         or image_build.get("build_run_id") in (None, "")
     ):
-        raise RuntimeError("embedded image build provenance is missing or does not match the source SHA")
+        raise RuntimeError(
+            "embedded image build provenance is missing or does not match the source SHA"
+        )
     root = EVIDENCE_ROOT / batch_id
     root.mkdir(parents=True, exist_ok=False)
     global LOG_PATH
@@ -441,7 +443,9 @@ def main() -> int:
             or verification_match["size"] != verification_path.stat().st_size
             or verification_asset["size"] != verification_path.stat().st_size
         ):
-            raise RuntimeError("GitHub evidence-publication verification asset failed size/state validation")
+            raise RuntimeError(
+                "GitHub evidence-publication verification asset failed size/state validation"
+            )
         log(f"Verified publication record asset: {verification_path.name}")
         if status == "completed":
             release = request_json(
