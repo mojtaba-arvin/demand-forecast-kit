@@ -301,6 +301,7 @@ def main() -> int:
             "image_build": image_build,
             "host": {
                 "os": os.environ.get("HOST_OS"),
+                "os_release": os.environ.get("HOST_OS_RELEASE"),
                 "kernel": platform.release(),
                 "architecture": os.environ.get("HOST_ARCH"),
                 "docker_version": os.environ.get("DOCKER_VERSION"),
