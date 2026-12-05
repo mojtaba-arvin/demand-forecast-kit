@@ -33,7 +33,7 @@ def test_reference_image_bakes_source_and_runtime_dependencies() -> None:
     assert "ARG BUILD_RUN_ID" in dockerfile
     assert "COPY src/ src/" in dockerfile
     assert "COPY bench/ bench/" in dockerfile
-    assert '".[api,benchmark]"' in dockerfile
+    assert '".[api,api-test,benchmark]"' in dockerfile
     assert "/opt/dfk/SOURCE_REVISION" in dockerfile
     assert "/opt/dfk/IMAGE_BUILD.json" in dockerfile
     assert 'ENTRYPOINT ["python", "/opt/dfk/bench/external_acceptance.py"]' in dockerfile
