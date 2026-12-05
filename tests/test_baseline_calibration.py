@@ -159,7 +159,7 @@ def test_calibration_rejects_duplicate_run_ids() -> None:
 def test_calibration_rejects_artifacts_without_workflow_run_provenance() -> None:
     reports = [make_artifact(index) for index in range(10)]
     del reports[0]["execution"]  # type: ignore[misc]
-    with pytest.raises(ValueError, match="workflow_run_id"):
+    with pytest.raises(ValueError, match="execution workflow"):
         calibrate(reports)
 
 
@@ -244,3 +244,41 @@ def test_comparator_requires_calibrated_tolerance_for_every_workload() -> None:
     baseline["seed"] = current["seed"]
     with pytest.raises(ValueError, match="invalid calibrated tolerance"):
         compare(current, baseline)
+
+
+
+def test_calibration_accepts_ten_distinct_external_host_runs() -> None:
+    reports = [make_artifact(index) for index in range(10)]
+    for index, report in enumerate(reports):
+        report["execution"] = {
+            "mode": "external-host",
+            "workflow": "external-host-reference-batch",
+            "event": "external-host",
+            "ref": "a" * 40,
+            "workflow_run_attempt": "1",
+            "external_batch_id": "batch-001",
+            "external_run_id": f"external-{index}",
+        }
+        report["environment"]["reference_image"] = "ghcr.io/example/image@sha256:" + "a" * 64
+        report["source_revision"] = "a" * 40
+
+    baseline = calibrate(reports)
+    assert baseline["sample_count"] == 10
+    assert baseline["baseline_type"] == "calibrated-performance-baseline"
+
+
+def test_external_calibration_rejects_duplicate_external_run_ids() -> None:
+    reports = [make_artifact(index) for index in range(10)]
+    for index, report in enumerate(reports):
+        report["execution"] = {
+            "mode": "external-host",
+            "workflow": "external-host-reference-batch",
+            "event": "external-host",
+            "ref": "a" * 40,
+            "workflow_run_attempt": "1",
+            "external_batch_id": "batch-001",
+            "external_run_id": f"external-{index}",
+        }
+    reports[1]["execution"]["external_run_id"] = "external-0"  # type: ignore[index]
+    with pytest.raises(ValueError, match="distinct execution IDs"):
+        calibrate(reports)
