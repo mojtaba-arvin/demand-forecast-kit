@@ -194,7 +194,8 @@ def test_launcher_stops_after_three_pull_failures_and_cleans_credentials(tmp_pat
     assert "PULL_DIAGNOSIS=interrupted_transfer" in result.stdout
     assert "No container was started" in result.stdout
     diagnostic_dir = tmp_path / "demand-forecast-evidence" / "launcher-diagnostics"
-    assert (diagnostic_dir / "pull-attempt-1.log").read_text(encoding="utf-8").strip() == "simulated unexpected EOF"
+    first_pull_log = (diagnostic_dir / "pull-attempt-1.log").read_text(encoding="utf-8")
+    assert first_pull_log.strip() == "simulated unexpected EOF"
     assert (diagnostic_dir / "pull-attempt-3.log").exists()
     # The mock records argv after the docker executable, not the executable name.
     assert "system df" in log
