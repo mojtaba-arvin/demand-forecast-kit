@@ -163,6 +163,13 @@ def _package_version(name: str) -> str | None:
         return None
 
 
+def _memory_bytes() -> int | None:
+    try:
+        return int(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES"))
+    except (AttributeError, OSError, ValueError):
+        return None
+
+
 def _cpu_model() -> str | None:
     cpuinfo = Path("/proc/cpuinfo")
     if cpuinfo.exists():
@@ -203,6 +210,7 @@ def _environment_metadata() -> dict[str, Any]:
         "processor": platform.processor(),
         "cpu_model": _cpu_model(),
         "cpu_count": os.cpu_count(),
+        "memory_bytes": _memory_bytes(),
         "polars": pl.__version__,
         "dependencies": _dependency_versions(),
         "runner_image": _runner_image_metadata(),
@@ -297,6 +305,7 @@ def run(profile: str, output: Path, repeats: int) -> dict[str, Any]:
                 **_environment_metadata(),
                 "reference_image": os.environ.get("REFERENCE_IMAGE_DIGEST"),
                 "host_os": os.environ.get("REFERENCE_HOST_OS"),
+        "host_os_release": os.environ.get("REFERENCE_HOST_OS_RELEASE"),
                 "host_arch": os.environ.get("REFERENCE_HOST_ARCH"),
                 "docker_version": os.environ.get("REFERENCE_DOCKER_VERSION"),
             },
