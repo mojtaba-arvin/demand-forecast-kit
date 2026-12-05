@@ -309,6 +309,21 @@ def signal_handler(signum: int, _frame: Any) -> None:
 
 
 def main() -> int:
+    if len(sys.argv) > 1 and sys.argv[1] == "--ci-validate":
+        if os.environ.get("GITHUB_SHA") != SOURCE_SHA:
+            raise RuntimeError("CI source SHA does not match the image's embedded source revision")
+        log("CI exact-digest Full Profile validation starting.")
+        report_path = EVIDENCE_ROOT / "ci-full-profile.json"
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        from bench.run_benchmarks import run
+
+        result = run("full", report_path, REPEATS)
+        result["source_revision"] = SOURCE_SHA
+        result["execution"]["mode"] = "ci-full-profile"
+        report_path.write_text(json.dumps(result, sort_keys=True, indent=2) + "\\n")
+        log(f"CI exact-digest Full Profile passed: {report_path}")
+        return 0
+
     if len(sys.argv) > 1 and sys.argv[1] == "--ci-smoke":
         if os.environ.get("GITHUB_SHA") != SOURCE_SHA:
             raise RuntimeError("CI source SHA does not match the image's embedded source revision")
