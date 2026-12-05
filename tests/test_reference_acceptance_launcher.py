@@ -22,7 +22,12 @@ def _mock_docker(tmp_path: Path) -> tuple[Path, Path]:
         """#!/bin/sh
 printf '%s\\n' "$*" >> "$DOCKER_LOG"
 case "$1" in
-  info) exit 0 ;;
+  info)
+    case "$*" in
+      *--format*) printf 'mock-daemon-info\\n' ;;
+    esac
+    exit 0
+    ;;
   version) printf '27.5.1/27.5.1\\n'; exit 0 ;;
   login)
     printf 'DOCKER_CONFIG=%s\\n' "$DOCKER_CONFIG" >> "$DOCKER_LOG"
@@ -32,8 +37,10 @@ case "$1" in
   pull)
     attempts="$(grep -c '^pull ' "$DOCKER_LOG")"
     if [ "$attempts" -le "${MOCK_PULL_FAIL_COUNT:-0}" ]; then
+      printf '%s\\n' "${MOCK_PULL_MESSAGE:-simulated unexpected EOF}" >&2
       exit "${MOCK_PULL_EXIT:-24}"
     fi
+    printf 'mock pull complete\\n'
     exit 0
     ;;
   logout) exit 0 ;;
@@ -44,6 +51,15 @@ esac
         encoding="utf-8",
     )
     docker.chmod(0o755)
+    curl = bindir / "curl"
+    curl.write_text(
+        """#!/bin/sh
+printf '%s\\n' 'http_status=401 dns=0.001s connect=0.002s tls=0.010s total=0.011s'
+exit 0
+""",
+        encoding="utf-8",
+    )
+    curl.chmod(0o755)
     return bindir, log
 
 
@@ -87,6 +103,9 @@ def test_launcher_accepts_only_immutable_digest_and_propagates_success(tmp_path:
     assert f"pull --platform linux/amd64 {IMAGE_REF}" in log
     assert f"--env IMAGE_REF={IMAGE_REF}" in log
     assert "run --rm --init --platform linux/amd64" in log
+    assert "PULL_START stage=image-pull attempt=1/3" in result.stdout
+    assert "PULL_SUCCESS attempt=1" in result.stdout
+    assert "GHCR endpoint probe: http_status=401" in result.stdout
     assert "--user" in log
     assert "--read-only" in log
     assert "--cap-drop ALL" in log
@@ -169,7 +188,12 @@ def test_launcher_stops_after_three_pull_failures_and_cleans_credentials(tmp_pat
     log = (tmp_path / "docker.log").read_text(encoding="utf-8")
     assert log.count("pull --platform") == 3
     assert "run --rm" not in log
-    assert "after 3 attempts" in result.stdout
+    assert "PULL_EXHAUSTED stage=image-pull attempts=3 last_exit_code=24" in result.stdout
+    assert "PULL_DIAGNOSIS=interrupted_transfer" in result.stdout
+    assert "No container was started" in result.stdout
+    diagnostic_dir = tmp_path / "demand-forecast-evidence" / "launcher-diagnostics"
+    assert (diagnostic_dir / "pull-attempt-1.log").read_text(encoding="utf-8").strip() == "simulated unexpected EOF"
+    assert (diagnostic_dir / "pull-attempt-3.log").exists()
     # The mock records argv after the docker executable, not the executable name.
     assert "system df" in log
     assert "logout ghcr.io" in log
@@ -200,3 +224,15 @@ def test_launcher_rejects_empty_noninteractive_token_before_login(tmp_path: Path
     assert result.returncode == 2
     assert "Non-interactive mode requires" in result.stderr
     assert "login ghcr.io" not in log.read_text(encoding="utf-8")
+
+
+
+def test_launcher_classifies_storage_exhaustion_and_preserves_pull_logs(tmp_path: Path) -> None:
+    result = _run_launcher(
+        tmp_path,
+        pull_exit=28,
+        pull_fail_count=3,
+    )
+    assert result.returncode == 28
+    assert "PULL_DIAGNOSIS=interrupted_transfer" in result.stdout
+    assert "pull-attempt-3.log" in result.stdout
