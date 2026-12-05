@@ -183,17 +183,21 @@ def verify_image_build(token: str, image_build: dict[str, Any], image_ref: str) 
         or size_report.get("platform") != "linux/amd64"
         or not isinstance(layers, list)
         or not layers
+        or any(
+            not isinstance(item, dict)
+            or not isinstance(item.get("digest"), str)
+            or not item["digest"].startswith("sha256:")
+            or len(item["digest"]) != 71
+            or isinstance(item.get("compressed_bytes"), bool)
+            or not isinstance(item.get("compressed_bytes"), int)
+            or item["compressed_bytes"] < 0
+            or not isinstance(item.get("media_type"), str)
+            for item in layers
+        )
         or isinstance(compressed_bytes, bool)
         or not isinstance(compressed_bytes, int)
         or compressed_bytes != lock.get("compressed_layer_bytes")
-        or sum(
-            item.get("compressed_bytes", 0)
-            for item in layers
-            if isinstance(item, dict)
-            and isinstance(item.get("compressed_bytes"), int)
-            and not isinstance(item.get("compressed_bytes"), bool)
-        )
-        != compressed_bytes
+        or sum(item["compressed_bytes"] for item in layers) != compressed_bytes
     ):
         raise RuntimeError("image-size-report metadata is inconsistent with image-lock.json")
     return {
