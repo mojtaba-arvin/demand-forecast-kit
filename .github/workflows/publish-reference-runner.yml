@@ -102,6 +102,8 @@ jobs:
             python -c 'import polars, fastapi, httpx, statsforecast, fastexcel; import demand_forecast_kit'
             test -x /opt/dfk/bench/external_acceptance.py
           "
+          docker run --rm --platform linux/amd64 --entrypoint python \
+            "$IMAGE:ci-$SOURCE_SHA" -c 'import bench.run_benchmarks; print("benchmark module import ok")'
           docker run --rm --init --platform linux/amd64 \
             --env "GITHUB_SHA=$SOURCE_SHA" \
             --env "IMAGE_REF=$IMAGE:ci-$SOURCE_SHA" \
