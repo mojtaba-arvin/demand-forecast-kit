@@ -23,7 +23,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     && test -n "${SOURCE_SHA}" \
     && printf '%s' "${SOURCE_SHA}" | grep -Eq '^[0-9a-f]{40}$' \
     && useradd --create-home --uid 10001 --shell /usr/sbin/nologin runner \
-    && install -d -o runner -g runner /opt/dfk /work/evidence
+    && install -d -o runner -g runner /work/evidence
 
 WORKDIR /opt/dfk
 COPY pyproject.toml README.md LICENSE ./
@@ -34,8 +34,7 @@ RUN python -m pip install --no-cache-dir --disable-pip-version-check ".[api,api-
 
 RUN printf '%s\n' "${SOURCE_SHA}" > /opt/dfk/SOURCE_REVISION \
     && printf '{"source_sha":"%s","build_run_id":"%s","build_run_url":"https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/%s","base_image":"%s"}\n' "${SOURCE_SHA}" "${BUILD_RUN_ID}" "${BUILD_RUN_ID}" "${PYTHON_BASE}" > /opt/dfk/IMAGE_BUILD.json \
-    && chmod 0444 /opt/dfk/SOURCE_REVISION /opt/dfk/IMAGE_BUILD.json \
-    && chown -R runner:runner /opt/dfk /work
+    && chmod 0444 /opt/dfk/SOURCE_REVISION /opt/dfk/IMAGE_BUILD.json
 
 USER runner
 RUN python -c "import bench.run_benchmarks, bench.calibrate_baseline; print('benchmark modules ready')"
