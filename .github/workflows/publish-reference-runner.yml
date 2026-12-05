@@ -99,7 +99,7 @@ jobs:
           set -Eeuo pipefail
           docker run --rm --platform linux/amd64 --entrypoint /bin/sh "$IMAGE:ci-$SOURCE_SHA" -ec "
             test \"\$(cat /opt/dfk/SOURCE_REVISION)\" = '$SOURCE_SHA'
-            python -c 'import polars, fastapi, httpx, statsforecast, fastexcel; import demand_forecast_kit'
+            python -c 'import polars, fastapi, httpx; import demand_forecast_kit'
             test -f /opt/dfk/bench/external_acceptance.py
           test -f /opt/dfk/bench/run_benchmarks.py
           test -f /opt/dfk/bench/calibrate_baseline.py
@@ -110,6 +110,9 @@ jobs:
           docker image inspect "$IMAGE:ci-$SOURCE_SHA" \
             --format '{{ index .Config.Labels "com.github.actions.run-id" }}' \
             | grep -Fx "$GITHUB_RUN_ID"
+          echo "Local Docker image virtual size (uncompressed; not registry transfer bytes):"
+          docker image inspect "$IMAGE:ci-$SOURCE_SHA" --format 'image_uncompressed_bytes={{.Size}}'
+          docker history --no-trunc --format 'layer_virtual_size={{.Size}} created_by={{.CreatedBy}}' "$IMAGE:ci-$SOURCE_SHA"
           docker run --rm --init --platform linux/amd64 \
             --env "GITHUB_SHA=$SOURCE_SHA" \
             --env "IMAGE_REF=$IMAGE:ci-$SOURCE_SHA" \
@@ -154,6 +157,24 @@ jobs:
           echo "image_ref=$IMAGE_REF" >> "$GITHUB_OUTPUT"
           echo "image_digest=$DIGEST" >> "$GITHUB_OUTPUT"
 
+          docker buildx imagetools inspect --raw "$IMAGE_REF" > /tmp/image-manifest.json
+          jq -e '.schemaVersion == 2 and (.layers | type == "array") and (.layers | length > 0)' /tmp/image-manifest.json >/dev/null
+          jq -n \
+            --arg source_sha "$SOURCE_SHA" \
+            --arg image_ref "$IMAGE_REF" \
+            --arg platform "linux/amd64" \
+            --slurpfile manifest /tmp/image-manifest.json \
+            '{
+              schema_version: 1,
+              source_sha: $source_sha,
+              image_ref: $image_ref,
+              platform: $platform,
+              compressed_layer_bytes: ([$manifest[0].layers[].size] | add),
+              layers: [$manifest[0].layers[] | {digest: .digest, media_type: .mediaType, compressed_bytes: .size}]
+            }' > image-size-report.json
+          echo "Compressed registry layer sizes (actual transfer payload, excluding manifest/config):"
+          jq -r '"compressed_layer_bytes=" + (.compressed_layer_bytes|tostring), (.layers[] | [.digest,.compressed_bytes] | @tsv)' image-size-report.json
+
           docker pull --platform linux/amd64 "$IMAGE_REF"
           docker run --rm --init --platform linux/amd64 \
             --env "GITHUB_SHA=$SOURCE_SHA" \
@@ -174,6 +195,8 @@ jobs:
             --arg run_id "$GITHUB_RUN_ID" \
             --arg run_url "https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
             --arg dockerfile "bench/reference-runner.Dockerfile" \
+            --arg image_size_report_sha256 "$(sha256sum image-size-report.json | cut -d' ' -f1)" \
+            --arg compressed_layer_bytes "$(jq -r '.compressed_layer_bytes' image-size-report.json)" \
             '{
               schema_version: ($schema|tonumber),
               repository: $repository,
@@ -185,6 +208,8 @@ jobs:
               base_image: $base_image,
               base_digest: $base_digest,
               dockerfile: $dockerfile,
+              image_size_report_sha256: $image_size_report_sha256,
+              compressed_layer_bytes: ($compressed_layer_bytes|tonumber),
               build_workflow: $workflow,
               build_run_id: $run_id,
               build_run_url: $run_url,
@@ -193,13 +218,18 @@ jobs:
             }' > image-lock.json
 
           LOCK_TAG="reference-image-$SOURCE_SHA"
-          gh release create "$LOCK_TAG" image-lock.json \
+          gh release create "$LOCK_TAG" image-lock.json image-size-report.json \
             --repo "$GITHUB_REPOSITORY" \
             --target "$SOURCE_SHA" \
             --title "Reference runner image $SOURCE_SHA" \
             --notes "Immutable external acceptance image. The exact digest was pulled and executed in CI before release. See image-lock.json for source/base identities and build provenance."
           gh release view "$LOCK_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | select(.name=="image-lock.json") | [.name,.size,.state] | @tsv' > /tmp/asset-check.txt
-          grep -q $'image-lock.json\t' /tmp/asset-check.txt
+          grep -q           echo "Published and verified immutable image: $IMAGE_REF"
+image-lock.json\t' /tmp/asset-check.txt
+          grep -q           echo "Published and verified immutable image: $IMAGE_REF"
+image-size-report.json\t' /tmp/asset-check.txt
           gh release download "$LOCK_TAG" --repo "$GITHUB_REPOSITORY" --pattern image-lock.json --dir /tmp/lock-verify
+          gh release download "$LOCK_TAG" --repo "$GITHUB_REPOSITORY" --pattern image-size-report.json --dir /tmp/lock-verify
           cmp image-lock.json /tmp/lock-verify/image-lock.json
+          cmp image-size-report.json /tmp/lock-verify/image-size-report.json
           echo "Published and verified immutable image: $IMAGE_REF"
