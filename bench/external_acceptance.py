@@ -132,8 +132,23 @@ def verify_image_build(
     for key, value in expected.items():
         if lock.get(key) != value:
             raise RuntimeError(f"image-lock mismatch for {key}")
-    if not lock.get("sbom") or not lock.get("provenance"):
-        raise RuntimeError("image-lock does not reference SBOM and provenance attestations")
+    sbom = lock.get("sbom")
+    provenance = lock.get("provenance")
+    digest = image_ref.rsplit("@", 1)[-1]
+    if (
+        not isinstance(sbom, dict)
+        or sbom.get("format") != "SPDX-JSON"
+        or sbom.get("attestation_type") != "https://spdx.dev/Document"
+        or sbom.get("subject_digest") != digest
+    ):
+        raise RuntimeError("image-lock does not identify the SBOM attestation for this digest")
+    if (
+        not isinstance(provenance, dict)
+        or provenance.get("format") != "SLSA"
+        or provenance.get("predicate_type") != "https://slsa.dev/provenance/v1"
+        or provenance.get("subject_digest") != digest
+    ):
+        raise RuntimeError("image-lock does not identify the SLSA provenance for this digest")
     return {
         "build_run_url": build_run["html_url"],
         "image_lock_release_url": release["html_url"],
