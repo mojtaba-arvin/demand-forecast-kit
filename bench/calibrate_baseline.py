@@ -102,6 +102,8 @@ def calibrate(
         raise ValueError("artifacts must use the same source ref")
     if any(not isinstance(value, str) or not value.isdecimal() for value in workflow_attempts):
         raise ValueError("every artifact must identify its execution attempt")
+    workflow_run_ids: list[str] = []
+    external_run_ids: list[str] = []
     if execution_mode == "external-host":
         external_ids = [item.get("external_run_id") for item in execution_metadata]
         batch_ids = [item.get("external_batch_id") for item in execution_metadata]
@@ -109,6 +111,7 @@ def calibrate(
             raise ValueError("every external artifact must identify its external_run_id")
         if len(set(external_ids)) != len(external_ids):
             raise ValueError("external artifacts must come from distinct execution IDs")
+        external_run_ids = [str(value) for value in external_ids]
         if (
             any(not isinstance(value, str) or not value for value in batch_ids)
             or len(set(batch_ids)) != 1
@@ -266,6 +269,8 @@ def calibrate(
         "sample_count": len(artifacts),
         "execution_ids": execution_ids,
         "workflow_run_ids": workflow_run_ids,
+        "external_run_ids": external_run_ids,
+        "execution_mode": execution_mode,
         "workflow": workflow_names[0],
         "workflow_event": workflow_events[0],
         "workflow_ref": workflow_refs[0],
