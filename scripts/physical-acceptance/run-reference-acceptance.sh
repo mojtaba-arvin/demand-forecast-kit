@@ -36,11 +36,11 @@ trap 'exit 143' TERM
 if { exec 3<>/dev/tty; } 2>/dev/null; then
   printf 'GHCR classic token (read:packages): ' >&3
   IFS= read -r -s -u 3 GHCR_TOKEN || fail "Could not read GHCR token."
-  printf '\\n' >&3
+  printf '\n' >&3
   [[ -n "$GHCR_TOKEN" ]] || fail "GHCR token must not be empty."
   printf 'GitHub fine-grained token (repository Actions:read + Contents:write): ' >&3
   IFS= read -r -s -u 3 GH_TOKEN || fail "Could not read evidence-upload token."
-  printf '\\n' >&3
+  printf '\n' >&3
   [[ -n "$GH_TOKEN" ]] || fail "Evidence-upload token must not be empty."
   exec 3>&-
 else
