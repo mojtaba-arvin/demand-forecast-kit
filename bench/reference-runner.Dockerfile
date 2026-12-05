@@ -5,10 +5,12 @@ FROM ${PYTHON_BASE}
 
 ARG SOURCE_SHA
 ARG PYTHON_BASE
+ARG BUILD_RUN_ID
 LABEL org.opencontainers.image.title="Demand Forecast Kit external benchmark runner" \
       org.opencontainers.image.source="https://github.com/mojtaba-arvin/demand-forecast-kit" \
       org.opencontainers.image.revision="${SOURCE_SHA}" \
-      org.opencontainers.image.base.name="${PYTHON_BASE}"
+      org.opencontainers.image.base.name="${PYTHON_BASE}" \
+      com.github.actions.run-id="${BUILD_RUN_ID}"
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -29,7 +31,8 @@ RUN python -m pip install --no-cache-dir --disable-pip-version-check ".[api,benc
     && python -c "import polars, fastapi, statsforecast, fastexcel; import demand_forecast_kit"
 
 RUN printf '%s\n' "${SOURCE_SHA}" > /opt/dfk/SOURCE_REVISION \
-    && chmod 0444 /opt/dfk/SOURCE_REVISION \
+    && printf '{"source_sha":"%s","build_run_id":"%s","build_run_url":"https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/%s","base_image":"%s"}\n' "${SOURCE_SHA}" "${BUILD_RUN_ID}" "${BUILD_RUN_ID}" "${PYTHON_BASE}" > /opt/dfk/IMAGE_BUILD.json \
+    && chmod 0444 /opt/dfk/SOURCE_REVISION /opt/dfk/IMAGE_BUILD.json \
     && chown -R runner:runner /opt/dfk /work
 
 USER runner
