@@ -133,6 +133,7 @@ def run_one(index: int, batch_id: str, run_id: str, output: Path, log_path: Path
             "EXTERNAL_RUN_ID": run_id,
             "REFERENCE_IMAGE_DIGEST": env.get("IMAGE_REF", ""),
             "REFERENCE_HOST_OS": env.get("HOST_OS", "Linux"),
+            "REFERENCE_HOST_OS_RELEASE": env.get("HOST_OS_RELEASE", "unknown"),
             "REFERENCE_HOST_ARCH": env.get("HOST_ARCH", platform.machine()),
             "REFERENCE_DOCKER_VERSION": env.get("DOCKER_VERSION", "not-reported"),
         }
