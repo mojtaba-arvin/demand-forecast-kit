@@ -23,3 +23,9 @@ backups
 tests
 evals
 docs
+bench/*
+!bench/__init__.py
+!bench/run_benchmarks.py
+!bench/calibrate_baseline.py
+!bench/compare_baselines.py
+!bench/external_acceptance.py
