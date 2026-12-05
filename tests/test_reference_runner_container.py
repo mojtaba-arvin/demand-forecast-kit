@@ -60,7 +60,8 @@ def test_reference_workflow_executes_exact_image_and_publishes_digest_lock() -> 
     assert "git rev-parse HEAD" in workflow
     assert "--ci-smoke" in workflow
     assert "--ci-validate" in workflow
-    assert "CI exact-digest Full Profile" in (ROOT / "bench" / "external_acceptance.py").read_text(encoding="utf-8")
+    runner = (ROOT / "bench" / "external_acceptance.py").read_text(encoding="utf-8")
+    assert "CI exact-digest Full Profile" in runner
     assert 'docker pull --platform linux/amd64 "$IMAGE_REF"' in workflow
     assert "containerimage.digest" in workflow
     assert "--sbom=true" in workflow
