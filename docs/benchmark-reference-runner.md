@@ -1,130 +1,75 @@
-# Reference benchmark runner runbook
+# External-host reference benchmark acceptance
 
-Issue #31 is a measurement task, not a code-only task. Calibration requires ten independent Full Profile workflow runs on one stable Linux x86_64 self-hosted runner. GitHub-hosted and shared Bencher runners are not substitutes.
+The reference benchmark image is a complete Linux/amd64 executable artifact. Its Python runtime, API/benchmark extras, transitive packages, project source, benchmark runner, and calibration code are installed or copied during the image build. Container startup does not install packages, download a runner, clone source, compile code, build another image, or contact a Docker socket.
 
-## Recommended: prebuilt Docker image and one-shot runner
+## CI contract
 
-The repository provides `bench/reference-runner.Dockerfile` and
-`bench/reference-runner-entrypoint.sh`. The image contains the pinned GitHub
-Actions runner, its system dependencies, Docker CLI, GitHub CLI, Python, and the
-benchmark calibrator. These are installed while the image is built and
-published by `.github/workflows/publish-reference-runner.yml`; the running
-container does not download or install packages.
+The `Build, execute, and publish external acceptance image` workflow:
 
-The image is published to:
+1. Checks out and verifies the exact event SHA.
+2. Resolves `python:3.13-slim` to an OCI digest and builds against that immutable base.
+3. Builds the final image and executes its actual entrypoint with the real smoke benchmark before publication.
+4. On `main` only, publishes with BuildKit SBOM and SLSA provenance attestations.
+5. Pulls the exact published image digest and executes the same image/entrypoint with one complete Full Profile run.
+6. Publishes `image-lock.json` in a source-SHA Release and downloads it again to verify byte-for-byte identity.
+
+The lock records the full source SHA, image digest, base image digest, platform, Dockerfile, and exact build workflow run URL. The external runner independently verifies the successful main-branch workflow run and downloads/checks the source-SHA image-lock before any full experiment starts. A mutable tag is never an accepted external-run input. The external runner verifies that the embedded build run completed successfully on main for the exact source SHA, downloads the matching image-lock Release asset, and checks its image/base digests plus SBOM/provenance references before starting. CI runtime success and external-host acceptance are separate evidence classes.
+
+## Host contract
+
+- Native Linux x86_64; no ARM emulation.
+- Docker Engine/CLI, Bash 3.2+, and curl.
+- Network access to GHCR and GitHub API/Release uploads.
+- No local Python, Git, compiler, repository clone, Docker socket mount, privileged container, or secondary image pull. The launcher mounts one writable evidence directory in the current working directory; no other host path is mounted.
+- The image runs as an unprivileged user.
+- Use a dedicated, trusted host. Docker users and privileged host administrators can inspect container process environments.
+
+The GHCR package is private unless the owner explicitly changes its visibility. The launcher therefore asks for two separate credentials:
+- A classic GitHub PAT with `read:packages` for GHCR pull.
+- A fine-grained token scoped to this repository with `Actions: read` and `Contents: write` for build-run verification and release/tag/evidence publication.
+
+Do not paste tokens into chat, shell command arguments, or command history. The launcher reads them without echo through `/dev/tty`, authenticates with `docker login --password-stdin`, and logs out on completion or failure. For automation, inject both values through a secret manager; do not put them in a command line.
+
+## One-command external execution
+
+First open the source-SHA Release linked from the image publication workflow and copy the exact `image_ref` value from `image-lock.json`. It must have this form:
 
 ```text
-ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner:latest
+ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner@sha256:<64-hex-digest>
 ```
 
-The publish workflow also emits an immutable `sha-<commit>` tag. After the
-first successful publish, make the GitHub Container Registry package public
-once in the package settings if it was created private. The physical host can
-then pull it without a registry login.
-
-The host needs only Docker Engine and outbound HTTPS access. It does not need
-Python, Git, the GitHub Actions runner package, or a repository clone. The
-container uses the host Docker socket to build/run the isolated benchmark image;
-therefore use a dedicated physical Linux x86_64 host, not a shared or production
-server. Do not run unrelated workloads during the batch.
-
-### Token
-
-Create a fine-grained GitHub token restricted to
-`mojtaba-arvin/demand-forecast-kit` with:
-
-- **Administration: Read and write** — temporary runner registration/removal.
-- **Actions: Read and write** — workflow dispatch and run inspection.
-- **Contents: Read and write** — immutable tag and draft Release assets.
-
-The token is passed only to the orchestrator. It is explicitly removed from the
-environment inherited by the GitHub Actions runner process. Do not put it in
-the repository, issue comments, command history, or logs.
-
-### One command on the dedicated Linux x86_64 host
-
-This command pulls the already-built image and runs the ten-run batch. It does
-not clone the repository, build an image, or install dependencies on the host
-or after the image starts.
+Then run the reviewed, commit-pinned launcher (replace only the digest placeholder with the exact lock-file value):
 
 ```bash
-(
-  set -euo pipefail
-  read -s -p "GitHub fine-grained token: " GH_TOKEN
-  printf '\n'
-  export GH_TOKEN
-  docker pull ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner:latest
-  docker run --rm --init \
-    --name demand-forecast-reference-batch \
-    --platform linux/amd64 \
-    --volume /var/run/docker.sock:/var/run/docker.sock \
-    --env GH_TOKEN \
-    --env GITHUB_REPOSITORY=mojtaba-arvin/demand-forecast-kit \
-    --env BENCHMARK_SOURCE_REF=main \
-    ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner:latest
-)
+curl -fsSL https://raw.githubusercontent.com/mojtaba-arvin/demand-forecast-kit/<REVIEWED_LAUNCHER_COMMIT>/scripts/physical-acceptance/run-reference-acceptance.sh \
+  | bash -s -- ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner@sha256:<64-hex-digest>
 ```
 
-The batch intentionally fixes the number of independent workflow runs at ten.
-Each run uses `profile=full`, five within-run repetitions, the same immutable
-source tag, and the same runner identity. The workflow uploads
-`performance-run-<run-id>-<attempt>.json` to the draft Release. The orchestrator
-accepts the batch only if all ten distinct workflow run IDs completed
-successfully on the frozen SHA and the calibrator accepts all ten artifacts.
+This command executes the launcher in a child Bash process, so a failed run does not close the caller's interactive SSH shell. The launcher rejects mutable tags, checks Docker daemon readiness, pulls the exact digest, passes only the evidence token and non-secret host metadata, streams container logs, and returns the container's actual exit code. The launcher logs out and clears token variables in its exit path.
 
-### Release output
+`curl | bash` executes the reviewed remote script. The URL is pinned to a commit, not a branch. For higher-assurance environments, verify the pinned commit's GitHub signature and inspect the exact launcher blob through the GitHub API before execution. The raw URL is immutable because it names a full commit SHA.
 
-On success, the published prerelease contains:
+## External run and evidence
 
-- Ten independent `performance-run-*.json` artifacts.
-- `calibrated-baseline.json`, with per-workload median, within-run dispersion,
-  between-run dispersion and calibrated regression tolerance.
-- `runner-batch-summary.json`, with source SHA, runner identity/version and
-  the ten GitHub workflow run IDs.
+The image performs ten separate Full Profile benchmark processes. Each has a distinct execution UUID and all ten must share:
+- the same embedded source SHA and immutable image digest;
+- the same workload definition, seed, host kernel/architecture, CPU, OS image, Python and dependency versions;
+- one external batch ID and one stable runner identity.
 
-The calibrator uses the predeclared method in
-[the benchmarking protocol](benchmarking-protocol.md#performance-baseline-calibration):
-median run-level measurements and per-workload tolerance
-`max(5%, 3 × between-run robust sigma / baseline median)`. A 5% threshold is
-used only where measured noise supports it. Environment, source, workload,
-seed, workflow and runner mismatches fail closed. No gate is enabled by this
-batch; the baseline must be reviewed before enforcement is proposed.
+Each run uses at least three within-run repetitions (default five). The overall batch timeout defaults to 24 hours. SIGINT/SIGTERM terminate the active child, preserve incomplete evidence, and return nonzero. The benchmark emits timestamped stage progress to the terminal and records per-run stdout/stderr.
 
-If any run fails, the image exits non-zero and retains the draft Release and
-its diagnostic assets. Do not delete the draft; inspect the failed run and
-repair the cause before creating a new batch/tag.
+The runner creates a unique draft GitHub Release at the embedded source SHA. It uploads:
+- ten raw JSON benchmark reports;
+- per-run logs and a combined batch log;
+- `calibrated-baseline.json` and `runner-batch-summary.json`;
+- `manifest.json`, `SHA256SUMS`, and a compressed evidence archive.
 
-## Manual fallback
+GitHub's Release API must report every uploaded asset as `uploaded` with the exact local byte size. The Release is published only after all ten runs, calibration, upload, and remote asset verification succeed. A failed/incomplete experiment or failed upload returns nonzero and leaves diagnostic evidence in a draft Release where GitHub is reachable.
 
-If you prefer to manage the Actions runner yourself, install the official
-GitHub Actions runner on the dedicated Linux x86_64 host, register it with the
-`demand-forecast-reference` label, and keep it online. The benchmark workflow
-builds `bench/reference.Dockerfile` from the exact source SHA and executes the
-offline workloads with container networking disabled.
+The calibrator accepts external-host artifacts only when all ten execution IDs are distinct and the source, workload, seed, runner environment, and batch identity match. This is separate from the legacy GitHub Actions calibration path, which continues to require ten distinct manually dispatched workflow run IDs. No CI smoke, retry, or shared Bencher run is counted as external-host evidence.
 
-Freeze the exact source revision in a new immutable tag and create a draft
-Release for that tag. Never move or reuse an existing benchmark tag. Dispatch
-ten separate runs:
+## What success proves—and does not prove
 
-```bash
-for i in {1..10}; do
-  gh workflow run performance-benchmarks.yml \
-    --repo mojtaba-arvin/demand-forecast-kit \
-    --ref YOUR_IMMUTABLE_TAG \
-    -f profile=full -f repeats=5 \
-    -f runner_class=reference-self-hosted \
-    -f release_tag=YOUR_IMMUTABLE_TAG
-done
-```
+A successful CI run proves the exact final image executes the smoke workload in GitHub Actions. A successful external run additionally proves the exact published digest was pulled and executed on a separate native Linux x86_64 host and that its raw evidence was uploaded and verified.
 
-Confirm all ten runs use the exact same tag SHA and reference runner. Retries,
-multiple repeats inside one workflow run, GitHub-hosted runs and shared Bencher
-runs do not count as independent calibration artifacts.
-
-## Closure criteria
-
-Close #123 only after the stable runner identity and ten successful distinct
-workflow runs are evidenced. Close #31 only after the ten artifacts pass the
-calibrator, the generated baseline is reviewed, and the regression comparison
-is verified on the same environment. Keep performance enforcement disabled
-until that evidence exists.
+Neither result establishes production SLOs, retailer demand accuracy, ERPNext live integration, or a regression threshold suitable for enforcement. Performance enforcement remains disabled until the calibrated baseline is reviewed.

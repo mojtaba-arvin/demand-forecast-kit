@@ -1,75 +1,205 @@
-name: Publish reference runner image
+name: Build, execute, and publish external acceptance image
 
 on:
   pull_request:
     branches: ["main"]
     paths:
-      - "bench/reference-runner.Dockerfile"
-      - "bench/reference-runner-entrypoint.sh"
-      - "bench/reference-runner.Dockerfile.dockerignore"
-      - "bench/calibrate_baseline.py"
-      - "tests/test_reference_runner_container.py"
+      - "bench/**"
+      - "src/**"
+      - "pyproject.toml"
+      - "README.md"
+      - "LICENSE"
+      - "scripts/physical-acceptance/**"
       - ".github/workflows/publish-reference-runner.yml"
   push:
     branches: ["main"]
     paths:
-      - "bench/reference-runner.Dockerfile"
-      - "bench/reference-runner-entrypoint.sh"
-      - "bench/reference-runner.Dockerfile.dockerignore"
-      - "bench/calibrate_baseline.py"
-      - "tests/test_reference_runner_container.py"
+      - "bench/**"
+      - "src/**"
+      - "pyproject.toml"
+      - "README.md"
+      - "LICENSE"
+      - "scripts/physical-acceptance/**"
       - ".github/workflows/publish-reference-runner.yml"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   packages: write
 
 concurrency:
-  group: publish-reference-runner-image
+  group: external-acceptance-image-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  publish:
-    name: Verify and publish prebuilt reference runner
+  build-test-publish:
+    name: Build, run exact image, and publish immutable digest
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
-      - name: Check out source
+      - name: Check out exact event revision
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
-      - name: Build image or publish it to GHCR
+      - name: Initialize Buildx for OCI attestations
+        run: |
+          set -Eeuo pipefail
+          docker buildx create --name dfk-reference-builder --driver docker-container --use
+          docker buildx inspect --bootstrap
+
+      - name: Verify source identity and resolve immutable base
+        id: source
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          SOURCE_SHA="${{ github.event.pull_request.head.sha || github.sha }}"
+          ACTUAL_SHA="$(git rev-parse HEAD)"
+          [[ "$ACTUAL_SHA" == "$SOURCE_SHA" ]] || {
+            echo "::error::Checkout SHA $ACTUAL_SHA differs from event SHA $SOURCE_SHA"
+            exit 1
+          }
+          BASE_TAG="python:3.13-slim"
+          docker pull --platform linux/amd64 "$BASE_TAG"
+          BASE_REPO="${BASE_TAG%%:*}"
+          BASE_REF="$(docker image inspect "$BASE_TAG" --format '{{index .RepoDigests 0}}')"
+          BASE_DIGEST="${BASE_REF##*@}"
+          [[ "$BASE_REF" == "$BASE_REPO@"* && "$BASE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]] || {
+            echo "::error::Could not resolve immutable Python base image digest"
+            exit 1
+          }
+          echo "source_sha=$SOURCE_SHA" >> "$GITHUB_OUTPUT"
+          echo "base_ref=$BASE_REF" >> "$GITHUB_OUTPUT"
+          echo "base_digest=$BASE_DIGEST" >> "$GITHUB_OUTPUT"
+          echo "Verified source SHA: $SOURCE_SHA"
+          echo "Resolved base image: $BASE_TAG@$BASE_DIGEST"
+
+      - name: Build final image from pinned base
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOURCE_SHA: ${{ steps.source.outputs.source_sha }}
+          BASE_REF: ${{ steps.source.outputs.base_ref }}
           IMAGE: ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner
         run: |
           set -Eeuo pipefail
-          docker buildx create --name reference-runner-builder --use
+          docker buildx build \
+            --platform linux/amd64 \
+            --build-arg "PYTHON_BASE=$BASE_REF" \
+            --build-arg "SOURCE_SHA=$SOURCE_SHA" \
+            --build-arg "BUILD_RUN_ID=$GITHUB_RUN_ID" \
+            --tag "$IMAGE:ci-$SOURCE_SHA" \
+            --load \
+            --file bench/reference-runner.Dockerfile .
 
-          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
-            docker buildx build \
-              --platform linux/amd64 \
-              --file bench/reference-runner.Dockerfile \
-              --tag "$IMAGE:pr-$GITHUB_SHA" \
-              --load \
-              .
-            exit 0
-          fi
+      - name: Verify embedded source, runtime dependencies, and execute actual smoke workload
+        env:
+          SOURCE_SHA: ${{ steps.source.outputs.source_sha }}
+          IMAGE: ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner
+        run: |
+          set -Eeuo pipefail
+          docker run --rm --platform linux/amd64 --entrypoint /bin/sh "$IMAGE:ci-$SOURCE_SHA" -ec "
+            test \"\$(cat /opt/dfk/SOURCE_REVISION)\" = '$SOURCE_SHA'
+            python -c 'import polars, fastapi, httpx, statsforecast, fastexcel; import demand_forecast_kit'
+            test -f /opt/dfk/bench/external_acceptance.py
+          test -f /opt/dfk/bench/run_benchmarks.py
+          test -f /opt/dfk/bench/calibrate_baseline.py
+          "
+          docker image inspect "$IMAGE:ci-$SOURCE_SHA" \
+            --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' \
+            | grep -Fx "$SOURCE_SHA"
+          docker image inspect "$IMAGE:ci-$SOURCE_SHA" \
+            --format '{{ index .Config.Labels "com.github.actions.run-id" }}' \
+            | grep -Fx "$GITHUB_RUN_ID"
+          docker run --rm --init --platform linux/amd64 \
+            --env "GITHUB_SHA=$SOURCE_SHA" \
+            --env "IMAGE_REF=$IMAGE:ci-$SOURCE_SHA" \
+            "$IMAGE:ci-$SOURCE_SHA" --ci-smoke
 
-          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$GITHUB_REF" != "refs/heads/main" ]]; then
-            echo "::error::Manual publication is allowed only from main."
+      - name: Publish only after local exact-image runtime validation
+        if: github.event_name != 'pull_request'
+        id: publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOURCE_SHA: ${{ steps.source.outputs.source_sha }}
+          BASE_REF: ${{ steps.source.outputs.base_ref }}
+          BASE_DIGEST: ${{ steps.source.outputs.base_digest }}
+          IMAGE: ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner
+        run: |
+          set -Eeuo pipefail
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "::error::Image publication is allowed only from main."
             exit 1
           fi
-
           printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           docker buildx build \
             --platform linux/amd64 \
-            --file bench/reference-runner.Dockerfile \
-            --tag "$IMAGE:sha-$GITHUB_SHA" \
+            --build-arg "PYTHON_BASE=$BASE_REF" \
+            --build-arg "SOURCE_SHA=$SOURCE_SHA" \
+            --build-arg "BUILD_RUN_ID=$GITHUB_RUN_ID" \
+            --tag "$IMAGE:sha-$SOURCE_SHA" \
             --tag "$IMAGE:latest" \
-            --label "org.opencontainers.image.source=https://github.com/mojtaba-arvin/demand-forecast-kit" \
-            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$SOURCE_SHA" \
+            --sbom=true \
+            --provenance=mode=max \
+            --metadata-file /tmp/build-metadata.json \
             --push \
-            .
+            --file bench/reference-runner.Dockerfile .
+          DIGEST="$(jq -er '."containerimage.digest"' /tmp/build-metadata.json)"
+          [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]] || {
+            echo "::error::Buildx did not return an immutable image digest"
+            exit 1
+          }
+          IMAGE_REF="$IMAGE@$DIGEST"
+          echo "image_ref=$IMAGE_REF" >> "$GITHUB_OUTPUT"
+          echo "image_digest=$DIGEST" >> "$GITHUB_OUTPUT"
+
+          docker pull --platform linux/amd64 "$IMAGE_REF"
+          docker run --rm --init --platform linux/amd64 \
+            --env "GITHUB_SHA=$SOURCE_SHA" \
+            --env "IMAGE_REF=$IMAGE_REF" \
+            "$IMAGE_REF" --ci-validate
+
+          jq -n \
+            --arg schema "1" \
+            --arg repository "https://github.com/$GITHUB_REPOSITORY" \
+            --arg source_sha "$SOURCE_SHA" \
+            --arg image "$IMAGE" \
+            --arg digest "$DIGEST" \
+            --arg image_ref "$IMAGE_REF" \
+            --arg base_image "$BASE_REF" \
+            --arg base_digest "$BASE_DIGEST" \
+            --arg platform "linux/amd64" \
+            --arg workflow "$GITHUB_WORKFLOW" \
+            --arg run_id "$GITHUB_RUN_ID" \
+            --arg run_url "https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --arg dockerfile "bench/reference-runner.Dockerfile" \
+            '{
+              schema_version: ($schema|tonumber),
+              repository: $repository,
+              source_sha: $source_sha,
+              image: $image,
+              image_digest: $digest,
+              image_ref: $image_ref,
+              platform: $platform,
+              base_image: $base_image,
+              base_digest: $base_digest,
+              dockerfile: $dockerfile,
+              build_workflow: $workflow,
+              build_run_id: $run_id,
+              build_run_url: $run_url,
+              sbom: {format: "SPDX-JSON", attestation_type: "https://spdx.dev/Document", subject_digest: $digest},
+              provenance: {format: "SLSA", predicate_type: "https://slsa.dev/provenance/v1", subject_digest: $digest}
+            }' > image-lock.json
+
+          LOCK_TAG="reference-image-$SOURCE_SHA"
+          gh release create "$LOCK_TAG" image-lock.json \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$SOURCE_SHA" \
+            --title "Reference runner image $SOURCE_SHA" \
+            --notes "Immutable external acceptance image. The exact digest was pulled and executed in CI before release. See image-lock.json for source/base identities and build provenance."
+          gh release view "$LOCK_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | select(.name=="image-lock.json") | [.name,.size,.state] | @tsv' > /tmp/asset-check.txt
+          grep -q $'image-lock.json\t' /tmp/asset-check.txt
+          gh release download "$LOCK_TAG" --repo "$GITHUB_REPOSITORY" --pattern image-lock.json --dir /tmp/lock-verify
+          cmp image-lock.json /tmp/lock-verify/image-lock.json
+          echo "Published and verified immutable image: $IMAGE_REF"
