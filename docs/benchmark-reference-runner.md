@@ -32,18 +32,20 @@ Do not paste tokens into chat, shell command arguments, or command history. The 
 
 ## One-command external execution
 
-First open the source-SHA Release linked from the image publication workflow and copy the exact `image_ref` value from `image-lock.json`. It must have this form:
+Current published image for source SHA `e74f25baaf061517605354ef82c7a04a7119f698`:
 
-```text
-ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner@sha256:<64-hex-digest>
-```
+- Image: `ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner@sha256:525fab53b4c8408778975d788d5c1a9ca4f7ae30439400023daa2beee62d6ee3`
+- Immutable image-lock Release: https://github.com/mojtaba-arvin/demand-forecast-kit/releases/tag/reference-image-e74f25baaf061517605354ef82c7a04a7119f698
+- Commit-pinned launcher: `e74f25baaf061517605354ef82c7a04a7119f698`
 
-Then run the reviewed, commit-pinned launcher (replace only the digest placeholder with the exact lock-file value):
+Run this single command on the dedicated Linux x86_64 host:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/mojtaba-arvin/demand-forecast-kit/<REVIEWED_LAUNCHER_COMMIT>/scripts/physical-acceptance/run-reference-acceptance.sh \
-  | bash -s -- ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner@sha256:<64-hex-digest>
+curl -fsSL https://raw.githubusercontent.com/mojtaba-arvin/demand-forecast-kit/e74f25baaf061517605354ef82c7a04a7119f698/scripts/physical-acceptance/run-reference-acceptance.sh \
+  | bash -s -- ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner@sha256:525fab53b4c8408778975d788d5c1a9ca4f7ae30439400023daa2beee62d6ee3
 ```
+
+The launcher prompts for the private GHCR pull token and the fine-grained evidence token through the controlling terminal. It creates `./demand-forecast-evidence` in the current directory and preserves the logs and evidence there even if GitHub upload fails.
 
 This command executes the launcher in a child Bash process, so a failed run does not close the caller's interactive SSH shell. The launcher rejects mutable tags, checks Docker daemon readiness, pulls the exact digest, passes only the evidence token and non-secret host metadata, streams container logs, and returns the container's actual exit code. The launcher logs out and clears token variables in its exit path.
 
