@@ -28,9 +28,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 WORKDIR /opt/dfk
 COPY pyproject.toml README.md LICENSE ./
 COPY src/ src/
-COPY bench/ bench/
-RUN python -m pip install --no-cache-dir --disable-pip-version-check ".[api,api-test,benchmark]" \
-    && python -c "import polars, fastapi, statsforecast, fastexcel; import demand_forecast_kit"
+COPY bench/__init__.py bench/run_benchmarks.py bench/calibrate_baseline.py bench/compare_baselines.py bench/external_acceptance.py bench/
+RUN python -m pip install --no-cache-dir --disable-pip-version-check ".[api,api-test]" \
+    && python -c "import polars, fastapi, httpx; import demand_forecast_kit"
 
 RUN printf '%s\n' "${SOURCE_SHA}" > /opt/dfk/SOURCE_REVISION \
     && printf '{"source_sha":"%s","build_run_id":"%s","build_run_url":"https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/%s","base_image":"%s"}\n' "${SOURCE_SHA}" "${BUILD_RUN_ID}" "${BUILD_RUN_ID}" "${PYTHON_BASE}" > /opt/dfk/IMAGE_BUILD.json \
