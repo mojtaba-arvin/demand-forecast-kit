@@ -277,13 +277,22 @@ def run(profile: str, output: Path, repeats: int) -> dict[str, Any]:
             "workload_sha256": workload_sha256,
             "source_revision": os.environ.get("GITHUB_SHA"),
             "execution": {
-                "workflow_run_id": os.environ.get("GITHUB_RUN_ID"),
+                "mode": os.environ.get("EXECUTION_MODE", "github-actions"),
+                "workflow_run_id": os.environ.get("GITHUB_RUN_ID") or None,
                 "workflow_run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
                 "workflow": os.environ.get("GITHUB_WORKFLOW"),
                 "event": os.environ.get("GITHUB_EVENT_NAME"),
                 "ref": os.environ.get("GITHUB_REF"),
+                "external_batch_id": os.environ.get("EXTERNAL_BATCH_ID"),
+                "external_run_id": os.environ.get("EXTERNAL_RUN_ID"),
             },
-            "environment": _environment_metadata(),
+            "environment": {
+                **_environment_metadata(),
+                "reference_image": os.environ.get("REFERENCE_IMAGE_DIGEST"),
+                "host_os": os.environ.get("REFERENCE_HOST_OS"),
+                "host_arch": os.environ.get("REFERENCE_HOST_ARCH"),
+                "docker_version": os.environ.get("REFERENCE_DOCKER_VERSION"),
+            },
             "workloads": {
                 "cli_cold_start": {
                     **cli_result,
