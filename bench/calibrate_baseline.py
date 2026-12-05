@@ -79,33 +79,48 @@ def calibrate(
     if len(set(execution_ids)) != len(execution_ids):
         raise ValueError("artifacts must have distinct execution_id values")
 
-    workflow_run_ids = [
-        item.get("execution", {}).get("workflow_run_id")
-        if isinstance(item.get("execution"), dict)
-        else None
+    execution_metadata = [
+        item.get("execution") if isinstance(item.get("execution"), dict) else {}
         for item in artifacts
     ]
-    if any(not isinstance(value, str) or not value.isdecimal() for value in workflow_run_ids):
-        raise ValueError("every artifact must identify its GitHub Actions workflow_run_id")
-    if len(set(workflow_run_ids)) != len(workflow_run_ids):
-        raise ValueError("artifacts must come from distinct GitHub Actions workflow runs")
-    execution_metadata = [item["execution"] for item in artifacts]
+    execution_mode = execution_metadata[0].get("mode", "github-actions")
+    if any(item.get("mode", "github-actions") != execution_mode for item in execution_metadata):
+        raise ValueError("calibration artifacts mix GitHub Actions and external-host execution modes")
     workflow_names = [item.get("workflow") for item in execution_metadata]
     workflow_events = [item.get("event") for item in execution_metadata]
     workflow_refs = [item.get("ref") for item in execution_metadata]
     workflow_attempts = [item.get("workflow_run_attempt") for item in execution_metadata]
     if any(not isinstance(value, str) or not value for value in workflow_names):
-        raise ValueError("every artifact must identify its GitHub Actions workflow")
+        raise ValueError("every artifact must identify its execution workflow")
     if len(set(workflow_names)) != 1:
-        raise ValueError("artifacts must come from the same GitHub Actions workflow")
-    if any(value != "workflow_dispatch" for value in workflow_events):
-        raise ValueError("calibration artifacts must come from manual workflow_dispatch runs")
+        raise ValueError("artifacts must come from the same execution workflow")
     if any(not isinstance(value, str) or not value for value in workflow_refs):
-        raise ValueError("every artifact must identify its GitHub Actions ref")
+        raise ValueError("every artifact must identify its source ref")
     if len(set(workflow_refs)) != 1:
-        raise ValueError("artifacts must use the same GitHub Actions ref")
+        raise ValueError("artifacts must use the same source ref")
     if any(not isinstance(value, str) or not value.isdecimal() for value in workflow_attempts):
-        raise ValueError("every artifact must identify its GitHub Actions workflow_run_attempt")
+        raise ValueError("every artifact must identify its execution attempt")
+    if execution_mode == "external-host":
+        external_ids = [item.get("external_run_id") for item in execution_metadata]
+        batch_ids = [item.get("external_batch_id") for item in execution_metadata]
+        if any(not isinstance(value, str) or not value for value in external_ids):
+            raise ValueError("every external artifact must identify its external_run_id")
+        if len(set(external_ids)) != len(external_ids):
+            raise ValueError("external artifacts must come from distinct execution IDs")
+        if any(not isinstance(value, str) or not value for value in batch_ids) or len(set(batch_ids)) != 1:
+            raise ValueError("external artifacts must belong to one non-empty batch ID")
+        if any(value != "external-host" for value in workflow_events):
+            raise ValueError("external calibration requires external-host execution events")
+    elif execution_mode == "github-actions":
+        workflow_run_ids = [item.get("workflow_run_id") for item in execution_metadata]
+        if any(not isinstance(value, str) or not value.isdecimal() for value in workflow_run_ids):
+            raise ValueError("every artifact must identify its GitHub Actions workflow_run_id")
+        if len(set(workflow_run_ids)) != len(workflow_run_ids):
+            raise ValueError("artifacts must come from distinct GitHub Actions workflow runs")
+        if any(value != "workflow_dispatch" for value in workflow_events):
+            raise ValueError("calibration artifacts must come from manual workflow_dispatch runs")
+    else:
+        raise ValueError(f"unsupported calibration execution mode: {execution_mode}")
 
     first = artifacts[0]
     if first.get("schema_version") != 2 or first.get("profile") != "full":
