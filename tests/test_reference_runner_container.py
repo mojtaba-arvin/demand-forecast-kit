@@ -95,7 +95,6 @@ def test_reference_runner_image_is_published_to_ghcr() -> None:
     assert "--platform linux/amd64" in workflow
 
 
-
 def test_private_image_lock_download_uses_authenticated_release_request() -> None:
     runner = (ROOT / "bench" / "external_acceptance.py").read_text(encoding="utf-8")
     request_block = runner.split('lock_asset["browser_download_url"]', 1)[1].split(
