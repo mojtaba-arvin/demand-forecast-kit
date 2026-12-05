@@ -68,6 +68,10 @@ mkdir -p "$EVIDENCE_DIR"
 log "Starting external acceptance; live logs follow. Local evidence directory: $EVIDENCE_DIR"
 set +e
 docker run --rm --init --platform linux/amd64 \
+  --read-only \
+  --tmpfs /tmp:rw,nosuid,nodev,noexec,size=2g \
+  --cap-drop ALL \
+  --security-opt no-new-privileges \
   --user "$(id -u):$(id -g)" \
   --volume "$EVIDENCE_DIR:/work/evidence" \
   --env GH_TOKEN \
