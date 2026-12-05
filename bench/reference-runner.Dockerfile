@@ -18,7 +18,9 @@ ENV PYTHONUNBUFFERED=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PYTHONPATH=/opt/dfk
 
-RUN test -n "${SOURCE_SHA}" \
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && test -n "${SOURCE_SHA}" \
     && printf '%s' "${SOURCE_SHA}" | grep -Eq '^[0-9a-f]{40}$' \
     && useradd --create-home --uid 10001 --shell /usr/sbin/nologin runner \
     && install -d -o runner -g runner /opt/dfk /work/evidence
@@ -27,7 +29,7 @@ WORKDIR /opt/dfk
 COPY pyproject.toml README.md LICENSE ./
 COPY src/ src/
 COPY bench/ bench/
-RUN python -m pip install --no-cache-dir --disable-pip-version-check ".[api,benchmark]" \
+RUN python -m pip install --no-cache-dir --disable-pip-version-check ".[api,api-test,benchmark]" \
     && python -c "import polars, fastapi, statsforecast, fastexcel; import demand_forecast_kit"
 
 RUN printf '%s\n' "${SOURCE_SHA}" > /opt/dfk/SOURCE_REVISION \
