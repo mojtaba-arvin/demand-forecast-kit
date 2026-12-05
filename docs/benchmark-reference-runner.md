@@ -8,12 +8,12 @@ The `Build, execute, and publish external acceptance image` workflow:
 
 1. Checks out and verifies the exact event SHA.
 2. Resolves `python:3.13-slim` to an OCI digest and builds against that immutable base.
-3. Builds the final image and executes its actual entrypoint with the real smoke benchmark.
+3. Builds the final image and executes its actual entrypoint with the real smoke benchmark before publication.
 4. On `main` only, publishes with BuildKit SBOM and SLSA provenance attestations.
-5. Pulls the exact published image digest and executes that same image/entrypoint again.
+5. Pulls the exact published image digest and executes the same image/entrypoint with one complete Full Profile run.
 6. Publishes `image-lock.json` in a source-SHA Release and downloads it again to verify byte-for-byte identity.
 
-The lock records the full source SHA, image digest, base image digest, platform, Dockerfile, and exact build workflow run URL. A mutable tag is never an accepted external-run input. CI runtime success and external-host acceptance are separate evidence classes.
+The lock records the full source SHA, image digest, base image digest, platform, Dockerfile, and exact build workflow run URL. The external runner independently verifies the successful main-branch workflow run and downloads/checks the source-SHA image-lock before any full experiment starts. A mutable tag is never an accepted external-run input. CI runtime success and external-host acceptance are separate evidence classes.
 
 ## Host contract
 
@@ -26,7 +26,7 @@ The lock records the full source SHA, image digest, base image digest, platform,
 
 The GHCR package is private unless the owner explicitly changes its visibility. The launcher therefore asks for two separate credentials:
 - A classic GitHub PAT with `read:packages` for GHCR pull.
-- A fine-grained token scoped to this repository with `Contents: write` for release/tag/evidence publication.
+- A fine-grained token scoped to this repository with `Actions: read` and `Contents: write` for build-run verification and release/tag/evidence publication.
 
 Do not paste tokens into chat, shell command arguments, or command history. The launcher reads them without echo through `/dev/tty`, authenticates with `docker login --password-stdin`, and logs out on completion or failure. For automation, inject both values through a secret manager; do not put them in a command line.
 
