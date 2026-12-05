@@ -320,7 +320,7 @@ def main() -> int:
         result = run("full", report_path, REPEATS)
         result["source_revision"] = SOURCE_SHA
         result["execution"]["mode"] = "ci-full-profile"
-        report_path.write_text(json.dumps(result, sort_keys=True, indent=2) + "\\n")
+        report_path.write_text(json.dumps(result, sort_keys=True, indent=2) + "\n")
         log(f"CI exact-digest Full Profile passed: {report_path}")
         return 0
 
