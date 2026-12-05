@@ -38,5 +38,6 @@ RUN printf '%s\n' "${SOURCE_SHA}" > /opt/dfk/SOURCE_REVISION \
     && chown -R runner:runner /opt/dfk /work
 
 USER runner
+RUN python -c "import bench.run_benchmarks, bench.calibrate_baseline; print('benchmark modules ready')"
 WORKDIR /work
 ENTRYPOINT ["python", "/opt/dfk/bench/external_acceptance.py"]
