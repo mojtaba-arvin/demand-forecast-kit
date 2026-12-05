@@ -83,7 +83,7 @@ The Dockerfile installs only the runtime dependencies exercised by the Full Prof
 
 The publication workflow emits two different size measurements:
 - `image_uncompressed_bytes` and `docker history` during the PR image build describe local image/layer sizes after extraction. They are useful for locating expensive Dockerfile instructions, but are **not** registry transfer sizes.
-- `image-size-report.json` records each compressed layer descriptor size from the exact published `linux/amd64` OCI manifest and their total. This is the closest direct measurement of the layer payload a clean host must download; manifest/config metadata and protocol overhead are not included.
+- `image-size-report.json` records each compressed layer descriptor size from the exact `linux/amd64` platform manifest (resolved through the top-level OCI attestation index when present) and their total. The report records both the immutable image/index digest and the platform-manifest digest. This is the closest direct measurement of the layer payload a clean host must download; manifest/config metadata and protocol overhead are not included.
 
 The external runner downloads the report from the same source-SHA Release, verifies its byte size and SHA-256 against `image-lock.json`, and checks that its source SHA, image digest, platform, layer list, and compressed-byte total are consistent. The report is diagnostic metadata, not external-host acceptance evidence.
 
