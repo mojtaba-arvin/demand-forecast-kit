@@ -166,7 +166,7 @@ def test_calibration_rejects_artifacts_without_workflow_run_provenance() -> None
 def test_calibration_rejects_mixed_workflow_context() -> None:
     reports = [make_artifact(index) for index in range(10)]
     reports[1]["execution"]["ref"] = "refs/heads/other"  # type: ignore[index]
-    with pytest.raises(ValueError, match="same GitHub Actions ref"):
+    with pytest.raises(ValueError, match="same source ref"):
         calibrate(reports)
 
 
