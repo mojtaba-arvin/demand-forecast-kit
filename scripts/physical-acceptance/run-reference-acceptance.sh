@@ -38,7 +38,7 @@ if [[ -r /dev/tty ]]; then
   IFS= read -r -s GHCR_TOKEN </dev/tty || fail "Could not read GHCR token."
   printf '\n' >/dev/tty
   [[ -n "$GHCR_TOKEN" ]] || fail "GHCR token must not be empty."
-  printf 'GitHub fine-grained token (repository Contents:write): ' >/dev/tty
+  printf 'GitHub fine-grained token (repository Actions:read + Contents:write): ' >/dev/tty
   IFS= read -r -s GH_TOKEN </dev/tty || fail "Could not read evidence-upload token."
   printf '\n' >/dev/tty
   [[ -n "$GH_TOKEN" ]] || fail "Evidence-upload token must not be empty."
