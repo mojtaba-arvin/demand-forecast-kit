@@ -59,6 +59,9 @@ docker run --rm --init --platform linux/amd64 \
   --env GH_TOKEN \
   --env IMAGE_REF="$IMAGE_REF" \
   --env ACCEPTANCE_STARTED_AT="$(date -u '+%Y-%m-%dT%H:%M:%SZ')" \
+  --env "HOST_OS=$HOST_OS" \
+  --env "HOST_ARCH=$HOST_ARCH" \
+  --env "DOCKER_VERSION=$DOCKER_VERSION" \
   "$IMAGE_REF"
 status=$?
 set -e
