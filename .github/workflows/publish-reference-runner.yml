@@ -43,6 +43,12 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
+      - name: Initialize Buildx for OCI attestations
+        run: |
+          set -Eeuo pipefail
+          docker buildx create --name dfk-reference-builder --driver docker-container --use
+          docker buildx inspect --bootstrap
+
       - name: Verify source identity and resolve immutable base
         id: source
         shell: bash
@@ -55,13 +61,15 @@ jobs:
             exit 1
           }
           BASE_TAG="python:3.13-slim"
-          BASE_DIGEST="$(docker buildx imagetools inspect "$BASE_TAG" | awk '/^Digest:/ {print $2; exit}')"
-          [[ "$BASE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]] || {
+          docker pull --platform linux/amd64 "$BASE_TAG"
+          BASE_REF="$(docker image inspect "$BASE_TAG" --format '{{index .RepoDigests 0}}')"
+          BASE_DIGEST="${BASE_REF##*@}"
+          [[ "$BASE_REF" == "$BASE_TAG@"* && "$BASE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]] || {
             echo "::error::Could not resolve immutable Python base image digest"
             exit 1
           }
           echo "source_sha=$SOURCE_SHA" >> "$GITHUB_OUTPUT"
-          echo "base_ref=$BASE_TAG@$BASE_DIGEST" >> "$GITHUB_OUTPUT"
+          echo "base_ref=$BASE_REF" >> "$GITHUB_OUTPUT"
           echo "base_digest=$BASE_DIGEST" >> "$GITHUB_OUTPUT"
           echo "Verified source SHA: $SOURCE_SHA"
           echo "Resolved base image: $BASE_TAG@$BASE_DIGEST"
