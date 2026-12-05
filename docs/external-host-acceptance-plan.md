@@ -9,7 +9,7 @@
 ## Host contract
 - Linux x86_64 native execution; Docker Engine/CLI, Bash 3.2+, curl.
 - Network: GHCR and GitHub API/release uploads.
-- No host project packages, source checkout, Docker socket, privileged container, host mounts, compiler, or secondary image pulls.
+- No host project packages, source checkout, Docker socket, privileged container, compiler, or secondary image pulls. One writable host directory is mounted only for durable evidence.
 - Image supports linux/amd64 only.
 
 ## Image contract
