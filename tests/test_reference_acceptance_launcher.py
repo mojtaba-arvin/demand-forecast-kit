@@ -136,7 +136,6 @@ def test_launcher_requires_both_credentials_in_noninteractive_mode(tmp_path: Pat
     assert "Non-interactive mode requires" in result.stderr
 
 
-
 def test_launcher_stops_on_login_failure_and_cleans_credentials(tmp_path: Path) -> None:
     result = _run_launcher(tmp_path, login_exit=23)
     assert result.returncode == 23
