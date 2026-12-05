@@ -104,7 +104,7 @@ def test_launcher_requires_both_credentials_in_noninteractive_mode(tmp_path: Pat
     env.pop("GHCR_TOKEN", None)
     result = subprocess.run(
         ["bash", str(LAUNCHER), IMAGE_REF],
-        cwd=ROOT,
+        cwd=tmp_path,
         env=env,
         text=True,
         capture_output=True,
