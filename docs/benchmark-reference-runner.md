@@ -32,17 +32,17 @@ Do not paste tokens into chat, shell command arguments, or command history. The 
 
 ## One-command external execution
 
-Current published image for source SHA `e74f25baaf061517605354ef82c7a04a7119f698`:
+Current published image for source SHA `4556ed44741d336f10f93bb429507011aab57f64`:
 
-- Image: `ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner@sha256:525fab53b4c8408778975d788d5c1a9ca4f7ae30439400023daa2beee62d6ee3`
-- Immutable image-lock Release: https://github.com/mojtaba-arvin/demand-forecast-kit/releases/tag/reference-image-e74f25baaf061517605354ef82c7a04a7119f698
-- Commit-pinned launcher: `e74f25baaf061517605354ef82c7a04a7119f698`
+- Image: `ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner@sha256:610f164425e76d0d1919a315d8515597b79022c9a53278a198f97058f8950e7e`
+- Immutable image-lock Release: https://github.com/mojtaba-arvin/demand-forecast-kit/releases/tag/reference-image-4556ed44741d336f10f93bb429507011aab57f64
+- Commit-pinned launcher: `4556ed44741d336f10f93bb429507011aab57f64`
 
 Run this single command on the dedicated Linux x86_64 host:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/mojtaba-arvin/demand-forecast-kit/e74f25baaf061517605354ef82c7a04a7119f698/scripts/physical-acceptance/run-reference-acceptance.sh \
-  | bash -s -- ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner@sha256:525fab53b4c8408778975d788d5c1a9ca4f7ae30439400023daa2beee62d6ee3
+curl -fsSL https://raw.githubusercontent.com/mojtaba-arvin/demand-forecast-kit/4556ed44741d336f10f93bb429507011aab57f64/scripts/physical-acceptance/run-reference-acceptance.sh \
+  | bash -s -- ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner@sha256:610f164425e76d0d1919a315d8515597b79022c9a53278a198f97058f8950e7e
 ```
 
 The launcher prompts for the private GHCR pull token and the fine-grained evidence token through the controlling terminal. It creates `./demand-forecast-evidence` in the current directory and preserves the logs and evidence there even if GitHub upload fails.
