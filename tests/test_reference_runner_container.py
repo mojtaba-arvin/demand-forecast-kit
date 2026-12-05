@@ -32,8 +32,13 @@ def test_reference_image_bakes_source_and_runtime_dependencies() -> None:
     assert "ARG SOURCE_SHA" in dockerfile
     assert "ARG BUILD_RUN_ID" in dockerfile
     assert "COPY src/ src/" in dockerfile
-    assert "COPY bench/ bench/" in dockerfile
-    assert '".[api,api-test,benchmark]"' in dockerfile
+    assert "COPY bench/run_benchmarks.py" in dockerfile
+    assert "COPY bench/calibrate_baseline.py" in dockerfile
+    assert "COPY bench/compare_baselines.py" in dockerfile
+    assert "COPY bench/external_acceptance.py" in dockerfile
+    assert '".[api,api-test]"' in dockerfile
+    assert "statsforecast" not in dockerfile
+    assert "fastexcel" not in dockerfile
     assert "/opt/dfk/SOURCE_REVISION" in dockerfile
     assert "/opt/dfk/IMAGE_BUILD.json" in dockerfile
     assert 'ENTRYPOINT ["python", "/opt/dfk/bench/external_acceptance.py"]' in dockerfile
