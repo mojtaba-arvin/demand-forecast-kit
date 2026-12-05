@@ -68,6 +68,9 @@ def test_launcher_accepts_only_immutable_digest_and_propagates_success(tmp_path:
     assert f"pull --platform linux/amd64 {IMAGE_REF}" in log
     assert "run --rm --init --platform linux/amd64" in log
     assert "--user" in log
+    assert "--read-only" in log
+    assert "--cap-drop ALL" in log
+    assert "--security-opt no-new-privileges" in log
     assert "/work/evidence" in log
     assert "GH_TOKEN" in log
     assert "ghcr-secret-not-for-argv" not in log
