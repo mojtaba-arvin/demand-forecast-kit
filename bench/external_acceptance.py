@@ -11,6 +11,7 @@ import signal
 import subprocess
 import sys
 import tarfile
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -29,10 +30,16 @@ TIMEOUT_SECONDS = int(os.environ.get("BENCHMARK_TIMEOUT_SECONDS", "86400"))
 REPEATS = int(os.environ.get("BENCHMARK_REPEATS", "5"))
 RUN_COUNT = 10
 STOP_REQUESTED = False
+ACTIVE_PROCESS: subprocess.Popen[str] | None = None
+LOG_PATH: Path | None = None
 
 
 def log(message: str) -> None:
-    print(f"[{datetime.now(UTC).isoformat()}] {message}", flush=True)
+    line = f"[{datetime.now(UTC).isoformat()}] {message}"
+    print(line, flush=True)
+    if LOG_PATH is not None:
+        with LOG_PATH.open("a", encoding="utf-8") as stream:
+            stream.write(line + "\\n")
 
 
 def request_json(url: str, token: str, method: str = "GET", payload: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -141,8 +148,9 @@ def run_one(index: int, batch_id: str, run_id: str, output: Path, log_path: Path
     ]
     log(f"RUN {index}/{RUN_COUNT} starting; external_run_id={run_id}")
     started = time.monotonic()
+    global ACTIVE_PROCESS
     with log_path.open("w", encoding="utf-8") as log_file:
-        log_file.write("COMMAND: python bench/run_benchmarks.py --profile full --repeats [configured]\n")
+        log_file.write("COMMAND: python bench/run_benchmarks.py --profile full --repeats [configured]\\n")
         log_file.flush()
         process = subprocess.Popen(
             command,
@@ -153,20 +161,34 @@ def run_one(index: int, batch_id: str, run_id: str, output: Path, log_path: Path
             text=True,
             bufsize=1,
         )
-        try:
+        ACTIVE_PROCESS = process
+
+        def stream_output() -> None:
             assert process.stdout is not None
             for line in process.stdout:
                 log_file.write(line)
                 log_file.flush()
                 print(f"[run {index:02d}] {line}", end="", flush=True)
-                if time.monotonic() - started > TIMEOUT_SECONDS:
-                    process.terminate()
-                    raise TimeoutError(f"run {index} exceeded timeout")
-            code = process.wait(timeout=30)
-        except BaseException:
-            process.kill()
-            process.wait()
-            raise
+
+        stream = threading.Thread(target=stream_output, daemon=True)
+        stream.start()
+        try:
+            code = process.wait(timeout=TIMEOUT_SECONDS)
+        except subprocess.TimeoutExpired as exc:
+            process.terminate()
+            try:
+                process.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+            raise TimeoutError(f"run {index} exceeded {TIMEOUT_SECONDS} seconds") from exc
+        finally:
+            ACTIVE_PROCESS = None
+            stream.join(timeout=30)
+            if process.stdout is not None:
+                process.stdout.close()
+    if STOP_REQUESTED:
+        raise InterruptedError("external batch interrupted")
     if code != 0:
         raise RuntimeError(f"benchmark process {index} returned exit code {code}")
     report = json.loads(output.read_text(encoding="utf-8"))
@@ -192,7 +214,9 @@ def run_one(index: int, batch_id: str, run_id: str, output: Path, log_path: Path
 def signal_handler(signum: int, _frame: Any) -> None:
     global STOP_REQUESTED
     STOP_REQUESTED = True
-    log(f"Received signal {signum}; batch will be marked incomplete.")
+    log(f"Received signal {signum}; terminating active benchmark and marking batch incomplete.")
+    if ACTIVE_PROCESS is not None and ACTIVE_PROCESS.poll() is None:
+        ACTIVE_PROCESS.terminate()
 
 
 def main() -> int:
@@ -225,8 +249,13 @@ def main() -> int:
     signal.signal(signal.SIGTERM, signal_handler)
     batch_id = uuid.uuid4().hex
     started = datetime.now(UTC)
+    image_build = json.loads((ROOT / "IMAGE_BUILD.json").read_text(encoding="utf-8"))
+    if image_build.get("source_sha") != SOURCE_SHA or image_build.get("build_run_id") in (None, ""):
+        raise RuntimeError("embedded image build provenance is missing or does not match the source SHA")
     root = EVIDENCE_ROOT / batch_id
     root.mkdir(parents=True, exist_ok=False)
+    global LOG_PATH
+    LOG_PATH = root / "batch.log"
     (root / "runs").mkdir()
     (root / "logs").mkdir()
     tag = ""
@@ -259,6 +288,7 @@ def main() -> int:
             "batch_id": batch_id,
             "source_sha": SOURCE_SHA,
             "image_ref": image_ref,
+            "image_build": image_build,
             "host": {
                 "os": os.environ.get("HOST_OS"),
                 "kernel": platform.release(),
@@ -281,6 +311,7 @@ def main() -> int:
             "batch_id": batch_id,
             "source_sha": SOURCE_SHA,
             "image_ref": image_ref,
+            "image_build": image_build,
             "started_at": started.isoformat(),
             "completed_at": datetime.now(UTC).isoformat(),
             "completed_run_count": len(reports),
@@ -291,6 +322,7 @@ def main() -> int:
     summary_path.write_text(json.dumps(summary, sort_keys=True, indent=2) + "\n")
     manifest = {
         "schema_version": 1,
+        "image_build": image_build,
         "status": status,
         "source_sha": SOURCE_SHA,
         "image_ref": image_ref,
