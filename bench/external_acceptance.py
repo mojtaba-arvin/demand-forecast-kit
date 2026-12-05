@@ -111,6 +111,7 @@ def run_one(index: int, batch_id: str, run_id: str, output: Path, log_path: Path
     env.update(
         {
             "GITHUB_SHA": SOURCE_SHA,
+            "EXECUTION_MODE": "external-host",
             "GITHUB_RUN_ID": "",
             "GITHUB_RUN_ATTEMPT": "1",
             "GITHUB_WORKFLOW": "external-host-reference-batch",
