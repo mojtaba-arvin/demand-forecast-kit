@@ -13,7 +13,7 @@ The `Build, execute, and publish external acceptance image` workflow:
 5. Pulls the exact published image digest and executes the same image/entrypoint with one complete Full Profile run.
 6. Publishes `image-lock.json` in a source-SHA Release and downloads it again to verify byte-for-byte identity.
 
-The lock records the full source SHA, image digest, base image digest, platform, Dockerfile, and exact build workflow run URL. The external runner independently verifies the successful main-branch workflow run and downloads/checks the source-SHA image-lock before any full experiment starts. A mutable tag is never an accepted external-run input. CI runtime success and external-host acceptance are separate evidence classes.
+The lock records the full source SHA, image digest, base image digest, platform, Dockerfile, and exact build workflow run URL. The external runner independently verifies the successful main-branch workflow run and downloads/checks the source-SHA image-lock before any full experiment starts. A mutable tag is never an accepted external-run input. The external runner verifies that the embedded build run completed successfully on main for the exact source SHA, downloads the matching image-lock Release asset, and checks its image/base digests plus SBOM/provenance references before starting. CI runtime success and external-host acceptance are separate evidence classes.
 
 ## Host contract
 
