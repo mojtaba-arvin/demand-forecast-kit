@@ -35,6 +35,19 @@ def test_reference_runner_docker_context_includes_bench_sources() -> None:
     assert "bench" not in ignored
 
 
+def test_actions_runner_and_dependencies_are_baked_into_image() -> None:
+    dockerfile = (ROOT / "bench" / "reference-runner.Dockerfile").read_text(encoding="utf-8")
+    script = (ROOT / "bench" / "reference-runner-entrypoint.sh").read_text(encoding="utf-8")
+    assert "ARG ACTIONS_RUNNER_VERSION=2.338.2" in dockerfile
+    assert "actions-runner-linux-x64-${ACTIONS_RUNNER_VERSION}.tar.gz" in dockerfile
+    assert "/opt/actions-runner/bin/installdependencies.sh" in dockerfile
+    assert "chown -R runner:runner /opt/actions-runner" in dockerfile
+    assert "ACTIONS_RUNNER_VERSION" in script
+    assert "installdependencies.sh" not in script
+    assert "actions/runner/releases/latest" not in script
+    assert "RUNNER_URL" not in script
+
+
 def test_reference_batch_uses_ten_distinct_runs_and_does_not_leak_token() -> None:
     script = (ROOT / "bench" / "reference-runner-entrypoint.sh").read_text(encoding="utf-8")
     assert 'RUNS="${BENCHMARK_RUNS:-10}"' in script
@@ -54,3 +67,14 @@ def test_reference_workflow_attaches_unique_assets_to_release() -> None:
     assert "performance-run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.json" in workflow
     assert 'gh release upload "$RELEASE_TAG"' in workflow
     assert "performance-benchmarks-${{ github.ref }}-${{ github.run_id }}" in workflow
+
+
+def test_reference_runner_image_is_published_to_ghcr() -> None:
+    workflow = (ROOT / ".github" / "workflows" / "publish-reference-runner.yml").read_text(
+        encoding="utf-8"
+    )
+    assert "packages: write" in workflow
+    assert "ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner" in workflow
+    assert "docker buildx build" in workflow
+    assert "--push" in workflow
+    assert "--platform linux/amd64" in workflow
