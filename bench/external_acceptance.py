@@ -555,9 +555,15 @@ def main() -> int:
                 "PATCH",
                 {"draft": False, "prerelease": True},
             )
-            log(f"SUCCESS: external acceptance evidence published: https://github.com/{REPO}/releases/tag/{tag}")
+            log(
+                "SUCCESS: external acceptance evidence published: "
+                f"https://github.com/{REPO}/releases/tag/{tag}"
+            )
             return 0
-        log(f"INCOMPLETE: failure evidence retained in draft release https://github.com/{REPO}/releases/tag/{tag}")
+        log(
+            "INCOMPLETE: failure evidence retained in draft release "
+            f"https://github.com/{REPO}/releases/tag/{tag}"
+        )
         return 1
     except Exception as exc:
         log(f"EVIDENCE_PUBLICATION_FAILED: {type(exc).__name__}: {exc}")
