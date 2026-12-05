@@ -48,7 +48,8 @@ def test_external_image_does_not_require_docker_socket_or_runtime_installs() -> 
     assert "git clone" not in runner
     assert "docker pull" not in runner
     assert "run_benchmarks.py" in runner
-    assert "calibrate(reports, minimum_runs=10" in runner
+    assert "calibration_command = [" in runner
+    assert '"--minimum-runs"' in runner
     assert "SHA256SUMS" in runner
     assert "upload_asset" in runner
 
