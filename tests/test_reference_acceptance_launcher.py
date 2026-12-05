@@ -70,6 +70,7 @@ def _run_launcher(
     login_exit: int = 0,
     pull_exit: int = 24,
     pull_fail_count: int = 0,
+    pull_message: str = "simulated unexpected EOF",
 ) -> subprocess.CompletedProcess[str]:
     bindir, log = _mock_docker(tmp_path)
     env = os.environ.copy()
@@ -83,6 +84,7 @@ def _run_launcher(
             "MOCK_LOGIN_EXIT": str(login_exit),
             "MOCK_PULL_EXIT": str(pull_exit),
             "MOCK_PULL_FAIL_COUNT": str(pull_fail_count),
+            "MOCK_PULL_MESSAGE": pull_message,
         }
     )
     return subprocess.run(
@@ -232,7 +234,8 @@ def test_launcher_classifies_storage_exhaustion_and_preserves_pull_logs(tmp_path
         tmp_path,
         pull_exit=28,
         pull_fail_count=3,
+        pull_message="write /var/lib/docker/tmp: no space left on device",
     )
     assert result.returncode == 28
-    assert "PULL_DIAGNOSIS=interrupted_transfer" in result.stdout
+    assert "PULL_DIAGNOSIS=storage_exhaustion" in result.stdout
     assert "pull-attempt-3.log" in result.stdout
