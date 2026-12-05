@@ -181,6 +181,10 @@ def verify_image_build(token: str, image_build: dict[str, Any], image_ref: str) 
         size_report.get("source_sha") != SOURCE_SHA
         or size_report.get("image_ref") != image_ref
         or size_report.get("platform") != "linux/amd64"
+        or not isinstance(size_report.get("platform_manifest_digest"), str)
+        or not size_report["platform_manifest_digest"].startswith("sha256:")
+        or len(size_report["platform_manifest_digest"]) != 71
+        or size_report.get("platform_manifest_digest") != lock.get("platform_manifest_digest")
         or not isinstance(layers, list)
         or not layers
         or any(
