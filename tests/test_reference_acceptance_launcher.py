@@ -229,7 +229,6 @@ def test_launcher_rejects_empty_noninteractive_token_before_login(tmp_path: Path
     assert "login ghcr.io" not in log.read_text(encoding="utf-8")
 
 
-
 def test_launcher_classifies_storage_exhaustion_and_preserves_pull_logs(tmp_path: Path) -> None:
     result = _run_launcher(
         tmp_path,
