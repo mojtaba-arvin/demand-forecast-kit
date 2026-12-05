@@ -58,6 +58,8 @@ def test_reference_workflow_executes_exact_image_and_publishes_digest_lock() -> 
         encoding="utf-8"
     )
     assert "git rev-parse HEAD" in workflow
+    assert "org.opencontainers.image.revision" in workflow
+    assert "com.github.actions.run-id" in workflow
     assert "--ci-smoke" in workflow
     assert "--ci-validate" in workflow
     runner = (ROOT / "bench" / "external_acceptance.py").read_text(encoding="utf-8")
