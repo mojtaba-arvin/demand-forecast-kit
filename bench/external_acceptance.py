@@ -102,7 +102,11 @@ def verify_image_build(token: str, image_build: dict[str, Any], image_ref: str) 
         raise RuntimeError("source-SHA image-lock Release asset is missing or not uploaded")
     request = urllib.request.Request(
         lock_asset["browser_download_url"],
-        headers={"User-Agent": "demand-forecast-kit-external-acceptance"},
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/octet-stream",
+            "User-Agent": "demand-forecast-kit-external-acceptance",
+        },
     )
     with urllib.request.urlopen(request, timeout=60) as response:
         lock_bytes = response.read()
