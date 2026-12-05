@@ -152,7 +152,7 @@ jobs:
           docker run --rm --init --platform linux/amd64 \
             --env "GITHUB_SHA=$SOURCE_SHA" \
             --env "IMAGE_REF=$IMAGE_REF" \
-            "$IMAGE_REF" --ci-smoke
+            "$IMAGE_REF" --ci-validate
 
           jq -n \
             --arg schema "1" \
