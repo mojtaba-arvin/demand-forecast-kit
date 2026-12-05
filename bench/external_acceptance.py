@@ -32,6 +32,7 @@ RUN_COUNT = 10
 STOP_REQUESTED = False
 ACTIVE_PROCESS: subprocess.Popen[str] | None = None
 LOG_PATH: Path | None = None
+BATCH_DEADLINE = 0.0
 
 
 def log(message: str) -> None:
@@ -173,7 +174,10 @@ def run_one(index: int, batch_id: str, run_id: str, output: Path, log_path: Path
         stream = threading.Thread(target=stream_output, daemon=True)
         stream.start()
         try:
-            code = process.wait(timeout=TIMEOUT_SECONDS)
+            remaining = BATCH_DEADLINE - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError('external acceptance batch deadline elapsed')
+            code = process.wait(timeout=remaining)
         except subprocess.TimeoutExpired as exc:
             process.terminate()
             try:
@@ -238,8 +242,11 @@ def main() -> int:
     image_ref = os.environ.get("IMAGE_REF", "")
     if not token:
         raise RuntimeError("GH_TOKEN is required for evidence publication")
-    if not image_ref.startswith(IMAGE_NAME + "@sha256:") or len(image_ref.rsplit("sha256:", 1)[-1]) != 64:
+    digest = image_ref.rsplit("@sha256:", 1)[-1] if "@sha256:" in image_ref else ""
+    if not image_ref.startswith(IMAGE_NAME + "@sha256:") or len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest):
         raise RuntimeError("IMAGE_REF must be the exact immutable published image digest")
+    if platform.system() != "Linux" or platform.machine().lower() not in {"x86_64", "amd64"}:
+        raise RuntimeError("external acceptance supports native Linux x86_64 only")
     if REPEATS < 3:
         raise RuntimeError("BENCHMARK_REPEATS must be at least 3")
     if os.environ.get("GITHUB_SHA") not in (None, "", SOURCE_SHA):
@@ -249,6 +256,8 @@ def main() -> int:
     signal.signal(signal.SIGTERM, signal_handler)
     batch_id = uuid.uuid4().hex
     started = datetime.now(UTC)
+    global BATCH_DEADLINE
+    BATCH_DEADLINE = time.monotonic() + TIMEOUT_SECONDS
     image_build = json.loads((ROOT / "IMAGE_BUILD.json").read_text(encoding="utf-8"))
     if image_build.get("source_sha") != SOURCE_SHA or image_build.get("build_run_id") in (None, ""):
         raise RuntimeError("embedded image build provenance is missing or does not match the source SHA")
