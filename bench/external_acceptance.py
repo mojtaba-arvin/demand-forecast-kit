@@ -115,6 +115,7 @@ def create_release(token: str, batch_id: str) -> tuple[str, str]:
 
 def run_one(index: int, batch_id: str, run_id: str, output: Path, log_path: Path) -> dict[str, Any]:
     env = os.environ.copy()
+    env.pop("GH_TOKEN", None)
     env.update(
         {
             "GITHUB_SHA": SOURCE_SHA,
