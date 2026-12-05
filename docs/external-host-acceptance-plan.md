@@ -26,7 +26,7 @@
 - Lock, SBOM, and provenance are source-SHA GitHub Release assets.
 - Base image tag is resolved to an OCI digest by CI.
 - Launcher: scripts/physical-acceptance/run-reference-acceptance.sh, fetched from a reviewed commit-pinned raw URL.
-- Separate hidden credentials: classic GHCR read:packages token; fine-grained repository Contents:write token. Never paste tokens into chat.
+- Separate hidden credentials: classic GHCR read:packages token; fine-grained repository Actions:read + Contents:write token. Never paste tokens into chat.
 - Launcher uses docker login --password-stdin, validates digest, logs out, cleans variables, and preserves the parent shell. Docker environment variables are inspectable by privileged host users; use a trusted dedicated host.
 
 ## Runtime and evidence
