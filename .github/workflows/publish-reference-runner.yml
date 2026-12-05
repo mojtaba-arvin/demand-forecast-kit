@@ -1,0 +1,75 @@
+name: Publish reference runner image
+
+on:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "bench/reference-runner.Dockerfile"
+      - "bench/reference-runner-entrypoint.sh"
+      - "bench/reference-runner.Dockerfile.dockerignore"
+      - "bench/calibrate_baseline.py"
+      - "tests/test_reference_runner_container.py"
+      - ".github/workflows/publish-reference-runner.yml"
+  push:
+    branches: ["main"]
+    paths:
+      - "bench/reference-runner.Dockerfile"
+      - "bench/reference-runner-entrypoint.sh"
+      - "bench/reference-runner.Dockerfile.dockerignore"
+      - "bench/calibrate_baseline.py"
+      - "tests/test_reference_runner_container.py"
+      - ".github/workflows/publish-reference-runner.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: publish-reference-runner-image
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Verify and publish prebuilt reference runner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Build image or publish it to GHCR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE: ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner
+        run: |
+          set -Eeuo pipefail
+          docker buildx create --name reference-runner-builder --use
+
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            docker buildx build \
+              --platform linux/amd64 \
+              --file bench/reference-runner.Dockerfile \
+              --tag "$IMAGE:pr-$GITHUB_SHA" \
+              --load \
+              .
+            exit 0
+          fi
+
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "::error::Manual publication is allowed only from main."
+            exit 1
+          fi
+
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker buildx build \
+            --platform linux/amd64 \
+            --file bench/reference-runner.Dockerfile \
+            --tag "$IMAGE:sha-$GITHUB_SHA" \
+            --tag "$IMAGE:latest" \
+            --label "org.opencontainers.image.source=https://github.com/mojtaba-arvin/demand-forecast-kit" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --push \
+            .

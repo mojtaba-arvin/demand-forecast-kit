@@ -50,6 +50,8 @@ trap cleanup EXIT INT TERM
 [[ "$REPEATS" =~ ^[0-9]+$ ]] && (( REPEATS >= 3 )) || fail "BENCHMARK_REPEATS must be >= 3."
 [[ -S /var/run/docker.sock ]] || fail "Mount the dedicated Linux host Docker socket at /var/run/docker.sock."
 [[ "$(uname -m)" == "x86_64" ]] || fail "A physical Linux x86_64 host is required; emulation/ARM is not a reference runner."
+[[ -n "${ACTIONS_RUNNER_VERSION:-}" ]] || fail "The image must declare its baked-in ACTIONS_RUNNER_VERSION."
+[[ -x "${RUNNER_DIR}/config.sh" && -x "${RUNNER_DIR}/run.sh" ]] || fail "The Actions runner is missing from the image; rebuild the image before running."
 
 SOCKET_GID="$(stat -c '%g' /var/run/docker.sock)"
 if ! getent group "$SOCKET_GID" >/dev/null; then groupadd --gid "$SOCKET_GID" hostdocker; fi
@@ -73,17 +75,7 @@ RELEASE_JSON="$(api --request POST "${API}/releases" \
 RELEASE_ID="$(printf '%s' "$RELEASE_JSON" | jq -er '.id')"
 
 printf 'Frozen source SHA: %s\nBenchmark release: %s (draft)\n' "$SOURCE_SHA" "$TAG"
-
-RUNNER_RELEASE="$(curl --fail-with-body --silent --show-error \
-  https://api.github.com/repos/actions/runner/releases/latest)"
-RUNNER_TAG="$(printf '%s' "$RUNNER_RELEASE" | jq -er '.tag_name')"
-RUNNER_URL="$(printf '%s' "$RUNNER_RELEASE" | jq -er \
-  '[.assets[] | select(.name | test("^actions-runner-linux-x64-[0-9.]+\\.tar\\.gz$"))][0].browser_download_url')"
-curl --fail-with-body --location --silent --show-error "$RUNNER_URL" \
-  --output /tmp/actions-runner.tar.gz
-tar -xzf /tmp/actions-runner.tar.gz -C "$RUNNER_DIR"
-rm -f /tmp/actions-runner.tar.gz
-"${RUNNER_DIR}/bin/installdependencies.sh"
+printf 'Baked-in GitHub Actions runner version: %s\n' "$ACTIONS_RUNNER_VERSION"
 
 RUNNER_TOKEN="$(runner_registration_token)"
 runuser -u runner -- "${RUNNER_DIR}/config.sh" \
@@ -145,7 +137,7 @@ python3 /opt/dfk/bench/calibrate_baseline.py "${FILES[@]}" \
   --output "$ARTIFACT_DIR/calibrated-baseline.json"
 
 printf '%s' "$RUN_JSON" | jq --arg sha "$SOURCE_SHA" --arg tag "$TAG" \
-  --arg runner "$RUNNER_NAME" --arg runner_version "$RUNNER_TAG" \
+  --arg runner "$RUNNER_NAME" --arg runner_version "$ACTIONS_RUNNER_VERSION" \
   '{tag:$tag,source_sha:$sha,runner_name:$runner,runner_version:$runner_version,workflow_runs:[.[] | select(.headSha==$sha) | {databaseId,headSha,status,conclusion}]}' \
   > "$ARTIFACT_DIR/runner-batch-summary.json"
 
