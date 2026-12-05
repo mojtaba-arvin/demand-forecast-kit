@@ -389,7 +389,7 @@ def main() -> int:
                 sort_keys=True,
                 indent=2,
             )
-            + "\\n"
+            + "\n"
         )
         verification_asset = upload_asset(upload_url, token, verification_path)
         verified_assets = request_json(
