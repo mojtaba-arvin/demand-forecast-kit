@@ -1,6 +1,6 @@
 # External-host reference benchmark acceptance
 
-The reference benchmark image is a complete Linux/amd64 executable artifact. Its Python runtime, API/benchmark extras, transitive packages, project source, benchmark runner, and calibration code are installed or copied during the image build. Container startup does not install packages, download a runner, clone source, compile code, build another image, or contact a Docker socket.
+The reference benchmark image is a complete Linux/amd64 executable artifact. Its Python runtime, API and HTTP test-client dependencies, project source, and only the benchmark runner/calibration modules required by the external entrypoint are installed or copied during the image build. It deliberately does not install the general benchmark extra (StatsForecast/FastExcel and their transitive stack), because the external Full Profile currently exercises Polars, FastAPI, and httpx rather than those optional backends. Container startup does not install packages, download a runner, clone source, compile code, build another image, or contact a Docker socket.
 
 ## CI contract
 
@@ -8,10 +8,10 @@ The `Build, execute, and publish external acceptance image` workflow:
 
 1. Checks out and verifies the exact event SHA.
 2. Resolves `python:3.13-slim` to an OCI digest and builds against that immutable base.
-3. Builds the final image and executes its actual entrypoint with the real smoke benchmark before publication.
+3. Builds the final image and executes its actual entrypoint with the real smoke benchmark before publication; records the local uncompressed image size and per-layer Docker history for build diagnostics.
 4. On `main` only, publishes with BuildKit SBOM and SLSA provenance attestations.
 5. Pulls the exact published image digest and executes the same image/entrypoint with one complete Full Profile run.
-6. Publishes `image-lock.json` in a source-SHA Release and downloads it again to verify byte-for-byte identity.
+6. Measures the exact published platform manifest's compressed layer byte sizes (the registry transfer payload), publishes `image-size-report.json` beside `image-lock.json` in a source-SHA Release, and downloads both again to verify byte-for-byte identity.
 
 The lock records the full source SHA, image digest, base image digest, platform, Dockerfile, and exact build workflow run URL. The external runner independently verifies the successful main-branch workflow run and downloads/checks the source-SHA image-lock before any full experiment starts. A mutable tag is never an accepted external-run input. The external runner verifies that the embedded build run completed successfully on main for the exact source SHA, downloads the matching image-lock Release asset, and checks its image/base digests plus SBOM/provenance references before starting. CI runtime success and external-host acceptance are separate evidence classes.
 
@@ -75,3 +75,16 @@ The calibrator accepts external-host artifacts only when all ten execution IDs a
 A successful CI run proves the exact final image executes the smoke workload in GitHub Actions. A successful external run additionally proves the exact published digest was pulled and executed on a separate native Linux x86_64 host and that its raw evidence was uploaded and verified.
 
 Neither result establishes production SLOs, retailer demand accuracy, ERPNext live integration, or a regression threshold suitable for enforcement. Performance enforcement remains disabled until the calibrated baseline is reviewed.
+
+
+## Image size and registry transfer diagnostics
+
+The Dockerfile installs only the runtime dependencies exercised by the Full Profile runner: the project base dependency (Polars), the API extra, and the HTTP test-client extra. The separate `benchmark` extra is intentionally omitted from this external image because its StatsForecast/FastExcel dependency tree is not imported by the Full Profile benchmark path. The image copies only `__init__.py`, `run_benchmarks.py`, `calibrate_baseline.py`, `compare_baselines.py`, and `external_acceptance.py` from `bench/`; the Dockerfile-specific ignore file excludes the other benchmark utilities from the build context.
+
+The publication workflow emits two different size measurements:
+- `image_uncompressed_bytes` and `docker history` during the PR image build describe local image/layer sizes after extraction. They are useful for locating expensive Dockerfile instructions, but are **not** registry transfer sizes.
+- `image-size-report.json` records each compressed layer descriptor size from the exact published `linux/amd64` OCI manifest and their total. This is the closest direct measurement of the layer payload a clean host must download; manifest/config metadata and protocol overhead are not included.
+
+The external runner downloads the report from the same source-SHA Release, verifies its byte size and SHA-256 against `image-lock.json`, and checks that its source SHA, image digest, platform, layer list, and compressed-byte total are consistent. The report is diagnostic metadata, not external-host acceptance evidence.
+
+If a pull still fails, the launcher diagnostics should be correlated with a separate blob/CDN-path probe. A successful `https://ghcr.io/v2/` response does not prove that the redirected layer host resolves or transfers data correctly. Do not log bearer tokens, Authorization headers, or signed blob redirect URLs.
