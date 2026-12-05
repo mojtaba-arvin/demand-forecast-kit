@@ -236,6 +236,7 @@ def main() -> int:
     if len(sys.argv) > 1 and sys.argv[1] == "--ci-smoke":
         if os.environ.get("GITHUB_SHA") != SOURCE_SHA:
             raise RuntimeError("CI source SHA does not match the image's embedded source revision")
+        log("CI exact-image smoke starting.")
         report_path = EVIDENCE_ROOT / "ci-smoke.json"
         report_path.parent.mkdir(parents=True, exist_ok=True)
         from bench.run_benchmarks import run
