@@ -101,5 +101,6 @@ def test_private_image_lock_download_uses_authenticated_release_request() -> Non
     request_block = runner.split('lock_asset["browser_download_url"]', 1)[1].split(
         "with urllib.request.urlopen(request", 1
     )[0]
+    assert "urllib.request.Request(" in request_block
     assert '"Authorization": f"Bearer {token}"' in request_block
     assert '"Accept": "application/octet-stream"' in request_block
