@@ -170,7 +170,8 @@ def test_launcher_stops_after_three_pull_failures_and_cleans_credentials(tmp_pat
     assert log.count("pull --platform") == 3
     assert "run --rm" not in log
     assert "after 3 attempts" in result.stdout
-    assert "docker system df" in log
+    # The mock records argv after the docker executable, not the executable name.
+    assert "system df" in log
     assert "logout ghcr.io" in log
     config_line = next(line for line in log.splitlines() if line.startswith("DOCKER_CONFIG="))
     assert not Path(config_line.split("=", 1)[1]).exists()
