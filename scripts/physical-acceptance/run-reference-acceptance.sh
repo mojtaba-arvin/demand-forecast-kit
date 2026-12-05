@@ -78,6 +78,21 @@ if df -h "$DOCKER_ROOT_DIR"; then :; else log "Could not read Docker storage fil
 if df -i "$DOCKER_ROOT_DIR"; then :; else log "Could not read Docker storage filesystem inode usage."; fi
 log "Docker image/container storage usage before pull:"
 if docker system df; then :; else log "Docker storage usage query unavailable."; fi
+proxy_env_configured=false
+if [[ -n "${HTTP_PROXY:-}${HTTPS_PROXY:-}${ALL_PROXY:-}${http_proxy:-}${https_proxy:-}${all_proxy:-}" ]]; then
+  proxy_env_configured=true
+fi
+daemon_proxy_configured=false
+if docker info 2>/dev/null | grep -Eqi '^[[:space:]]+(HTTP Proxy|HTTPS Proxy):[[:space:]]*[^[:space:]]'; then
+  daemon_proxy_configured=true
+fi
+log "Network proxy presence: environment=$proxy_env_configured docker_daemon=$daemon_proxy_configured (proxy values are intentionally redacted)."
+if command -v getent >/dev/null 2>&1; then
+  registry_dns_addresses="$(getent ahosts ghcr.io 2>/dev/null | awk '{print $1}' | sort -u | head -n 8 | paste -sd, - || true)"
+  log "GHCR registry DNS addresses: ${registry_dns_addresses:-unresolved}"
+else
+  log "GHCR registry DNS lookup: getent unavailable; curl timing probe will report resolver outcome."
+fi
 log "Checking HTTPS reachability of the GHCR registry endpoint (HTTP 401 is expected without an anonymous registry token)."
 if registry_probe="$(curl --silent --show-error --output /dev/null --write-out 'http_status=%{http_code} dns=%{time_namelookup}s connect=%{time_connect}s tls=%{time_appconnect}s total=%{time_total}s' --connect-timeout 10 --max-time 25 https://ghcr.io/v2/ 2>&1)"; then
   log "GHCR endpoint probe: $registry_probe"
