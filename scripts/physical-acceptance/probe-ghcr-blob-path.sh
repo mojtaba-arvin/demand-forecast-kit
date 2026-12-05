@@ -148,7 +148,7 @@ for family in ipv4 ipv6; do
   [[ "$family" != "ipv6" ]] || family_flag="--ipv6"
   if blob_metrics="$(
     printf 'url = "%s"\n' "$BLOB_URL" |
-      curl --config - "$family_flag" --silent --show-error --location \
+      curl --config - "$family_flag" --silent --show-error --fail --location \
         --range 0-65535 --max-filesize 1048576 --limit-rate 65536 \
         --connect-timeout 8 --max-time 12 \
         --dump-header "$TMP_DIR/blob-$family.headers" --output /dev/null \
