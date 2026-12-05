@@ -223,11 +223,9 @@ jobs:
             --target "$SOURCE_SHA" \
             --title "Reference runner image $SOURCE_SHA" \
             --notes "Immutable external acceptance image. The exact digest was pulled and executed in CI before release. See image-lock.json for source/base identities and build provenance."
-          gh release view "$LOCK_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | select(.name=="image-lock.json") | [.name,.size,.state] | @tsv' > /tmp/asset-check.txt
-          grep -q           echo "Published and verified immutable image: $IMAGE_REF"
-image-lock.json\t' /tmp/asset-check.txt
-          grep -q           echo "Published and verified immutable image: $IMAGE_REF"
-image-size-report.json\t' /tmp/asset-check.txt
+          gh release view "$LOCK_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | select(.name=="image-lock.json" or .name=="image-size-report.json") | [.name,.size,.state] | @tsv' > /tmp/asset-check.txt
+          grep -q '^image-lock.json[[:space:]]' /tmp/asset-check.txt
+          grep -q '^image-size-report.json[[:space:]]' /tmp/asset-check.txt
           gh release download "$LOCK_TAG" --repo "$GITHUB_REPOSITORY" --pattern image-lock.json --dir /tmp/lock-verify
           gh release download "$LOCK_TAG" --repo "$GITHUB_REPOSITORY" --pattern image-size-report.json --dir /tmp/lock-verify
           cmp image-lock.json /tmp/lock-verify/image-lock.json
