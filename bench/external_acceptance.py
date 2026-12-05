@@ -42,7 +42,12 @@ def log(message: str) -> None:
             stream.write(line + "\n")
 
 
-def request_json(url: str, token: str, method: str = "GET", payload: dict[str, Any] | None = None) -> dict[str, Any]:
+def request_json(
+    url: str,
+    token: str,
+    method: str = "GET",
+    payload: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     data = json.dumps(payload).encode() if payload is not None else None
     request = urllib.request.Request(
         url,
@@ -152,7 +157,10 @@ def run_one(index: int, batch_id: str, run_id: str, output: Path, log_path: Path
     started = time.monotonic()
     global ACTIVE_PROCESS
     with log_path.open("w", encoding="utf-8") as log_file:
-        log_file.write("COMMAND: python bench/run_benchmarks.py --profile full --repeats [configured]\n")
+        log_file.write(
+            "COMMAND: python bench/run_benchmarks.py "
+            "--profile full --repeats [configured]\n"
+        )
         log_file.flush()
         process = subprocess.Popen(
             command,
@@ -244,7 +252,11 @@ def main() -> int:
     if not token:
         raise RuntimeError("GH_TOKEN is required for evidence publication")
     digest = image_ref.rsplit("@sha256:", 1)[-1] if "@sha256:" in image_ref else ""
-    if not image_ref.startswith(IMAGE_NAME + "@sha256:") or len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest):
+    if (
+        not image_ref.startswith(IMAGE_NAME + "@sha256:")
+        or len(digest) != 64
+        or any(ch not in "0123456789abcdef" for ch in digest)
+    ):
         raise RuntimeError("IMAGE_REF must be the exact immutable published image digest")
     if platform.system() != "Linux" or platform.machine().lower() not in {"x86_64", "amd64"}:
         raise RuntimeError("external acceptance supports native Linux x86_64 only")
@@ -260,7 +272,10 @@ def main() -> int:
     global BATCH_DEADLINE
     BATCH_DEADLINE = time.monotonic() + TIMEOUT_SECONDS
     image_build = json.loads((ROOT / "IMAGE_BUILD.json").read_text(encoding="utf-8"))
-    if image_build.get("source_sha") != SOURCE_SHA or image_build.get("build_run_id") in (None, ""):
+    if (
+        image_build.get("source_sha") != SOURCE_SHA
+        or image_build.get("build_run_id") in (None, "")
+    ):
         raise RuntimeError("embedded image build provenance is missing or does not match the source SHA")
     root = EVIDENCE_ROOT / batch_id
     root.mkdir(parents=True, exist_ok=False)
@@ -275,7 +290,11 @@ def main() -> int:
     reports: list[dict[str, Any]] = []
     try:
         log(f"External batch {batch_id}; source={SOURCE_SHA}; image={image_ref}")
-        log(f"Host: os={os.environ.get('HOST_OS')} arch={os.environ.get('HOST_ARCH')} docker={os.environ.get('DOCKER_VERSION')}")
+        log(
+            f"Host: os={os.environ.get('HOST_OS')} "
+            f"arch={os.environ.get('HOST_ARCH')} "
+            f"docker={os.environ.get('DOCKER_VERSION')}"
+        )
         tag, upload_url = create_release(token, batch_id)
         log(f"Created immutable draft evidence release: {tag}")
         for index in range(1, RUN_COUNT + 1):
@@ -344,15 +363,22 @@ def main() -> int:
     }
     for path in sorted(p for p in root.rglob("*") if p.is_file()):
         manifest["files"].append(
-            {"path": str(path.relative_to(root)), "size_bytes": path.stat().st_size, "sha256": sha256(path)}
+            {
+                "path": str(path.relative_to(root)),
+                "size_bytes": path.stat().st_size,
+                "sha256": sha256(path),
+            }
         )
     manifest_path = root / "manifest.json"
     manifest_path.write_text(json.dumps(manifest, sort_keys=True, indent=2) + "\n")
     sums_path = root / "SHA256SUMS"
-    sums_path.write_text(
-        "".join(f"{sha256(path)}  {path.relative_to(root)}\n" for path in sorted(p for p in root.rglob("*") if p.is_file() and p != sums_path)),
-        encoding="utf-8",
+    sum_lines = (
+        f"{sha256(path)}  {path.relative_to(root)}\n"
+        for path in sorted(
+            item for item in root.rglob("*") if item.is_file() and item != sums_path
+        )
     )
+    sums_path.write_text("".join(sum_lines), encoding="utf-8")
     archive = root.parent / f"external-acceptance-{batch_id}.tar.gz"
     with tarfile.open(archive, "w:gz") as bundle:
         bundle.add(root, arcname=f"external-acceptance-{batch_id}")
@@ -368,9 +394,18 @@ def main() -> int:
         uploaded = []
         for path in upload_paths:
             result = upload_asset(upload_url, token, path)
-            uploaded.append({"name": result["name"], "size": result["size"], "state": result["state"], "url": result["browser_download_url"]})
+            uploaded.append(
+                {
+                    "name": result["name"],
+                    "size": result["size"],
+                    "state": result["state"],
+                    "url": result["browser_download_url"],
+                }
+            )
             log(f"Uploaded evidence asset: {result['name']} ({result['size']} bytes)")
-        assets = request_json(f"https://api.github.com/repos/{REPO}/releases/tags/{tag}", token)["assets"]
+        assets = request_json(
+            f"https://api.github.com/repos/{REPO}/releases/tags/{tag}", token
+        )["assets"]
         for item in uploaded:
             match = next((asset for asset in assets if asset["name"] == item["name"]), None)
             if match is None or match["state"] != "uploaded" or match["size"] != item["size"]:
@@ -432,4 +467,4 @@ if __name__ == "__main__":
         raise SystemExit(main())
     except Exception as exc:
         log(f"FATAL: {type(exc).__name__}: {exc}")
-        raise SystemExit(1)
+        raise SystemExit(1) from exc
