@@ -319,9 +319,20 @@ def main() -> int:
         log("CI exact-digest Full Profile validation starting.")
         report_path = EVIDENCE_ROOT / "ci-full-profile.json"
         report_path.parent.mkdir(parents=True, exist_ok=True)
-        from bench.run_benchmarks import run
-
-        result = run("full", report_path, REPEATS)
+        full_command = [
+            sys.executable,
+            str(ROOT / "bench" / "run_benchmarks.py"),
+            "--profile",
+            "full",
+            "--repeats",
+            str(REPEATS),
+            "--output",
+            str(report_path),
+        ]
+        completed = subprocess.run(full_command, cwd=ROOT, check=False)
+        if completed.returncode != 0:
+            raise RuntimeError(f"CI Full Profile exited with {completed.returncode}")
+        result = json.loads(report_path.read_text(encoding="utf-8"))
         result["source_revision"] = SOURCE_SHA
         result["execution"]["mode"] = "ci-full-profile"
         report_path.write_text(json.dumps(result, sort_keys=True, indent=2) + "\n")
@@ -334,9 +345,20 @@ def main() -> int:
         log("CI exact-image smoke starting.")
         report_path = EVIDENCE_ROOT / "ci-smoke.json"
         report_path.parent.mkdir(parents=True, exist_ok=True)
-        from bench.run_benchmarks import run
-
-        result = run("smoke", report_path, 3)
+        smoke_command = [
+            sys.executable,
+            str(ROOT / "bench" / "run_benchmarks.py"),
+            "--profile",
+            "smoke",
+            "--repeats",
+            "3",
+            "--output",
+            str(report_path),
+        ]
+        completed = subprocess.run(smoke_command, cwd=ROOT, check=False)
+        if completed.returncode != 0:
+            raise RuntimeError(f"CI smoke benchmark exited with {completed.returncode}")
+        result = json.loads(report_path.read_text(encoding="utf-8"))
         result["source_revision"] = SOURCE_SHA
         result["execution"]["mode"] = "ci-smoke"
         report_path.write_text(json.dumps(result, sort_keys=True, indent=2) + "\n")
@@ -408,13 +430,29 @@ def main() -> int:
             output = root / "runs" / f"performance-run-{index:02d}-{run_id}.json"
             log_file = root / "logs" / f"run-{index:02d}.log"
             reports.append(run_one(index, batch_id, run_id, output, log_file))
-        from bench.calibrate_baseline import calibrate
-
-        baseline = calibrate(reports, minimum_runs=10, minimum_tolerance=0.05, sigma_multiplier=3.0)
+        baseline_path = root / "calibrated-baseline.json"
+        calibration_command = [
+            sys.executable,
+            str(ROOT / "bench" / "calibrate_baseline.py"),
+            *[str(path) for path in sorted((root / "runs").glob("*.json"))],
+            "--minimum-runs",
+            "10",
+            "--minimum-tolerance",
+            "0.05",
+            "--sigma-multiplier",
+            "3.0",
+            "--output",
+            str(baseline_path),
+        ]
+        calibration_env = os.environ.copy()
+        calibration_env.pop("GH_TOKEN", None)
+        completed = subprocess.run(calibration_command, cwd=ROOT, env=calibration_env, check=False)
+        if completed.returncode != 0:
+            raise RuntimeError(f"baseline calibration exited with {completed.returncode}")
+        baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
         baseline["source_revision"] = SOURCE_SHA
         baseline["external_batch_id"] = batch_id
         baseline["image_ref"] = image_ref
-        baseline_path = root / "calibrated-baseline.json"
         baseline_path.write_text(json.dumps(baseline, sort_keys=True, indent=2) + "\n")
         summary = {
             "status": "completed",
