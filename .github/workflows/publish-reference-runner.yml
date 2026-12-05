@@ -90,7 +90,7 @@ jobs:
           set -Eeuo pipefail
           docker run --rm --platform linux/amd64 --entrypoint /bin/sh "$IMAGE:ci-$SOURCE_SHA" -ec "
             test \"\$(cat /opt/dfk/SOURCE_REVISION)\" = '$SOURCE_SHA'
-            python -c 'import polars, fastapi, statsforecast, fastexcel; import demand_forecast_kit'
+            python -c 'import polars, fastapi, httpx, statsforecast, fastexcel; import demand_forecast_kit'
             test -x /opt/dfk/bench/external_acceptance.py
           "
           docker run --rm --init --platform linux/amd64 \
