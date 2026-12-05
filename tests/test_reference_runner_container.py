@@ -39,6 +39,7 @@ def test_reference_image_bakes_source_and_runtime_dependencies() -> None:
     assert '".[api,api-test]"' in dockerfile
     assert "statsforecast" not in dockerfile
     assert "fastexcel" not in dockerfile
+    assert "chown -R" not in dockerfile
     dockerignore = (ROOT / "bench" / "reference-runner.Dockerfile.dockerignore").read_text(encoding="utf-8")
     assert "bench/*" in dockerignore
     assert "!bench/run_benchmarks.py" in dockerignore
