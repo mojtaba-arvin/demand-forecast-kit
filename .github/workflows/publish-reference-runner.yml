@@ -62,9 +62,10 @@ jobs:
           }
           BASE_TAG="python:3.13-slim"
           docker pull --platform linux/amd64 "$BASE_TAG"
+          BASE_REPO="${BASE_TAG%%:*}"
           BASE_REF="$(docker image inspect "$BASE_TAG" --format '{{index .RepoDigests 0}}')"
           BASE_DIGEST="${BASE_REF##*@}"
-          [[ "$BASE_REF" == "$BASE_TAG@"* && "$BASE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]] || {
+          [[ "$BASE_REF" == "$BASE_REPO@"* && "$BASE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]] || {
             echo "::error::Could not resolve immutable Python base image digest"
             exit 1
           }
