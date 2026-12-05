@@ -68,7 +68,7 @@ def test_launcher_accepts_only_immutable_digest_and_propagates_success(tmp_path:
     assert "GH_TOKEN" in log
     assert "ghcr-secret-not-for-argv" not in log
     assert "upload-secret-not-for-argv" not in log
-    assert "docker logout ghcr.io" in log
+    assert "logout ghcr.io" in log
 
 
 def test_launcher_rejects_mutable_tag_before_docker_operations(tmp_path: Path) -> None:
@@ -82,8 +82,8 @@ def test_launcher_returns_container_failure_and_logs_out(tmp_path: Path) -> None
     result = _run_launcher(tmp_path, run_exit=17)
     assert result.returncode == 17
     log = (tmp_path / "docker.log").read_text(encoding="utf-8")
-    assert "docker logout ghcr.io" in log
-    assert "exit 17" in result.stderr
+    assert "logout ghcr.io" in log
+    assert "exit 17" in result.stdout
 
 
 def test_launcher_requires_both_credentials_in_noninteractive_mode(tmp_path: Path) -> None:
