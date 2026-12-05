@@ -40,6 +40,11 @@ if [[ -r /dev/tty ]]; then
 else
   [[ -n "${GHCR_TOKEN:-}" && -n "${GH_TOKEN:-}" ]] || fail "Non-interactive mode requires GHCR_TOKEN and GH_TOKEN to be securely injected."
 fi
+export GH_TOKEN
+HOST_OS="$(uname -s)"
+HOST_ARCH="$(uname -m)"
+DOCKER_VERSION="$(docker version --format '{{.Client.Version}}/{{.Server.Version}}' 2>/dev/null)"
+[[ -n "$DOCKER_VERSION" ]] || fail "Could not read Docker client/server versions."
 
 log "Authenticating to GHCR."
 printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username mojtaba-arvin --password-stdin
