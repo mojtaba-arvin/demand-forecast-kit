@@ -2,22 +2,31 @@
 
 Issue #31 is a measurement task, not a code-only task. Calibration requires ten independent Full Profile workflow runs on one stable Linux x86_64 self-hosted runner. GitHub-hosted and shared Bencher runners are not substitutes.
 
-## Recommended: one-shot Docker-hosted runner and Release publisher
+## Recommended: prebuilt Docker image and one-shot runner
 
 The repository provides `bench/reference-runner.Dockerfile` and
-`bench/reference-runner-entrypoint.sh`. The container registers a temporary
-repository runner, freezes the current source SHA in a new immutable tag,
-creates a draft GitHub Release, dispatches ten separate `workflow_dispatch`
-Full Profile runs, waits for all ten, downloads the ten run JSON assets,
-calibrates the variance-aware baseline, uploads the baseline and run summary,
-and publishes the Release as a prerelease. It unregisters the temporary runner
-on exit. A failed/incomplete batch leaves the Release as a draft.
+`bench/reference-runner-entrypoint.sh`. The image contains the pinned GitHub
+Actions runner, its system dependencies, Docker CLI, GitHub CLI, Python, and the
+benchmark calibrator. These are installed while the image is built and
+published by `.github/workflows/publish-reference-runner.yml`; the running
+container does not download or install packages.
+
+The image is published to:
+
+```text
+ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner:latest
+```
+
+The publish workflow also emits an immutable `sha-<commit>` tag. After the
+first successful publish, make the GitHub Container Registry package public
+once in the package settings if it was created private. The physical host can
+then pull it without a registry login.
 
 The host needs only Docker Engine and outbound HTTPS access. It does not need
 Python, Git, the GitHub Actions runner package, or a repository clone. The
 container uses the host Docker socket to build/run the isolated benchmark image;
-therefore use a dedicated Linux x86_64 host, not a shared or production server.
-Do not run unrelated workloads during the batch.
+therefore use a dedicated physical Linux x86_64 host, not a shared or production
+server. Do not run unrelated workloads during the batch.
 
 ### Token
 
@@ -32,33 +41,27 @@ The token is passed only to the orchestrator. It is explicitly removed from the
 environment inherited by the GitHub Actions runner process. Do not put it in
 the repository, issue comments, command history, or logs.
 
-### Build without cloning the repository
+### One command on the dedicated Linux x86_64 host
 
-Run on the dedicated Linux x86_64 host after the implementation has been merged
-to `main`:
-
-```bash
-docker build --platform linux/amd64 \
-  --file bench/reference-runner.Dockerfile \
-  --tag demand-forecast-reference-runner:local \
-  https://github.com/mojtaba-arvin/demand-forecast-kit.git#main
-```
-
-Export the token in the current shell (do not paste it into a committed file):
+This command pulls the already-built image and runs the ten-run batch. It does
+not clone the repository, build an image, or install dependencies on the host
+or after the image starts.
 
 ```bash
-read -s -p "GitHub fine-grained token: " GH_TOKEN
-printf '\\n'
-export GH_TOKEN
-docker run --rm --init \\
-  --name demand-forecast-reference-batch \
-  --platform linux/amd64 \
-  --volume /var/run/docker.sock:/var/run/docker.sock \
-  --env GH_TOKEN \
-  --env GITHUB_REPOSITORY=mojtaba-arvin/demand-forecast-kit \
-  --env BENCHMARK_SOURCE_REF=main \
-  demand-forecast-reference-runner:local
-unset GH_TOKEN
+(
+  set -euo pipefail
+  read -s -p "GitHub fine-grained token: " GH_TOKEN
+  printf '\\n'
+  docker pull ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner:latest
+  docker run --rm --init \\
+    --name demand-forecast-reference-batch \\
+    --platform linux/amd64 \\
+    --volume /var/run/docker.sock:/var/run/docker.sock \\
+    --env GH_TOKEN \\
+    --env GITHUB_REPOSITORY=mojtaba-arvin/demand-forecast-kit \\
+    --env BENCHMARK_SOURCE_REF=main \\
+    ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner:latest
+)
 ```
 
 The batch intentionally fixes the number of independent workflow runs at ten.
@@ -104,11 +107,11 @@ ten separate runs:
 
 ```bash
 for i in {1..10}; do
-  gh workflow run performance-benchmarks.yml \
-    --repo mojtaba-arvin/demand-forecast-kit \
-    --ref YOUR_IMMUTABLE_TAG \
-    -f profile=full -f repeats=5 \
-    -f runner_class=reference-self-hosted \
+  gh workflow run performance-benchmarks.yml \\
+    --repo mojtaba-arvin/demand-forecast-kit \\
+    --ref YOUR_IMMUTABLE_TAG \\
+    -f profile=full -f repeats=5 \\
+    -f runner_class=reference-self-hosted \\
     -f release_tag=YOUR_IMMUTABLE_TAG
 done
 ```
