@@ -97,9 +97,7 @@ def test_reference_runner_image_is_published_to_ghcr() -> None:
 
 def test_private_image_lock_download_uses_authenticated_release_request() -> None:
     runner = (ROOT / "bench" / "external_acceptance.py").read_text(encoding="utf-8")
-    verify_block = runner.split("def verify_image_build(", 1)[1].split(
-        "def upload_asset(", 1
-    )[0]
+    verify_block = runner.split("def verify_image_build(", 1)[1].split("def upload_asset(", 1)[0]
     assert 'lock_asset["browser_download_url"]' in verify_block
     assert '"Authorization": f"Bearer {token}"' in verify_block
     assert '"Accept": "application/octet-stream"' in verify_block
