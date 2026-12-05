@@ -47,6 +47,7 @@ else
 fi
 export GH_TOKEN
 HOST_OS="$(uname -s)"
+HOST_OS_RELEASE="$(sed -n 's/^PRETTY_NAME=//p' /etc/os-release | tr -d '"')"
 HOST_ARCH="$(uname -m)"
 DOCKER_VERSION="$(docker version --format '{{.Client.Version}}/{{.Server.Version}}' 2>/dev/null)"
 [[ -n "$DOCKER_VERSION" ]] || fail "Could not read Docker client/server versions."
@@ -73,6 +74,7 @@ docker run --rm --init --platform linux/amd64 \
   --env IMAGE_REF="$IMAGE_REF" \
   --env ACCEPTANCE_STARTED_AT="$(date -u '+%Y-%m-%dT%H:%M:%SZ')" \
   --env "HOST_OS=$HOST_OS" \
+  --env "HOST_OS_RELEASE=$HOST_OS_RELEASE" \
   --env "HOST_ARCH=$HOST_ARCH" \
   --env "DOCKER_VERSION=$DOCKER_VERSION" \
   "$IMAGE_REF"
