@@ -1,28 +1,37 @@
 # SPDX-FileCopyrightText: 2026 Mojtaba Arvin
 # SPDX-License-Identifier: MIT
-FROM ubuntu:24.04
+ARG PYTHON_BASE
+FROM ${PYTHON_BASE}
 
-ARG ACTIONS_RUNNER_VERSION=2.338.2
-ENV DEBIAN_FRONTEND=noninteractive \
-    ACTIONS_RUNNER_VERSION=${ACTIONS_RUNNER_VERSION}
+ARG SOURCE_SHA
+ARG PYTHON_BASE
+LABEL org.opencontainers.image.title="Demand Forecast Kit external benchmark runner" \
+      org.opencontainers.image.source="https://github.com/mojtaba-arvin/demand-forecast-kit" \
+      org.opencontainers.image.revision="${SOURCE_SHA}" \
+      org.opencontainers.image.base.name="${PYTHON_BASE}"
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates curl docker.io git gh jq libicu74 libkrb5-3 liblttng-ust1 \
-    libssl3t64 libunwind8 python3 python3-venv tar uidmap unzip \
-    && useradd --create-home --uid 10001 --shell /bin/bash runner \
-    && install -d -o runner -g runner /opt/actions-runner /opt/dfk/bench /opt/dfk/artifacts \
-    && curl --fail-with-body --location --silent --show-error \
-      "https://github.com/actions/runner/releases/download/v${ACTIONS_RUNNER_VERSION}/actions-runner-linux-x64-${ACTIONS_RUNNER_VERSION}.tar.gz" \
-      --output /tmp/actions-runner.tar.gz \
-    && tar -xzf /tmp/actions-runner.tar.gz -C /opt/actions-runner \
-    && rm -f /tmp/actions-runner.tar.gz \
-    && /opt/actions-runner/bin/installdependencies.sh \
-    && chown -R runner:runner /opt/actions-runner \
-    && rm -rf /var/lib/apt/lists/*
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PYTHONPATH=/opt/dfk
 
-COPY bench/ /opt/dfk/bench/
-COPY bench/reference-runner-entrypoint.sh /usr/local/bin/reference-runner-entrypoint
-RUN chmod 0755 /usr/local/bin/reference-runner-entrypoint
+RUN test -n "${SOURCE_SHA}" \
+    && printf '%s' "${SOURCE_SHA}" | grep -Eq '^[0-9a-f]{40}$' \
+    && useradd --create-home --uid 10001 --shell /usr/sbin/nologin runner \
+    && install -d -o runner -g runner /opt/dfk /work/evidence
 
 WORKDIR /opt/dfk
-ENTRYPOINT ["/usr/local/bin/reference-runner-entrypoint"]
+COPY pyproject.toml README.md LICENSE ./
+COPY src/ src/
+COPY bench/ bench/
+RUN python -m pip install --no-cache-dir --disable-pip-version-check ".[api,benchmark]" \
+    && python -c "import polars, fastapi, statsforecast, fastexcel; import demand_forecast_kit"
+
+RUN printf '%s\n' "${SOURCE_SHA}" > /opt/dfk/SOURCE_REVISION \
+    && chmod 0444 /opt/dfk/SOURCE_REVISION \
+    && chown -R runner:runner /opt/dfk /work
+
+USER runner
+WORKDIR /work
+ENTRYPOINT ["python", "/opt/dfk/bench/external_acceptance.py"]
