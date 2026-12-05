@@ -182,8 +182,8 @@ jobs:
               build_workflow: $workflow,
               build_run_id: $run_id,
               build_run_url: $run_url,
-              sbom: "BuildKit SBOM attestation attached to image digest",
-              provenance: "BuildKit SLSA provenance attached to image digest"
+              sbom: {format: "SPDX-JSON", attestation_type: "https://spdx.dev/Document", subject_digest: $digest},
+              provenance: {format: "SLSA", predicate_type: "https://slsa.dev/provenance/v1", subject_digest: $digest}
             }' > image-lock.json
 
           LOCK_TAG="reference-image-$SOURCE_SHA"
