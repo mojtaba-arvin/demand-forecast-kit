@@ -1,6 +1,15 @@
 name: Publish reference runner image
 
 on:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "bench/reference-runner.Dockerfile"
+      - "bench/reference-runner-entrypoint.sh"
+      - "bench/reference-runner.Dockerfile.dockerignore"
+      - "bench/calibrate_baseline.py"
+      - "tests/test_reference_runner_container.py"
+      - ".github/workflows/publish-reference-runner.yml"
   push:
     branches: ["main"]
     paths:
@@ -8,6 +17,7 @@ on:
       - "bench/reference-runner-entrypoint.sh"
       - "bench/reference-runner.Dockerfile.dockerignore"
       - "bench/calibrate_baseline.py"
+      - "tests/test_reference_runner_container.py"
       - ".github/workflows/publish-reference-runner.yml"
   workflow_dispatch:
 
@@ -21,7 +31,7 @@ concurrency:
 
 jobs:
   publish:
-    name: Build and publish prebuilt reference runner
+    name: Verify and publish prebuilt reference runner
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -30,18 +40,30 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Log in to GitHub Container Registry
+      - name: Build image or publish it to GHCR
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-
-      - name: Build and push immutable and moving tags
-        env:
           IMAGE: ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner
         run: |
           set -Eeuo pipefail
           docker buildx create --name reference-runner-builder --use
+
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            docker buildx build \
+              --platform linux/amd64 \
+              --file bench/reference-runner.Dockerfile \
+              --tag "$IMAGE:pr-$GITHUB_SHA" \
+              --load \
+              .
+            exit 0
+          fi
+
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "::error::Manual publication is allowed only from main."
+            exit 1
+          fi
+
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           docker buildx build \
             --platform linux/amd64 \
             --file bench/reference-runner.Dockerfile \
