@@ -348,31 +348,32 @@ def main() -> int:
     started = datetime.now(UTC)
     global BATCH_DEADLINE
     BATCH_DEADLINE = time.monotonic() + TIMEOUT_SECONDS
-    image_build = json.loads((ROOT / "IMAGE_BUILD.json").read_text(encoding="utf-8"))
-    if (
-        image_build.get("source_sha") != SOURCE_SHA
-        or image_build.get("build_run_id") in (None, "")
-    ):
-        raise RuntimeError(
-            "embedded image build provenance is missing or does not match the source SHA"
-        )
-    image_build["verified_build"] = verify_image_build(token, image_build, image_ref)
-    log(
-        "Verified image build and lock: "
-        f"{image_build['verified_build']['image_lock_release_url']}"
-    )
     root = EVIDENCE_ROOT / batch_id
     root.mkdir(parents=True, exist_ok=False)
     global LOG_PATH
     LOG_PATH = root / "batch.log"
     (root / "runs").mkdir()
     (root / "logs").mkdir()
+    image_build: dict[str, Any] = {}
     tag = ""
     upload_url = ""
     status = "incomplete"
     error: str | None = None
     reports: list[dict[str, Any]] = []
     try:
+        image_build = json.loads((ROOT / "IMAGE_BUILD.json").read_text(encoding="utf-8"))
+        if (
+            image_build.get("source_sha") != SOURCE_SHA
+            or image_build.get("build_run_id") in (None, "")
+        ):
+            raise RuntimeError(
+                "embedded image build provenance is missing or does not match the source SHA"
+            )
+        image_build["verified_build"] = verify_image_build(token, image_build, image_ref)
+        log(
+            "Verified image build and lock: "
+            f"{image_build['verified_build']['image_lock_release_url']}"
+        )
         log(f"External batch {batch_id}; source={SOURCE_SHA}; image={image_ref}")
         log(
             f"Host: os={os.environ.get('HOST_OS')} "
