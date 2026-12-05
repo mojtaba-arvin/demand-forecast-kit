@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Mojtaba Arvin
 # SPDX-License-Identifier: MIT
-ARG PYTHON_BASE
+ARG PYTHON_BASE=python:3.13-slim
 FROM ${PYTHON_BASE}
 
 ARG SOURCE_SHA
