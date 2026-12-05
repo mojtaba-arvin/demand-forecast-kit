@@ -157,18 +157,28 @@ jobs:
           echo "image_ref=$IMAGE_REF" >> "$GITHUB_OUTPUT"
           echo "image_digest=$DIGEST" >> "$GITHUB_OUTPUT"
 
-          docker buildx imagetools inspect --raw "$IMAGE_REF" > /tmp/image-manifest.json
+          docker buildx imagetools inspect --raw "$IMAGE_REF" > /tmp/image-index.json
+          if jq -e '(.layers | type == "array")' /tmp/image-index.json >/dev/null; then
+            cp /tmp/image-index.json /tmp/image-manifest.json
+            PLATFORM_MANIFEST_DIGEST="$DIGEST"
+          else
+            PLATFORM_MANIFEST_DIGEST="$(jq -er '[.manifests[] | select(.platform.os == "linux" and .platform.architecture == "amd64" and ((.platform.variant // "") == "")) | .digest] | if length == 1 then .[0] else error("expected exactly one linux/amd64 image manifest") end' /tmp/image-index.json)"
+            [[ "$PLATFORM_MANIFEST_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+            docker buildx imagetools inspect --raw "$IMAGE@$PLATFORM_MANIFEST_DIGEST" > /tmp/image-manifest.json
+          fi
           jq -e '.schemaVersion == 2 and (.layers | type == "array") and (.layers | length > 0)' /tmp/image-manifest.json >/dev/null
           jq -n \
             --arg source_sha "$SOURCE_SHA" \
             --arg image_ref "$IMAGE_REF" \
             --arg platform "linux/amd64" \
+            --arg platform_manifest_digest "$PLATFORM_MANIFEST_DIGEST" \
             --slurpfile manifest /tmp/image-manifest.json \
             '{
               schema_version: 1,
               source_sha: $source_sha,
               image_ref: $image_ref,
               platform: $platform,
+              platform_manifest_digest: $platform_manifest_digest,
               compressed_layer_bytes: ([$manifest[0].layers[].size] | add),
               layers: [$manifest[0].layers[] | {digest: .digest, media_type: .mediaType, compressed_bytes: .size}]
             }' > image-size-report.json
@@ -197,6 +207,7 @@ jobs:
             --arg dockerfile "bench/reference-runner.Dockerfile" \
             --arg image_size_report_sha256 "$(sha256sum image-size-report.json | cut -d' ' -f1)" \
             --arg compressed_layer_bytes "$(jq -r '.compressed_layer_bytes' image-size-report.json)" \
+            --arg platform_manifest_digest "$(jq -r '.platform_manifest_digest' image-size-report.json)" \
             '{
               schema_version: ($schema|tonumber),
               repository: $repository,
@@ -210,6 +221,7 @@ jobs:
               dockerfile: $dockerfile,
               image_size_report_sha256: $image_size_report_sha256,
               compressed_layer_bytes: ($compressed_layer_bytes|tonumber),
+              platform_manifest_digest: $platform_manifest_digest,
               build_workflow: $workflow,
               build_run_id: $run_id,
               build_run_url: $run_url,
