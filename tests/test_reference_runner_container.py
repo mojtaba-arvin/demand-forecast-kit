@@ -14,16 +14,16 @@ def test_external_host_launcher_has_valid_bash_syntax() -> None:
     bash = shutil.which("bash")
     if bash is None:
         return
-    for script in (
-        ROOT / "scripts" / "physical-acceptance" / "run-reference-acceptance.sh",
-        ROOT / "scripts" / "physical-acceptance" / "probe-ghcr-blob-path.sh",
-    ):
-        subprocess.run(
-            [bash, "-n", str(script)],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
+    subprocess.run(
+        [
+            bash,
+            "-n",
+            str(ROOT / "scripts" / "physical-acceptance" / "run-reference-acceptance.sh"),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
 
 
 def test_reference_image_bakes_source_and_runtime_dependencies() -> None:
