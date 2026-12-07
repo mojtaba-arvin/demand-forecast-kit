@@ -435,9 +435,12 @@ def qualify_backtest_history(
         if not item.qualified
     )
     limitations = (
-        "Qualification covers only this rolling-origin backtest configuration; it does not establish forecast quality.",
-        "Timestamp cadence, calendar meaning, timezone normalization, and demand units/semantics are not inferred.",
-        "Sales history alone does not qualify inventory, stockout, supplier lead-time, or empirical replenishment claims.",
+        "Qualification covers only this rolling-origin backtest configuration; "
+        "it does not establish forecast quality.",
+        "Timestamp cadence, calendar meaning, timezone normalization, "
+        "and demand units/semantics are not inferred.",
+        "Sales history alone does not qualify inventory, stockout, supplier lead-time, "
+        "or empirical replenishment claims.",
         "No source rows are imputed, clipped, dropped, or reinterpreted by qualification.",
     )
     return BacktestQualification(
