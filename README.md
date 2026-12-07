@@ -292,3 +292,8 @@ The core test suite does not require the optional StatsForecast extra. Its model
 ## License
 
 The repository currently contains an MIT license. The project brief leaves MIT versus Apache-2.0 open; that decision is recorded as unresolved in ADR 0001. Do not assume this README settles a future license change.
+
+
+## Data enablement roadmap
+
+This repository's BYOD, self-hosted data intake, qualification, provenance, and evaluation decisions are recorded in the [data enablement adoption roadmap](docs/data-enablement-roadmap.md). The shared architecture principles are maintained in [commands](https://github.com/mojtaba-arvin/commands/blob/main/docs/data-enablement-architecture.md); implementation remains repository-owned.
