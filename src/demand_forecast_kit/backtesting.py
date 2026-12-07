@@ -158,6 +158,70 @@ class SkippedSeries:
 
 
 @dataclass(frozen=True, slots=True)
+class SeriesBacktestQualification:
+    """Configured backtest readiness for one series; no observations are changed."""
+
+    series_id: str
+    observation_count: int
+    required_observations: int
+    fold_count: int
+
+    @property
+    def qualified(self) -> bool:
+        """Whether this series can supply at least one complete configured fold."""
+        return self.fold_count > 0
+
+
+@dataclass(frozen=True, slots=True)
+class BacktestQualification:
+    """Capability-scoped data qualification for one explicit backtest configuration."""
+
+    dataset_fingerprint: str
+    config: BacktestConfig
+    status: str
+    series: tuple[SeriesBacktestQualification, ...]
+    reasons: tuple[str, ...]
+    limitations: tuple[str, ...]
+    schema_version: int = 1
+
+    @property
+    def is_fully_qualified(self) -> bool:
+        """Whether every series can support the configured backtest."""
+        return self.status == "qualified"
+
+    def to_dict(self) -> dict[str, object]:
+        """Return deterministic, JSON-compatible qualification evidence."""
+        return {
+            "schema_version": self.schema_version,
+            "workflow": "rolling-origin-backtest",
+            "status": self.status,
+            "dataset_fingerprint": self.dataset_fingerprint,
+            "config": {
+                "initial_train_size": self.config.initial_train_size,
+                "horizon": self.config.horizon,
+                "step": self.config.step,
+                "season_length": self.config.season_length,
+                "max_train_size": self.config.max_train_size,
+                "quantile_levels": list(self.config.quantile_levels),
+                "coverage_levels": list(self.config.coverage_levels),
+                "seed": self.config.seed,
+            },
+            "series": [
+                {
+                    "series_id": item.series_id,
+                    "observation_count": item.observation_count,
+                    "required_observations": item.required_observations,
+                    "fold_count": item.fold_count,
+                    "status": "qualified" if item.qualified else "not_qualified",
+                }
+                for item in self.series
+            ],
+            "reasons": list(self.reasons),
+            "limitations": list(self.limitations),
+        }
+
+
+@dataclass(frozen=True, slots=True)
 class ModelSummary:
     """Macro-averaged metrics over a model's evaluated series and folds."""
 
@@ -322,6 +386,71 @@ def _fingerprint_history(history: pl.DataFrame) -> str:
         digest.update(row)
         digest.update(b"\n")
     return digest.hexdigest()
+
+
+def qualify_backtest_history(
+    history: pl.DataFrame | pl.LazyFrame,
+    config: BacktestConfig,
+) -> BacktestQualification:
+    """Assess history against one explicit rolling-origin backtest configuration.
+
+    Invalid canonical data fails closed. Valid data that is too short for some
+    or all series returns partial/not-qualified evidence rather than silently
+    dropping those series or applying a universal row-count threshold.
+    """
+    normalized = _normalized_history(history)
+    fingerprint = _fingerprint_history(normalized)
+    required_observations = config.initial_train_size + config.horizon
+    series_results: list[SeriesBacktestQualification] = []
+
+    for group in normalized.partition_by("series_id", maintain_order=True):
+        series_id = str(group.get_column("series_id")[0])
+        observation_count = group.height
+        folds = (
+            rolling_origin_splits(observation_count, config)
+            if observation_count >= required_observations
+            else ()
+        )
+        series_results.append(
+            SeriesBacktestQualification(
+                series_id=series_id,
+                observation_count=observation_count,
+                required_observations=required_observations,
+                fold_count=len(folds),
+            )
+        )
+
+    qualified_count = sum(item.qualified for item in series_results)
+    if qualified_count == len(series_results):
+        status = "qualified"
+    elif qualified_count:
+        status = "partially_qualified"
+    else:
+        status = "not_qualified"
+
+    reasons = tuple(
+        f"{item.series_id}: {item.observation_count} observations; "
+        f"{item.required_observations} required for the selected initial_train_size + horizon"
+        for item in series_results
+        if not item.qualified
+    )
+    limitations = (
+        "Qualification covers only this rolling-origin backtest configuration; "
+        "it does not establish forecast quality.",
+        "Timestamp cadence, calendar meaning, timezone normalization, "
+        "and demand units/semantics are not inferred.",
+        "Sales history alone does not qualify inventory, stockout, supplier lead-time, "
+        "or empirical replenishment claims.",
+        "No source rows are imputed, clipped, dropped, or reinterpreted by qualification.",
+    )
+    return BacktestQualification(
+        dataset_fingerprint=fingerprint,
+        config=config,
+        status=status,
+        series=tuple(series_results),
+        reasons=reasons,
+        limitations=limitations,
+    )
 
 
 def _coverage_bounds(

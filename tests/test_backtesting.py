@@ -7,6 +7,7 @@ import pytest
 
 from demand_forecast_kit.backtesting import (
     BacktestConfig,
+    qualify_backtest_history,
     rolling_origin_splits,
     run_backtest,
     write_evaluation_artifact,
@@ -264,3 +265,57 @@ def test_run_backtest_reports_undefined_metrics_for_zero_demand() -> None:
     assert all(item.mase is None and item.wql is None for item in report.evaluations)
     assert report.model_summaries[0].mean_mase is None
     assert report.model_summaries[0].mean_wql is None
+
+
+def test_qualify_backtest_history_is_configured_deterministic_and_fingerprinted() -> None:
+    history = make_history()
+    config = BacktestConfig(initial_train_size=4, horizon=2, step=2, season_length=2)
+
+    first = qualify_backtest_history(history, config)
+    second = qualify_backtest_history(history, config)
+    report = run_backtest(history, [MeanAdapter()], config)
+
+    assert first.status == "qualified"
+    assert first.is_fully_qualified
+    assert first.dataset_fingerprint == report.dataset_fingerprint
+    assert first.to_dict() == second.to_dict()
+    assert [item.fold_count for item in first.series] == [3, 3]
+    assert first.reasons == ()
+    assert "forecast quality" in first.limitations[0]
+
+
+def test_qualify_backtest_history_reports_partial_series_without_dropping_them() -> None:
+    history = make_history().filter(
+        (pl.col("series_id") == "sku-1") | (pl.col("timestamp") <= date(2024, 1, 5))
+    )
+    result = qualify_backtest_history(
+        history, BacktestConfig(initial_train_size=4, horizon=2, season_length=2)
+    )
+
+    assert result.status == "partially_qualified"
+    assert [item.qualified for item in result.series] == [True, False]
+    assert result.series[1].observation_count == 5
+    assert result.series[1].required_observations == 6
+    assert result.reasons == (
+        "sku-2: 5 observations; 6 required for the selected initial_train_size + horizon",
+    )
+
+
+def test_qualify_backtest_history_reports_not_qualified_for_selected_config() -> None:
+    history = make_history().filter(pl.col("timestamp") <= date(2024, 1, 5))
+    result = qualify_backtest_history(
+        history, BacktestConfig(initial_train_size=4, horizon=2, season_length=2)
+    )
+
+    assert result.status == "not_qualified"
+    assert not result.is_fully_qualified
+    assert all(item.fold_count == 0 for item in result.series)
+    assert len(result.reasons) == 2
+
+
+def test_qualify_backtest_history_fails_closed_for_invalid_history() -> None:
+    history = pl.concat([make_history(), make_history().head(1)])
+    with pytest.raises(ValueError, match="invalid history"):
+        qualify_backtest_history(
+            history, BacktestConfig(initial_train_size=4, horizon=2, season_length=2)
+        )
