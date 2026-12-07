@@ -296,7 +296,9 @@ def test_qualify_backtest_history_reports_partial_series_without_dropping_them()
     assert [item.qualified for item in result.series] == [True, False]
     assert result.series[1].observation_count == 5
     assert result.series[1].required_observations == 6
-    assert result.reasons == ("sku-2: 5 observations; 6 required for the selected initial_train_size + horizon",)
+    assert result.reasons == (
+        "sku-2: 5 observations; 6 required for the selected initial_train_size + horizon",
+    )
 
 
 def test_qualify_backtest_history_reports_not_qualified_for_selected_config() -> None:
