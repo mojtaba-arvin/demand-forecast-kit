@@ -17,6 +17,7 @@ from demand_forecast_kit.backtesting import (
 from demand_forecast_kit.contracts import QuantileForecast
 from demand_forecast_kit.models.seasonal_naive import SeasonalNaiveAdapter
 
+
 class MeanAdapter:
     model_id = "mean-reference"
     model_version = "test-1"
