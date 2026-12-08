@@ -43,6 +43,7 @@ class MeanAdapter:
         }
         return QuantileForecast(series_id, forecasts)
 
+
 def make_history() -> pl.DataFrame:
     rows: list[dict[str, object]] = []
     start = date(2024, 1, 1)
@@ -56,6 +57,7 @@ def make_history() -> pl.DataFrame:
                 }
             )
     return pl.DataFrame(rows)
+
 
 def test_rolling_origin_splits_are_chronological_and_sliding_when_limited() -> None:
     config = BacktestConfig(initial_train_size=4, horizon=2, step=2, season_length=2)
@@ -77,12 +79,14 @@ def test_rolling_origin_splits_are_chronological_and_sliding_when_limited() -> N
     )
     assert (sliding[-1].train_start, sliding[-1].train_end) == (3, 8)
 
+
 def test_rolling_origin_splits_reject_invalid_sizes() -> None:
     config = BacktestConfig(initial_train_size=4, horizon=2)
     with pytest.raises(ValueError, match="n_observations"):
         rolling_origin_splits(0, config)
     with pytest.raises(ValueError, match="not enough"):
         rolling_origin_splits(5, config)
+
 
 @pytest.mark.parametrize(
     ("kwargs", "message"),
@@ -108,6 +112,7 @@ def test_backtest_config_rejects_invalid_values(kwargs: dict[str, object], messa
     with pytest.raises(ValueError, match=message):
         BacktestConfig(**kwargs)  # type: ignore[arg-type]
 
+
 def test_run_backtest_uses_identical_causal_splits_for_multiple_models() -> None:
     history = make_history()
     mean_adapter = MeanAdapter()
@@ -129,6 +134,7 @@ def test_run_backtest_uses_identical_causal_splits_for_multiple_models() -> None
     assert len(mean_adapter.received_histories) == 6
     assert [len(values) for _, values in mean_adapter.received_histories] == [4, 6, 8, 4, 6, 8]
     assert mean_adapter.received_histories[0][1] == (10.0, 11.0, 12.0, 13.0)
+
 
 def test_run_backtest_is_reproducible_and_writes_a_digest_checked_artifact(
     tmp_path: Path,
@@ -183,6 +189,7 @@ def test_concurrent_evaluation_artifact_writers_publish_only_complete_reports(
     assert sha256(published).hexdigest() in {item.sha256 for item in metadata}
     assert not tuple(tmp_path.glob(".evaluation.json.*.tmp"))
 
+
 def test_run_backtest_reports_short_series_as_skipped() -> None:
     history = make_history().filter(
         (pl.col("series_id") == "sku-1") | (pl.col("timestamp") <= date(2024, 1, 5))
@@ -194,6 +201,7 @@ def test_run_backtest_reports_short_series_as_skipped() -> None:
     )
     assert len(report.skipped_series) == 1
     assert report.skipped_series[0].series_id == "sku-2"
+
 
 def test_run_backtest_rejects_invalid_history_and_adapters() -> None:
     config = BacktestConfig(initial_train_size=4, horizon=2, season_length=2)
@@ -210,6 +218,7 @@ def test_run_backtest_rejects_invalid_history_and_adapters() -> None:
     missing_columns = pl.DataFrame({"series_id": ["sku-1"]})
     with pytest.raises(ValueError, match="missing canonical columns"):
         run_backtest(missing_columns, [MeanAdapter()], config)
+
 
 def test_run_backtest_rejects_adapter_output_mismatch() -> None:
     class WrongSeriesAdapter(MeanAdapter):
@@ -259,6 +268,7 @@ def test_run_backtest_rejects_adapter_output_mismatch() -> None:
             BacktestConfig(initial_train_size=4, horizon=2, season_length=2),
         )
 
+
 def test_run_backtest_rejects_no_evaluable_series() -> None:
     too_short = make_history().filter(pl.col("timestamp") < date(2024, 1, 5))
     with pytest.raises(ValueError, match="no series"):
@@ -267,6 +277,7 @@ def test_run_backtest_rejects_no_evaluable_series() -> None:
             [MeanAdapter()],
             BacktestConfig(initial_train_size=4, horizon=2, season_length=2),
         )
+
 
 def test_run_backtest_reports_undefined_metrics_for_zero_demand() -> None:
     zero_history = make_history().with_columns(pl.lit(0.0).alias("demand"))
@@ -284,6 +295,7 @@ def test_run_backtest_reports_undefined_metrics_for_zero_demand() -> None:
     assert report.model_summaries[0].mean_mase is None
     assert report.model_summaries[0].mean_wql is None
 
+
 def test_qualify_backtest_history_is_configured_deterministic_and_fingerprinted() -> None:
     history = make_history()
     config = BacktestConfig(initial_train_size=4, horizon=2, step=2, season_length=2)
@@ -299,6 +311,7 @@ def test_qualify_backtest_history_is_configured_deterministic_and_fingerprinted(
     assert [item.fold_count for item in first.series] == [3, 3]
     assert first.reasons == ()
     assert "forecast quality" in first.limitations[0]
+
 
 def test_qualify_backtest_history_reports_partial_series_without_dropping_them() -> None:
     history = make_history().filter(
@@ -316,6 +329,7 @@ def test_qualify_backtest_history_reports_partial_series_without_dropping_them()
         "sku-2: 5 observations; 6 required for the selected initial_train_size + horizon",
     )
 
+
 def test_qualify_backtest_history_reports_not_qualified_for_selected_config() -> None:
     history = make_history().filter(pl.col("timestamp") <= date(2024, 1, 5))
     result = qualify_backtest_history(
@@ -326,6 +340,7 @@ def test_qualify_backtest_history_reports_not_qualified_for_selected_config() ->
     assert not result.is_fully_qualified
     assert all(item.fold_count == 0 for item in result.series)
     assert len(result.reasons) == 2
+
 
 def test_qualify_backtest_history_fails_closed_for_invalid_history() -> None:
     history = pl.concat([make_history(), make_history().head(1)])
