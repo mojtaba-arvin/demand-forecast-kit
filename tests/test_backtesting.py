@@ -1,4 +1,6 @@
 from collections.abc import Sequence
+from hashlib import sha256
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -159,6 +161,34 @@ def test_run_backtest_is_reproducible_and_writes_a_digest_checked_artifact(
     assert metadata.size_bytes == len(destination.read_bytes())
     assert len(metadata.sha256) == 64
     assert not destination.with_name(destination.name + ".tmp").exists()
+
+
+
+def test_concurrent_evaluation_artifact_writers_publish_only_complete_reports(
+    tmp_path: Path,
+) -> None:
+    config = BacktestConfig(initial_train_size=4, horizon=2, step=2, season_length=2)
+    history = make_history()
+    first = run_backtest(history, [MeanAdapter()], config)
+    second = run_backtest(
+        history.with_columns((pl.col("demand") + 100.0).alias("demand")),
+        [MeanAdapter()],
+        config,
+    )
+    destination = tmp_path / "evaluation.json"
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        metadata = tuple(
+            executor.map(
+                lambda report: write_evaluation_artifact(report, destination),
+                (first, second),
+            )
+        )
+
+    published = destination.read_bytes()
+    assert published in {first.to_json_bytes(), second.to_json_bytes()}
+    assert sha256(published).hexdigest() in {item.sha256 for item in metadata}
+    assert not tuple(tmp_path.glob(".evaluation.json.*.tmp"))
 
 
 def test_run_backtest_reports_short_series_as_skipped() -> None:
