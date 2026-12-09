@@ -239,6 +239,11 @@ def test_erpnext_paginates_invoice_and_purchase_order_headers() -> None:
                     "warehouse": "WH-1",
                 },
             ][offset : offset + 1]
+        elif doctype == "Item":
+            data = [
+                {"name": "SKU-1"},
+                {"name": "SKU-2"},
+            ][offset : offset + 1]
         else:
             raise AssertionError(doctype)
         return json.dumps({"data": data}).encode()
