@@ -39,7 +39,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: frappe/frappe_docker
-          ref: 99d7c7f11a953a08cdbaf43b72ebb7da807e1a88
+          ref: d2593e8384f725f615e70d0ba236112512c181bb
           path: .tmp/frappe_docker
           persist-credentials: false
 
