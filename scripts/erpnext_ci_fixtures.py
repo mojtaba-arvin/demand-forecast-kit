@@ -27,6 +27,10 @@ READ_ONLY_DOCTYPES = (
     "Purchase Order",
     "Purchase Order Item",
 )
+PARENT_DOCTYPES = {
+    "Sales Invoice Item": "Sales Invoice",
+    "Purchase Order Item": "Purchase Order",
+}
 STANDARD_COLUMNS = {
     "name",
     "owner",
@@ -92,7 +96,7 @@ def _create_read_only_user() -> dict[str, str]:
             ignore_permissions=True, ignore_mandatory=True
         )
 
-    for doctype in READ_ONLY_DOCTYPES:
+    for doctype in ("Bin", "Sales Invoice", "Purchase Order"):
         add_permission(doctype, ROLE, 0, "read")
 
     if frappe.db.exists("User", USER):
@@ -115,10 +119,12 @@ def _create_read_only_user() -> dict[str, str]:
         user.insert(ignore_permissions=True, ignore_mandatory=True)
 
     for doctype in READ_ONLY_DOCTYPES:
-        if not has_permission(doctype, "read", user=USER):
+        parent_doctype = PARENT_DOCTYPES.get(doctype)
+        permission_args = {"parent_doctype": parent_doctype} if parent_doctype else {}
+        if not has_permission(doctype, "read", user=USER, **permission_args):
             raise RuntimeError(f"read permission was not granted for {doctype}")
         for action in ("create", "write", "delete", "submit", "cancel", "amend"):
-            if has_permission(doctype, action, user=USER):
+            if has_permission(doctype, action, user=USER, **permission_args):
                 raise RuntimeError(f"unexpected {action} permission for {doctype}")
 
     return generate_keys(USER)
