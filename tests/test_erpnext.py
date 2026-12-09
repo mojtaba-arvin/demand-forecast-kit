@@ -1164,7 +1164,6 @@ def test_full_reconciliation_counts_raw_duplicate_child_rows_before_aggregation(
 def test_erpnext_full_snapshot_paginates_all_five_resources() -> None:
     resources = {
         "Item": [{"name": "SKU-1"}, {"name": "SKU-2"}, {"name": "SKU-3"}],
-        "Item": [{"name": "SKU-1"}, {"name": "SKU-2"}, {"name": "SKU-3"}],
         "Bin": [
             {
                 "item_code": f"SKU-{index}",
