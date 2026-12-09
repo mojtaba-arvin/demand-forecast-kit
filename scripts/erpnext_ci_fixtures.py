@@ -13,7 +13,7 @@ from frappe.core.doctype.user.user import generate_keys
 from frappe.permissions import add_permission, has_permission
 
 ROLE = "DFK Integration Read Only"
-USER = "dfk-ci-integration@example.invalid"
+USER = "dfk-ci-integration@example.com"
 WAREHOUSE = "DFK-CI-WH"
 ITEMS = ("DFK-CI-ITEM-1", "DFK-CI-ITEM-2")
 INVOICES = ("DFK-CI-SI-0001", "DFK-CI-SI-0002")
