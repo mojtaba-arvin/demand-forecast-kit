@@ -96,15 +96,16 @@ def _verify_permission_filtering(
     else:
         raise RuntimeError("permission-filtered empty resources were accepted as a valid snapshot")
 
-    probe_position = probe_store.inventory_position(TENANT, warehouse_id, item_ids[0])
-    if (
-        probe_position["as_of"] is not None
-        or any(
-            float(probe_position[field]) != 0
-            for field in ("on_hand", "reserved", "backorders", "confirmed_inbound")
-        )
+    probe_position = probe_store.inventory_position(
+        TENANT, warehouse_id, item_ids[0]
+    )
+    if probe_position["as_of"] is not None or any(
+        float(probe_position[field]) != 0
+        for field in ("on_hand", "reserved", "backorders", "confirmed_inbound")
     ):
-        raise RuntimeError("permission-filtered reconciliation mutated inventory before failing")
+        raise RuntimeError(
+            "permission-filtered reconciliation mutated inventory before failing"
+        )
     if probe_store.demand_history(TENANT, warehouse_id, item_ids[0]):
         raise RuntimeError("permission-filtered reconciliation mutated demand before failing")
     if probe_store.get_purchase_order(TENANT, f"erpnext:{order_ids[0]}") is not None:
