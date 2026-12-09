@@ -166,6 +166,21 @@ def test_child_table_resources_are_filtered_by_visible_item_permissions() -> Non
     assert requested == ["Sales Invoice Item", "Item"]
 
 
+def test_child_table_rows_without_item_code_are_dropped() -> None:
+    requested: list[str] = []
+
+    def transport(url, method, headers, body, timeout):
+        doctype = unquote(urlsplit(url).path.rsplit("/", 1)[-1])
+        requested.append(doctype)
+        if doctype == "Sales Invoice Item":
+            return json.dumps({"data": [{"item_code": "", "qty": 2}]}).encode()
+        raise AssertionError(f"unexpected ERPNext resource: {doctype}")
+
+    client = ERPNextClient("https://erp.example", "key", "secret", transport=transport)
+    assert client._all_resources("Sales Invoice Item", fields=["item_code", "qty"]) == []
+    assert requested == ["Sales Invoice Item"]
+
+
 def test_child_table_permission_lookup_fails_closed() -> None:
     def transport(url, method, headers, body, timeout):
         doctype = unquote(urlsplit(url).path.rsplit("/", 1)[-1])
@@ -1242,4 +1257,6 @@ def test_erpnext_full_snapshot_paginates_all_five_resources() -> None:
     assert len(orders) == 3
     assert [invoice["_source_line_count"] for invoice in invoices] == [1, 1, 1]
     assert [order["_source_line_count"] for order in orders] == [1, 1, 1]
-    assert requested_offsets == {doctype: [0, 2] for doctype in resources}
+    expected_offsets = {doctype: [0, 2] for doctype in resources}
+    expected_offsets["Item"] = [0, 2, 0, 2]
+    assert requested_offsets == expected_offsets
