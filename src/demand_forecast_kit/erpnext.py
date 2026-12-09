@@ -231,16 +231,18 @@ class ERPNextClient:
             )
             if not item_codes:
                 return []
-            visible_items = self._all_resources(
-                "Item",
-                fields=["name"],
-                filters=[["name", "in", item_codes]],
-            )
-            visible_codes = {
-                str(item.get("name", "")).strip()
-                for item in visible_items
-                if str(item.get("name", "")).strip()
-            }
+            visible_codes: set[str] = set()
+            for start in range(0, len(item_codes), 100):
+                visible_items = self._all_resources(
+                    "Item",
+                    fields=["name"],
+                    filters=[["name", "in", item_codes[start : start + 100]]],
+                )
+                visible_codes.update(
+                    str(item.get("name", "")).strip()
+                    for item in visible_items
+                    if str(item.get("name", "")).strip()
+                )
             records = [
                 record
                 for record in records
