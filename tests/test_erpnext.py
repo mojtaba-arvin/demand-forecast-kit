@@ -27,6 +27,11 @@ def test_erpnext_sync_imports_bin_stock_and_daily_sales(tmp_path) -> None:
         assert timeout == 7
         parsed = urlsplit(url)
         doctype = parsed.path.rsplit("/", 1)[-1]
+        query = parse_qs(parsed.query)
+        if doctype == "Sales Invoice Item":
+            assert query["parent"] == ["Sales Invoice"]
+        elif doctype == "Purchase Order Item":
+            assert query["parent"] == ["Purchase Order"]
         calls.append(doctype)
         if doctype == "Bin":
             data = [
