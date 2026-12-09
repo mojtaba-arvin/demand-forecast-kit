@@ -66,9 +66,7 @@ def _insert_row(
         **values,
     }
     if parent is not None:
-        parenttype = (
-            "Sales Invoice" if doctype == "Sales Invoice Item" else "Purchase Order"
-        )
+        parenttype = "Sales Invoice" if doctype == "Sales Invoice Item" else "Purchase Order"
         row.update(
             {
                 "parent": parent,
@@ -90,9 +88,9 @@ def _insert_row(
 
 def _create_read_only_user() -> dict[str, str]:
     if not frappe.db.exists("Role", ROLE):
-        frappe.get_doc(
-            {"doctype": "Role", "role_name": ROLE, "desk_access": 0}
-        ).insert(ignore_permissions=True, ignore_mandatory=True)
+        frappe.get_doc({"doctype": "Role", "role_name": ROLE, "desk_access": 0}).insert(
+            ignore_permissions=True, ignore_mandatory=True
+        )
 
     for doctype in READ_ONLY_DOCTYPES:
         add_permission(doctype, ROLE, 0, "read")
@@ -164,9 +162,7 @@ def _create_fixtures() -> dict[str, int]:
             parentfield="items",
         )
 
-    for index, (order, item) in enumerate(
-        zip(PURCHASE_ORDERS, ITEMS, strict=True), start=1
-    ):
+    for index, (order, item) in enumerate(zip(PURCHASE_ORDERS, ITEMS, strict=True), start=1):
         _insert_row(
             "Purchase Order",
             order,
@@ -194,17 +190,11 @@ def _create_fixtures() -> dict[str, int]:
         )
 
     frappe.db.commit()
-    submitted_invoices = frappe.get_all(
-        "Sales Invoice", filters={"docstatus": 1}, pluck="name"
-    )
-    submitted_orders = frappe.get_all(
-        "Purchase Order", filters={"docstatus": 1}, pluck="name"
-    )
+    submitted_invoices = frappe.get_all("Sales Invoice", filters={"docstatus": 1}, pluck="name")
+    submitted_orders = frappe.get_all("Purchase Order", filters={"docstatus": 1}, pluck="name")
     return {
         "Bin": frappe.db.count("Bin", {"warehouse": WAREHOUSE}),
-        "Sales Invoice": frappe.db.count(
-            "Sales Invoice", {"docstatus": ["in", [1, 2]]}
-        ),
+        "Sales Invoice": frappe.db.count("Sales Invoice", {"docstatus": ["in", [1, 2]]}),
         "Sales Invoice Item": (
             frappe.db.count(
                 "Sales Invoice Item",
@@ -213,9 +203,7 @@ def _create_fixtures() -> dict[str, int]:
             if submitted_invoices
             else 0
         ),
-        "Purchase Order": frappe.db.count(
-            "Purchase Order", {"docstatus": ["in", [1, 2]]}
-        ),
+        "Purchase Order": frappe.db.count("Purchase Order", {"docstatus": ["in", [1, 2]]}),
         "Purchase Order Item": (
             frappe.db.count(
                 "Purchase Order Item",
