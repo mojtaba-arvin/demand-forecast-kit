@@ -193,10 +193,10 @@ def test_erpnext_purchase_order_duplicate_lines_are_aggregated() -> None:
 
 def test_erpnext_paginates_invoice_and_purchase_order_headers() -> None:
     def transport(url, method, headers, body, timeout):
-        from urllib.parse import parse_qs, urlsplit
+        from urllib.parse import parse_qs, unquote, urlsplit
 
         parsed = urlsplit(url)
-        doctype = parsed.path.rsplit("/", 1)[-1]
+        doctype = unquote(parsed.path.rsplit("/", 1)[-1])
         offset = int(parse_qs(parsed.query)["limit_start"][0])
         if doctype == "Sales Invoice":
             data = [
@@ -242,7 +242,7 @@ def test_erpnext_paginates_invoice_and_purchase_order_headers() -> None:
 
 
 def test_erpnext_paginates_warehouse_and_bin_resources() -> None:
-    from urllib.parse import parse_qs, urlsplit
+    from urllib.parse import parse_qs, unquote, urlsplit
 
     resources = {
         "Warehouse": [
