@@ -175,6 +175,11 @@ def test_erpnext_purchase_order_duplicate_lines_are_aggregated() -> None:
                     "warehouse": "WH-1",
                 },
             ]
+        elif doctype == "Item":
+            data = [
+                {"name": "SKU-1"},
+                {"name": "SKU-2"},
+            ][offset : offset + 1]
         else:
             raise AssertionError(doctype)
         return json.dumps({"data": data}).encode()
