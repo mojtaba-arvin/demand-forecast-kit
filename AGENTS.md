@@ -25,3 +25,10 @@ Follow [the canonical commit message policy](docs/governance/commit-message-poli
 ## Commit identity
 
 Follow [COMMIT_IDENTITY.md](COMMIT_IDENTITY.md). Preserve external human authorship, use the verified maintainer identity only for maintainer-directed work, and never fabricate bot/AI identities or co-author trailers.
+
+## Portable engineering baseline
+
+- The [Engineering Baseline v1](.github/policies/engineering/v1/STANDARD.md) is a portable minimum for issue quality, PR evidence, traceability, architecture decisions, provenance, privacy, and licensing.
+- This baseline supplements, and never replaces or weakens, repository-specific governance, security, architecture, branch, CI, release, dataset, and holdout controls. Where requirements differ, preserve the stronger applicable target-local control and fail closed on unresolved conflicts.
+- The editable target-owned configuration is [`.github/engineering-policy.json`](.github/engineering-policy.json). Dataset readiness remains disabled and advisory; it is not an ordinary PR merge gate.
+- The source revision and exact managed-file Git blob IDs are pinned in [`SOURCE.lock.json`](.github/policies/engineering/v1/SOURCE.lock.json). Update managed files only through an explicit reviewed baseline upgrade; never silently overwrite repository-owned configuration or templates.
