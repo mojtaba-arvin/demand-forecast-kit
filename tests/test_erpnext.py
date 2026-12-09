@@ -497,6 +497,7 @@ def test_erpnext_purchase_order_source_timestamps_fence_stale_updates(tmp_path) 
 
 def test_erpnext_full_reconciliation_removes_hard_deleted_source_records(tmp_path) -> None:
     resources = {
+        "Item": [{"name": "SKU-1"}, {"name": "SKU-2"}, {"name": "SKU-3"}],
         "Bin": [
             {
                 "item_code": "SKU-1",
@@ -630,6 +631,7 @@ def test_erpnext_full_reconciliation_removes_hard_deleted_source_records(tmp_pat
 
 def test_erpnext_full_reconciliation_fetch_failure_does_not_apply_deletions(tmp_path) -> None:
     resources = {
+        "Item": [{"name": "SKU-1"}, {"name": "SKU-2"}, {"name": "SKU-3"}],
         "Bin": [
             {
                 "item_code": "SKU-1",
@@ -705,6 +707,7 @@ def test_erpnext_full_reconciliation_fetch_failure_does_not_apply_deletions(tmp_
 
 def test_erpnext_full_reconciliation_rejects_unexpected_empty_snapshot(tmp_path) -> None:
     resources = {
+        "Item": [{"name": "SKU-1"}, {"name": "SKU-2"}, {"name": "SKU-3"}],
         "Bin": [
             {
                 "item_code": "SKU-1",
@@ -752,6 +755,7 @@ def test_erpnext_full_reconciliation_aborts_if_snapshot_changes_between_reads(
     tmp_path,
 ) -> None:
     resources = {
+        "Item": [{"name": "SKU-1"}, {"name": "SKU-2"}, {"name": "SKU-3"}],
         "Bin": [
             {
                 "item_code": "SKU-1",
@@ -908,6 +912,7 @@ def test_full_reconciliation_rejects_stable_permission_limited_counts_before_mut
     tmp_path,
 ) -> None:
     resources = {
+        "Item": [{"name": "SKU-1"}, {"name": "SKU-2"}, {"name": "SKU-3"}],
         "Bin": [
             {
                 "item_code": "SKU-1",
@@ -1002,6 +1007,7 @@ def test_full_reconciliation_requires_ack_for_empty_child_resource_with_local_li
     tmp_path, empty_resource: str, empty_count_key: str
 ) -> None:
     resources = {
+        "Item": [{"name": "SKU-1"}, {"name": "SKU-2"}, {"name": "SKU-3"}],
         "Bin": [
             {
                 "item_code": "SKU-1",
@@ -1072,6 +1078,7 @@ def test_full_reconciliation_requires_ack_for_empty_child_resource_with_local_li
 
 def test_full_reconciliation_counts_raw_duplicate_child_rows_before_aggregation(tmp_path) -> None:
     resources = {
+        "Item": [{"name": "SKU-1"}, {"name": "SKU-2"}, {"name": "SKU-3"}],
         "Bin": [
             {
                 "item_code": "SKU-1",
@@ -1156,6 +1163,7 @@ def test_full_reconciliation_counts_raw_duplicate_child_rows_before_aggregation(
 
 def test_erpnext_full_snapshot_paginates_all_five_resources() -> None:
     resources = {
+        "Item": [{"name": "SKU-1"}, {"name": "SKU-2"}, {"name": "SKU-3"}],
         "Bin": [
             {
                 "item_code": f"SKU-{index}",
