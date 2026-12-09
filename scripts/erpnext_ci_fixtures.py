@@ -21,6 +21,7 @@ PURCHASE_ORDERS = ("DFK-CI-PO-0001", "DFK-CI-PO-0002")
 FIXTURE_PATH = Path("/tmp/dfk-erpnext-fixture.json")
 
 READ_ONLY_DOCTYPES = (
+    "Item",
     "Bin",
     "Sales Invoice",
     "Sales Invoice Item",
@@ -96,7 +97,7 @@ def _create_read_only_user() -> dict[str, str]:
             ignore_permissions=True, ignore_mandatory=True
         )
 
-    for doctype in ("Bin", "Sales Invoice", "Purchase Order"):
+    for doctype in ("Item", "Bin", "Sales Invoice", "Purchase Order"):
         add_permission(doctype, ROLE, 0, "read")
 
     if frappe.db.exists("User", USER):
