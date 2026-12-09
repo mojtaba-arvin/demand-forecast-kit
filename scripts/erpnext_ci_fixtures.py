@@ -1,12 +1,4 @@
-"""Create disposable, synthetic ERPNext fixtures for the GitHub Actions integration job.
-
-This module is copied into a throwaway Frappe container and invoked with:
-    bench --site frontend execute dfk_erpnext_ci_fixtures.setup
-
-It creates one dedicated read-only API user, a minimal five-DocType fixture, and a
-source-side manifest derived from MariaDB (not from the connector's REST responses).
-The API key/secret are written only to a mode-0600 file in the disposable container.
-"""
+"""Create disposable synthetic ERPNext fixtures for the GitHub Actions integration job."""
 
 from __future__ import annotations
 
@@ -22,9 +14,9 @@ from frappe.permissions import add_permission, has_permission
 ROLE = "DFK Integration Read Only"
 USER = "dfk-ci-integration@example.invalid"
 WAREHOUSE = "DFK-CI-WH"
-ITEM = "DFK-CI-ITEM"
-INVOICE = "DFK-CI-SI-0001"
-PURCHASE_ORDER = "DFK-CI-PO-0001"
+ITEMS = ("DFK-CI-ITEM-1", "DFK-CI-ITEM-2")
+INVOICES = ("DFK-CI-SI-0001", "DFK-CI-SI-0002")
+PURCHASE_ORDERS = ("DFK-CI-PO-0001", "DFK-CI-PO-0002")
 FIXTURE_PATH = Path("/tmp/dfk-erpnext-fixture.json")
 
 READ_ONLY_DOCTYPES = (
@@ -89,61 +81,69 @@ def _create_read_only_user() -> dict[str, str]:
 
 
 def _create_fixtures() -> dict[str, int]:
-    _insert_fixture(
-        "Bin",
-        "DFK-CI-BIN-0001",
-        {
-            "item_code": ITEM,
-            "warehouse": WAREHOUSE,
-            "actual_qty": 12,
-            "reserved_qty": 2,
-        },
-    )
+    for index, item in enumerate(ITEMS, start=1):
+        _insert_fixture(
+            "Bin",
+            f"DFK-CI-BIN-000{index}",
+            {
+                "item_code": item,
+                "warehouse": WAREHOUSE,
+                "actual_qty": 10 + index,
+                "reserved_qty": 1,
+            },
+        )
 
-    _insert_fixture(
-        "Sales Invoice",
-        INVOICE,
-        {
-            "customer": "DFK-CI-CUSTOMER",
-            "company": "DFK-CI-COMPANY",
-            "posting_date": "2026-12-01",
-            "items": [
-                {
-                    "item_code": ITEM,
-                    "qty": 3,
-                    "rate": 10,
-                    "warehouse": WAREHOUSE,
-                }
-            ],
-        },
-    )
-    frappe.db.sql("UPDATE `tabSales Invoice` SET docstatus = 1 WHERE name = %s", INVOICE)
+    for index, (invoice, item) in enumerate(zip(INVOICES, ITEMS, strict=True), start=1):
+        _insert_fixture(
+            "Sales Invoice",
+            invoice,
+            {
+                "customer": "DFK-CI-CUSTOMER",
+                "company": "DFK-CI-COMPANY",
+                "posting_date": f"2026-12-0{index}",
+                "items": [
+                    {
+                        "item_code": item,
+                        "qty": 2 + index,
+                        "rate": 10,
+                        "warehouse": WAREHOUSE,
+                    }
+                ],
+            },
+        )
+        frappe.db.sql(
+            "UPDATE `tabSales Invoice` SET docstatus = 1 WHERE name = %s",
+            invoice,
+        )
 
-    _insert_fixture(
-        "Purchase Order",
-        PURCHASE_ORDER,
-        {
-            "supplier": "DFK-CI-SUPPLIER",
-            "company": "DFK-CI-COMPANY",
-            "transaction_date": "2026-12-01",
-            "schedule_date": "2026-12-08",
-            "items": [
-                {
-                    "item_code": ITEM,
-                    "qty": 5,
-                    "received_qty": 2,
-                    "rate": 4,
-                    "warehouse": WAREHOUSE,
-                }
-            ],
-        },
-    )
-    frappe.db.sql(
-        "UPDATE `tabPurchase Order` SET docstatus = 1 WHERE name = %s",
-        PURCHASE_ORDER,
-    )
+    for index, (order, item) in enumerate(
+        zip(PURCHASE_ORDERS, ITEMS, strict=True), start=1
+    ):
+        _insert_fixture(
+            "Purchase Order",
+            order,
+            {
+                "supplier": "DFK-CI-SUPPLIER",
+                "company": "DFK-CI-COMPANY",
+                "transaction_date": f"2026-12-0{index}",
+                "schedule_date": f"2026-12-0{index + 7}",
+                "items": [
+                    {
+                        "item_code": item,
+                        "qty": 5 + index,
+                        "received_qty": 2,
+                        "rate": 4,
+                        "warehouse": WAREHOUSE,
+                    }
+                ],
+            },
+        )
+        frappe.db.sql(
+            "UPDATE `tabPurchase Order` SET docstatus = 1 WHERE name = %s",
+            order,
+        )
+
     frappe.db.commit()
-
     submitted_invoices = frappe.get_all(
         "Sales Invoice", filters={"docstatus": 1}, pluck="name"
     )
@@ -181,7 +181,7 @@ def setup() -> None:
     """Create fixtures and write the ephemeral integration credentials/manifest."""
     credentials = _create_read_only_user()
     expected_counts = _create_fixtures()
-    if any(count < 1 for count in expected_counts.values()):
+    if any(count < 2 for count in expected_counts.values()):
         raise RuntimeError(f"fixture manifest is incomplete: {expected_counts}")
 
     payload = {
