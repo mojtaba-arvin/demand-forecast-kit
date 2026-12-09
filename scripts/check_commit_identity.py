@@ -20,6 +20,8 @@ AUTOMATION = {
 }
 WEB_FLOW = "web-flow"
 WEB_FLOW_EMAIL = "noreply@github.com"
+GATEWAY_LOGIN = "mojtaba-repository-automation[bot]"
+GATEWAY_EMAIL = "365439602+mojtaba-repository-automation[bot]@users.noreply.github.com"
 BOT_MARKERS = re.compile(
     r"(?<![a-z0-9])(?:ai[ -]?agent|agent(?:[ -]?bot)?|assistant(?:[ -]?bot)?|"
     r"copilot|claude|cursor|windsurf|codex|chatgpt|gemini|"
@@ -35,6 +37,25 @@ def is_bot(name, email, login=None, account_type=None):
     if (account_type or "").lower() == "bot" or (login or "").lower().endswith("[bot]"):
         return True
     return bool(BOT_MARKERS.search(" ".join((name or "", email or "", login or ""))))
+
+
+def is_gateway_update_merge(pr, item, author, author_login, author_type):
+    """Recognize only Gateway's exact two-parent base-into-head merge commit."""
+    base = pr.get("base") or {}
+    head = pr.get("head") or {}
+    user = pr.get("user") or {}
+    commit = item.get("commit") or {}
+    return (
+        user.get("login") == MAINTAINER
+        and bool(base.get("ref"))
+        and bool(head.get("ref"))
+        and author_login == GATEWAY_LOGIN
+        and author_type == "Bot"
+        and author == (GATEWAY_LOGIN, GATEWAY_EMAIL)
+        and len(item.get("parents") or []) == 2
+        and (commit.get("message") or "").splitlines()[:1]
+        == ["Merge branch '{}' into {}".format(base["ref"], head["ref"])]
+    )
 
 
 def validate(pr, commits):
@@ -86,6 +107,9 @@ def validate(pr, commits):
                 re.IGNORECASE,
             )
         )
+        gateway_update_merge = is_gateway_update_merge(
+            pr, item, author, author_login, author_type
+        )
         automation_commit = bool(
             allow_automation
             and provenance_linked
@@ -98,17 +122,22 @@ def validate(pr, commits):
             and author[1].lower() == expected_email
             and committer[1].lower() == expected_email
         )
-        if is_bot(*author, author_login, author_type) and not automation_commit:
+        if is_bot(*author, author_login, author_type) and not (
+            automation_commit or gateway_update_merge
+        ):
             errors.append(f"{sha}: bot/agent author rejected: {author!r} login={author_login!r}")
 
         web_flow_committer = (
             committer_login == WEB_FLOW
             and committer[0].lower() in {"github", "web-flow"}
             and committer[1].lower() == WEB_FLOW_EMAIL
-            and not is_bot(*author, author_login, author_type)
+            and (
+                not is_bot(*author, author_login, author_type)
+                or gateway_update_merge
+            )
         )
         if is_bot(*committer, committer_login, committer_type) and not (
-            automation_commit or web_flow_committer
+            automation_commit or web_flow_committer or gateway_update_merge
         ):
             errors.append(
                 f"{sha}: bot/agent committer rejected: {committer!r} login={committer_login!r}"
@@ -261,6 +290,37 @@ def self_test():
     )
     expect(plain, [webflow], False)
     expect(plain, [item("web-flow", WEB_FLOW_EMAIL, WEB_FLOW, "Bot")], True)
+
+    gateway_pr = {
+        "body": "",
+        "labels": [],
+        "user": {"login": MAINTAINER},
+        "base": {"ref": "main"},
+        "head": {"ref": "feature/gateway-update"},
+    }
+    gateway_merge = item(
+        GATEWAY_LOGIN,
+        GATEWAY_EMAIL,
+        GATEWAY_LOGIN,
+        "Bot",
+        "Merge branch 'main' into feature/gateway-update",
+        cname="GitHub",
+        cemail=WEB_FLOW_EMAIL,
+        clogin=WEB_FLOW,
+        ctype="Bot",
+    )
+    gateway_merge["parents"] = [{"sha": "1"}, {"sha": "2"}]
+    expect(gateway_pr, [gateway_merge], False)
+    bad_gateway_merge = dict(gateway_merge)
+    bad_gateway_merge["parents"] = [{"sha": "1"}]
+    expect(gateway_pr, [bad_gateway_merge], True)
+    bad_gateway_merge = dict(gateway_merge)
+    bad_gateway_merge["commit"] = dict(gateway_merge["commit"])
+    bad_gateway_merge["commit"]["message"] = (
+        "Merge branch 'other' into feature/gateway-update"
+    )
+    expect(gateway_pr, [bad_gateway_merge], True)
+    expect(plain, [gateway_merge], True)
     expect(plain, [], True)
     print("PASS: commit identity policy self-tests")
 
