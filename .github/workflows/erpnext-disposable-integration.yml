@@ -1,0 +1,122 @@
+name: Disposable ERPNext integration
+
+on:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - ".github/workflows/erpnext-disposable-integration.yml"
+      - "scripts/erpnext_ci_fixtures.py"
+      - "scripts/verify_erpnext_ci.py"
+      - "src/demand_forecast_kit/erpnext.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: disposable-erpnext-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  erpnext-rest-integration:
+    name: Verify GET-only connector against disposable ERPNext v16
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - name: Check out demand-forecast-kit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Check out pinned Frappe Docker stack
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: frappe/frappe_docker
+          ref: 99d7c7f11a953a08cdbaf43b72ebb7da807e1a88
+          path: .tmp/frappe_docker
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+
+      - name: Install connector package
+        run: python -m pip install .
+
+      - name: Start isolated ERPNext services
+        run: |
+          set -Eeuo pipefail
+          docker compose --project-name dfk-erpnext \
+            --file .tmp/frappe_docker/pwd.yml \
+            up -d db redis-cache redis-queue configurator create-site backend frontend
+
+      - name: Wait for site creation and HTTP readiness
+        run: |
+          set -Eeuo pipefail
+          compose=(docker compose --project-name dfk-erpnext --file .tmp/frappe_docker/pwd.yml)
+          created=0
+          for attempt in $(seq 1 60); do
+            container="$("${compose[@]}" ps -aq create-site)"
+            if [[ -n "$container" ]]; then
+              state="$(docker inspect --format '{{.State.Status}}' "$container")"
+              if [[ "$state" == "exited" ]]; then
+                exit_code="$(docker inspect --format '{{.State.ExitCode}}' "$container")"
+                if [[ "$exit_code" != "0" ]]; then
+                  "${compose[@]}" logs create-site
+                  echo "::error::ERPNext site creation exited with code $exit_code"
+                  exit 1
+                fi
+                created=1
+                break
+              fi
+            fi
+            sleep 10
+          done
+          if [[ "$created" != "1" ]]; then
+            "${compose[@]}" ps -a
+            "${compose[@]}" logs create-site
+            echo "::error::ERPNext site creation timed out"
+            exit 1
+          fi
+
+          ready=0
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent --show-error --max-time 10 \
+              http://127.0.0.1:8080/api/method/ping >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 5
+          done
+          if [[ "$ready" != "1" ]]; then
+            "${compose[@]}" ps -a
+            "${compose[@]}" logs backend frontend
+            echo "::error::ERPNext HTTP API did not become ready"
+            exit 1
+          fi
+
+      - name: Create synthetic fixtures and a read-only API identity
+        run: |
+          set -Eeuo pipefail
+          compose=(docker compose --project-name dfk-erpnext --file .tmp/frappe_docker/pwd.yml)
+          "${compose[@]}" cp scripts/erpnext_ci_fixtures.py backend:/tmp/dfk_erpnext_ci_fixtures.py
+          "${compose[@]}" exec -T backend env PYTHONPATH=/tmp \
+            bench --site frontend execute dfk_erpnext_ci_fixtures.setup
+          mkdir -p .tmp/erpnext
+          "${compose[@]}" cp backend:/tmp/dfk-erpnext-fixture.json .tmp/erpnext/fixture.json
+          chmod 600 .tmp/erpnext/fixture.json
+
+      - name: Verify real REST reads, independent manifest, and two-pass reconciliation
+        run: |
+          python scripts/verify_erpnext_ci.py \
+            --url http://127.0.0.1:8080 \
+            --fixture-file .tmp/erpnext/fixture.json
+
+      - name: Tear down disposable ERPNext and erase credentials
+        if: always()
+        run: |
+          docker compose --project-name dfk-erpnext \
+            --file .tmp/frappe_docker/pwd.yml \
+            down --volumes --remove-orphans || true
+          rm -rf .tmp/erpnext
