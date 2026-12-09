@@ -162,6 +162,7 @@ class ERPNextClient:
         fields: list[str],
         filters: list[list[Any]] | None = None,
         limit_start: int = 0,
+        parent: str | None = None,
     ) -> list[dict[str, Any]]:
         query = {
             "fields": json.dumps(fields, separators=(",", ":")),
@@ -170,6 +171,8 @@ class ERPNextClient:
             "limit_page_length": str(self.page_size),
             "order_by": "modified asc, name asc",
         }
+        if parent is not None:
+            query["parent"] = parent
         url = urljoin(self.base_url, f"api/resource/{doctype}") + "?" + urlencode(query)
         headers = {
             "Authorization": self._authorization,
@@ -198,12 +201,15 @@ class ERPNextClient:
         *,
         fields: list[str],
         filters: list[list[Any]] | None = None,
+        parent: str | None = None,
     ) -> list[dict[str, Any]]:
         """Fetch every page using the configured bounded page size."""
         records: list[dict[str, Any]] = []
         offset = 0
         while True:
-            page = self._resource(doctype, fields=fields, filters=filters, limit_start=offset)
+            page = self._resource(
+                doctype, fields=fields, filters=filters, limit_start=offset, parent=parent
+            )
             records.extend(page)
             if len(page) < self.page_size:
                 return records
@@ -258,6 +264,7 @@ class ERPNextClient:
                     fields=["item_code", "qty", "parent", "warehouse"],
                     filters=[["parent", "in", batch], ["warehouse", "=", warehouse]],
                     limit_start=offset,
+                    parent="Sales Invoice",
                 )
                 for item in items:
                     item_code = str(item.get("item_code", "")).strip()
@@ -370,6 +377,7 @@ class ERPNextClient:
                 "Sales Invoice Item",
                 fields=["item_code", "qty", "parent", "warehouse"],
                 filters=[["parent", "in", batch], ["warehouse", "=", warehouse]],
+                parent="Sales Invoice",
             )
             for item in items:
                 invoice_id = str(item.get("parent", ""))
@@ -432,6 +440,7 @@ class ERPNextClient:
                 "Purchase Order Item",
                 fields=["item_code", "qty", "received_qty", "rate", "parent", "warehouse"],
                 filters=[["parent", "in", batch], ["warehouse", "=", warehouse]],
+                parent="Purchase Order",
             )
             for item in items:
                 order_id = str(item.get("parent", ""))
@@ -524,6 +533,7 @@ class ERPNextClient:
                     fields=["item_code", "qty", "received_qty", "rate", "parent", "warehouse"],
                     filters=[["parent", "in", batch], ["warehouse", "=", warehouse]],
                     limit_start=offset,
+                    parent="Purchase Order",
                 )
                 for item in items:
                     order_name = str(item.get("parent", ""))
