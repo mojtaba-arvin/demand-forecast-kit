@@ -242,7 +242,7 @@ def test_erpnext_paginates_invoice_and_purchase_order_headers() -> None:
 
 
 def test_erpnext_paginates_warehouse_and_bin_resources() -> None:
-    from urllib.parse import parse_qs, unquote, urlsplit
+    from urllib.parse import parse_qs, urlsplit
 
     resources = {
         "Warehouse": [
