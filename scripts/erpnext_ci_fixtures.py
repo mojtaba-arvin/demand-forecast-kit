@@ -66,10 +66,13 @@ def _insert_row(
         **values,
     }
     if parent is not None:
+        parenttype = (
+            "Sales Invoice" if doctype == "Sales Invoice Item" else "Purchase Order"
+        )
         row.update(
             {
                 "parent": parent,
-                "parenttype": "Sales Invoice" if doctype == "Sales Invoice Item" else "Purchase Order",
+                "parenttype": parenttype,
                 "parentfield": parentfield or "items",
             }
         )
