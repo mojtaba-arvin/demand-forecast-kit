@@ -70,7 +70,11 @@ def _verify_permission_filtering(
     if len(visible_invoices) != 2 or len(visible_orders) != 2:
         raise RuntimeError("filtered user should retain read access to parent documents")
     if filtered_bins or filtered_sales_items or filtered_purchase_items:
-        raise RuntimeError("Item User Permission did not filter linked source resources to empty")
+        raise RuntimeError(
+            "Item User Permission did not filter linked source resources to empty: "
+            f"bins={len(filtered_bins)} sales_items={len(filtered_sales_items)} "
+            f"purchase_items={len(filtered_purchase_items)}"
+        )
 
     probe_store = OperationalStore(store_path.with_name("permission-probe.sqlite"))
     probe_store.create_warehouse(TENANT, warehouse_id, "CI Warehouse", "ci")
