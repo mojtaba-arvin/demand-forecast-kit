@@ -213,8 +213,40 @@ class ERPNextClient:
             )
             records.extend(page)
             if len(page) < self.page_size:
-                return records
+                break
             offset += len(page)
+
+        # Frappe applies User Permission filters to Link fields on parent and
+        # stock records, but child-table REST resources can still expose rows
+        # whose item_code is not visible to the authenticated user. Re-check
+        # those Link targets through the permission-filtered Item resource and
+        # fail closed if that lookup is denied or malformed.
+        if doctype in {"Sales Invoice Item", "Purchase Order Item"} and records:
+            item_codes = sorted(
+                {
+                    str(record.get("item_code", "")).strip()
+                    for record in records
+                    if str(record.get("item_code", "")).strip()
+                }
+            )
+            if not item_codes:
+                return []
+            visible_items = self._all_resources(
+                "Item",
+                fields=["name"],
+                filters=[["name", "in", item_codes]],
+            )
+            visible_codes = {
+                str(item.get("name", "")).strip()
+                for item in visible_items
+                if str(item.get("name", "")).strip()
+            }
+            records = [
+                record
+                for record in records
+                if str(record.get("item_code", "")).strip() in visible_codes
+            ]
+        return records
 
     def list_warehouses(self) -> list[dict[str, Any]]:
         return self._all_resources(
@@ -258,26 +290,20 @@ class ERPNextClient:
         totals: dict[tuple[str, str], float] = {}
         for start in range(0, len(names), 100):
             batch = names[start : start + 100]
-            offset = 0
-            while True:
-                items = self._resource(
-                    "Sales Invoice Item",
-                    fields=["item_code", "qty", "parent", "warehouse"],
-                    filters=[["parent", "in", batch], ["warehouse", "=", warehouse]],
-                    limit_start=offset,
-                    parent="Sales Invoice",
-                )
-                for item in items:
-                    item_code = str(item.get("item_code", "")).strip()
-                    invoice = str(item.get("parent", ""))
-                    if item_code and invoice in dates:
-                        quantity = float(item.get("qty", 0))
-                        if quantity > 0:
-                            key = (item_code, dates[invoice])
-                            totals[key] = totals.get(key, 0.0) + quantity
-                if len(items) < self.page_size:
-                    break
-                offset += len(items)
+            items = self._all_resources(
+                "Sales Invoice Item",
+                fields=["item_code", "qty", "parent", "warehouse"],
+                filters=[["parent", "in", batch], ["warehouse", "=", warehouse]],
+                parent="Sales Invoice",
+            )
+            for item in items:
+                item_code = str(item.get("item_code", "")).strip()
+                invoice = str(item.get("parent", ""))
+                if item_code and invoice in dates:
+                    quantity = float(item.get("qty", 0))
+                    if quantity > 0:
+                        key = (item_code, dates[invoice])
+                        totals[key] = totals.get(key, 0.0) + quantity
         if not totals:
             return []
         active_skus = sorted({sku for sku, _day in totals})
