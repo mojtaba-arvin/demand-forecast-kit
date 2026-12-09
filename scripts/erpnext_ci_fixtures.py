@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -26,20 +27,62 @@ READ_ONLY_DOCTYPES = (
     "Purchase Order",
     "Purchase Order Item",
 )
+STANDARD_COLUMNS = {
+    "name",
+    "owner",
+    "creation",
+    "modified",
+    "modified_by",
+    "docstatus",
+    "idx",
+    "parent",
+    "parenttype",
+    "parentfield",
+}
 
 
-def _insert_fixture(doctype: str, name: str, values: dict[str, Any]) -> str:
+def _insert_row(
+    doctype: str,
+    name: str,
+    values: dict[str, Any],
+    *,
+    docstatus: int = 0,
+    parent: str | None = None,
+    parentfield: str | None = None,
+    idx: int = 1,
+) -> None:
+    """Insert a minimal row directly; do not invoke business-document workflows."""
     if frappe.db.exists(doctype, name):
-        return name
-    document = frappe.get_doc({"doctype": doctype, "name": name, **values})
-    document.flags.ignore_validate = True
-    document.insert(
-        ignore_permissions=True,
-        ignore_links=True,
-        ignore_mandatory=True,
-        set_name=name,
+        return
+    valid_columns = set(frappe.get_meta(doctype).get_valid_columns())
+    row: dict[str, Any] = {
+        "name": name,
+        "owner": "Administrator",
+        "creation": datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f"),
+        "modified": datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f"),
+        "modified_by": "Administrator",
+        "docstatus": docstatus,
+        "idx": idx,
+        **values,
+    }
+    if parent is not None:
+        row.update(
+            {
+                "parent": parent,
+                "parenttype": "Sales Invoice" if doctype == "Sales Invoice Item" else "Purchase Order",
+                "parentfield": parentfield or "items",
+            }
+        )
+    unknown = sorted(set(row) - valid_columns - STANDARD_COLUMNS)
+    if unknown:
+        raise RuntimeError(f"{doctype} fixture uses unsupported fields: {unknown}")
+    columns = list(row)
+    column_sql = ", ".join(f"`{column}`" for column in columns)
+    placeholders = ", ".join(["%s"] * len(columns))
+    frappe.db.sql(
+        f"INSERT INTO `tab{doctype}` ({column_sql}) VALUES ({placeholders})",
+        tuple(row[column] for column in columns),
     )
-    return document.name
 
 
 def _create_read_only_user() -> dict[str, str]:
@@ -53,7 +96,7 @@ def _create_read_only_user() -> dict[str, str]:
 
     if frappe.db.exists("User", USER):
         user = frappe.get_doc("User", USER)
-        user.roles = []
+        user.set("roles", [])
         user.append("roles", {"role": ROLE})
         user.save(ignore_permissions=True)
     else:
@@ -82,7 +125,7 @@ def _create_read_only_user() -> dict[str, str]:
 
 def _create_fixtures() -> dict[str, int]:
     for index, item in enumerate(ITEMS, start=1):
-        _insert_fixture(
+        _insert_row(
             "Bin",
             f"DFK-CI-BIN-000{index}",
             {
@@ -94,32 +137,34 @@ def _create_fixtures() -> dict[str, int]:
         )
 
     for index, (invoice, item) in enumerate(zip(INVOICES, ITEMS, strict=True), start=1):
-        _insert_fixture(
+        _insert_row(
             "Sales Invoice",
             invoice,
             {
                 "customer": "DFK-CI-CUSTOMER",
                 "company": "DFK-CI-COMPANY",
                 "posting_date": f"2026-12-0{index}",
-                "items": [
-                    {
-                        "item_code": item,
-                        "qty": 2 + index,
-                        "rate": 10,
-                        "warehouse": WAREHOUSE,
-                    }
-                ],
             },
+            docstatus=1,
         )
-        frappe.db.sql(
-            "UPDATE `tabSales Invoice` SET docstatus = 1 WHERE name = %s",
-            invoice,
+        _insert_row(
+            "Sales Invoice Item",
+            f"DFK-CI-SII-000{index}",
+            {
+                "item_code": item,
+                "qty": 2 + index,
+                "rate": 10,
+                "warehouse": WAREHOUSE,
+            },
+            docstatus=1,
+            parent=invoice,
+            parentfield="items",
         )
 
     for index, (order, item) in enumerate(
         zip(PURCHASE_ORDERS, ITEMS, strict=True), start=1
     ):
-        _insert_fixture(
+        _insert_row(
             "Purchase Order",
             order,
             {
@@ -127,20 +172,22 @@ def _create_fixtures() -> dict[str, int]:
                 "company": "DFK-CI-COMPANY",
                 "transaction_date": f"2026-12-0{index}",
                 "schedule_date": f"2026-12-0{index + 7}",
-                "items": [
-                    {
-                        "item_code": item,
-                        "qty": 5 + index,
-                        "received_qty": 2,
-                        "rate": 4,
-                        "warehouse": WAREHOUSE,
-                    }
-                ],
             },
+            docstatus=1,
         )
-        frappe.db.sql(
-            "UPDATE `tabPurchase Order` SET docstatus = 1 WHERE name = %s",
-            order,
+        _insert_row(
+            "Purchase Order Item",
+            f"DFK-CI-POI-000{index}",
+            {
+                "item_code": item,
+                "qty": 5 + index,
+                "received_qty": 2,
+                "rate": 4,
+                "warehouse": WAREHOUSE,
+            },
+            docstatus=1,
+            parent=order,
+            parentfield="items",
         )
 
     frappe.db.commit()
