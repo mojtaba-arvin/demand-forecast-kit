@@ -201,7 +201,7 @@ def test_erpnext_incremental_sync_reconciles_invoice_edits_and_cancellations(tmp
     ]
 
     def transport(url, method, headers, body, timeout):
-        doctype = urlsplit(url).path.rsplit("/", 1)[-1]
+        doctype = unquote(urlsplit(url).path.rsplit("/", 1)[-1])
         if doctype == "Bin":
             data = bins
         elif doctype == "Sales Invoice":
@@ -274,7 +274,7 @@ def test_erpnext_incremental_sync_reconciles_invoice_edits_and_cancellations(tmp
 
 def test_erpnext_incremental_sync_does_not_advance_failed_resource_watermark(tmp_path) -> None:
     def transport(url, method, headers, body, timeout):
-        doctype = urlsplit(url).path.rsplit("/", 1)[-1]
+        doctype = unquote(urlsplit(url).path.rsplit("/", 1)[-1])
         if doctype == "Sales Invoice":
             data = [
                 {
@@ -354,7 +354,7 @@ def test_erpnext_invoice_replay_does_not_regress_newer_source_state(tmp_path) ->
 
 def test_erpnext_sync_does_not_overwrite_manual_demand_or_advance_watermark(tmp_path) -> None:
     def transport(url, method, headers, body, timeout):
-        doctype = urlsplit(url).path.rsplit("/", 1)[-1]
+        doctype = unquote(urlsplit(url).path.rsplit("/", 1)[-1])
         if doctype == "Sales Invoice":
             data = [
                 {
@@ -487,7 +487,7 @@ def test_erpnext_full_reconciliation_removes_hard_deleted_source_records(tmp_pat
     }
 
     def transport(url, method, headers, body, timeout):
-        doctype = urlsplit(url).path.rsplit("/", 1)[-1]
+        doctype = unquote(urlsplit(url).path.rsplit("/", 1)[-1])
         return json.dumps({"data": resources[doctype]}).encode()
 
     store = OperationalStore(tmp_path / "hard-delete.sqlite")
@@ -613,7 +613,7 @@ def test_erpnext_full_reconciliation_fetch_failure_does_not_apply_deletions(tmp_
     }
 
     def transport(url, method, headers, body, timeout):
-        doctype = urlsplit(url).path.rsplit("/", 1)[-1]
+        doctype = unquote(urlsplit(url).path.rsplit("/", 1)[-1])
         if doctype == "Purchase Order":
             raise RuntimeError("simulated incomplete ERPNext snapshot")
         return json.dumps({"data": resources[doctype]}).encode()
@@ -624,7 +624,7 @@ def test_erpnext_full_reconciliation_fetch_failure_does_not_apply_deletions(tmp_
 
     # Seed the local state with a complete initial import using a transport without failures.
     def seed_transport(url, method, headers, body, timeout):
-        doctype = urlsplit(url).path.rsplit("/", 1)[-1]
+        doctype = unquote(urlsplit(url).path.rsplit("/", 1)[-1])
         return json.dumps({"data": resources[doctype]}).encode()
 
     ERPNextClient("https://erp.example", "key", "secret", transport=seed_transport).sync_warehouse(
@@ -671,7 +671,7 @@ def test_erpnext_full_reconciliation_rejects_unexpected_empty_snapshot(tmp_path)
     }
 
     def transport(url, method, headers, body, timeout):
-        doctype = urlsplit(url).path.rsplit("/", 1)[-1]
+        doctype = unquote(urlsplit(url).path.rsplit("/", 1)[-1])
         return json.dumps({"data": resources[doctype]}).encode()
 
     store = OperationalStore(tmp_path / "empty-snapshot.sqlite")
@@ -711,7 +711,7 @@ def test_erpnext_full_reconciliation_aborts_if_snapshot_changes_between_reads(
 
     def transport(url, method, headers, body, timeout):
         nonlocal bin_calls
-        doctype = urlsplit(url).path.rsplit("/", 1)[-1]
+        doctype = unquote(urlsplit(url).path.rsplit("/", 1)[-1])
         if doctype == "Bin":
             bin_calls += 1
             if bin_calls == 3:
@@ -900,7 +900,7 @@ def test_full_reconciliation_rejects_stable_permission_limited_counts_before_mut
     }
 
     def transport(url, method, headers, body, timeout):
-        doctype = urlsplit(url).path.rsplit("/", 1)[-1]
+        doctype = unquote(urlsplit(url).path.rsplit("/", 1)[-1])
         return json.dumps({"data": resources[doctype]}).encode()
 
     store = OperationalStore(tmp_path / "permission-limited-snapshot.sqlite")
@@ -985,7 +985,7 @@ def test_full_reconciliation_requires_ack_for_empty_child_resource_with_local_li
     }
 
     def transport(url, method, headers, body, timeout):
-        doctype = urlsplit(url).path.rsplit("/", 1)[-1]
+        doctype = unquote(urlsplit(url).path.rsplit("/", 1)[-1])
         return json.dumps({"data": resources[doctype]}).encode()
 
     store = OperationalStore(tmp_path / f"empty-{empty_resource.replace(' ', '-')}.sqlite")
@@ -1064,7 +1064,7 @@ def test_full_reconciliation_counts_raw_duplicate_child_rows_before_aggregation(
     }
 
     def transport(url, method, headers, body, timeout):
-        doctype = urlsplit(url).path.rsplit("/", 1)[-1]
+        doctype = unquote(urlsplit(url).path.rsplit("/", 1)[-1])
         return json.dumps({"data": resources[doctype]}).encode()
 
     store = OperationalStore(tmp_path / "duplicate-child-rows.sqlite")
@@ -1153,7 +1153,7 @@ def test_erpnext_full_snapshot_paginates_all_five_resources() -> None:
         assert method == "GET"
         assert body is None
         parsed_url = urlsplit(url)
-        doctype = parsed_url.path.rsplit("/", 1)[-1]
+        doctype = unquote(parsed_url.path.rsplit("/", 1)[-1])
         offset = int(parse_qs(parsed_url.query)["limit_start"][0])
         requested_offsets.setdefault(doctype, []).append(offset)
         return json.dumps({"data": resources[doctype][offset : offset + 2]}).encode()
