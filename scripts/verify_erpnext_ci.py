@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -76,7 +77,9 @@ def _verify_permission_filtering(
             f"purchase_items={len(filtered_purchase_items)}"
         )
 
-    probe_store = OperationalStore(store_path.with_name("permission-probe.sqlite"))
+    probe_store = OperationalStore(
+        store_path.with_name(f"permission-probe-{uuid.uuid4().hex}.sqlite")
+    )
     probe_store.create_warehouse(TENANT, warehouse_id, "CI Warehouse", "ci")
     try:
         client.reconcile_warehouse(
