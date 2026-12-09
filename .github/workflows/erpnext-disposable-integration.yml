@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/erpnext-disposable-integration.yml"
       - "scripts/erpnext_ci_fixtures.py"
+      - "scripts/erpnext_ci_lifecycle.py"
       - "scripts/verify_erpnext_ci.py"
       - "src/demand_forecast_kit/erpnext.py"
   push:
