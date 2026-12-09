@@ -173,7 +173,7 @@ class ERPNextClient:
         }
         if parent is not None:
             query["parent"] = parent
-        url = urljoin(self.base_url, f"api/resource/{quote(doctype, safe="")}") + "?" + urlencode(query)
+        url = urljoin(self.base_url, f"api/resource/{quote(doctype, safe='')}") + "?" + urlencode(query)
         headers = {
             "Authorization": self._authorization,
             "Accept": "application/json",
