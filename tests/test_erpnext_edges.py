@@ -142,8 +142,10 @@ def test_erpnext_empty_sync_is_safe_and_does_not_create_fake_rows(tmp_path) -> N
 
 
 def test_erpnext_purchase_order_duplicate_lines_are_aggregated() -> None:
+    from urllib.parse import unquote
+
     def transport(url, method, headers, body, timeout):
-        doctype = url.split("/api/resource/")[1].split("?")[0]
+        doctype = unquote(url.split("/api/resource/")[1].split("?")[0])
         if doctype == "Purchase Order":
             data = [{"name": "PO-1", "supplier": "SUP-1", "schedule_date": None}]
         elif doctype == "Purchase Order Item":
@@ -193,10 +195,10 @@ def test_erpnext_purchase_order_duplicate_lines_are_aggregated() -> None:
 
 def test_erpnext_paginates_invoice_and_purchase_order_headers() -> None:
     def transport(url, method, headers, body, timeout):
-        from urllib.parse import parse_qs, urlsplit
+        from urllib.parse import parse_qs, unquote, urlsplit
 
         parsed = urlsplit(url)
-        doctype = parsed.path.rsplit("/", 1)[-1]
+        doctype = unquote(parsed.path.rsplit("/", 1)[-1])
         offset = int(parse_qs(parsed.query)["limit_start"][0])
         if doctype == "Sales Invoice":
             data = [

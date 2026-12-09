@@ -1,5 +1,5 @@
 import json
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from demand_forecast_kit.erpnext import ERPNextClient
 from demand_forecast_kit.operations import OperationalStore
@@ -7,7 +7,7 @@ from demand_forecast_kit.operations import OperationalStore
 
 def test_erpnext_bin_import_does_not_overwrite_manual_inventory(tmp_path) -> None:
     def transport(url, method, headers, body, timeout):
-        doctype = urlsplit(url).path.rsplit("/", 1)[-1]
+        doctype = unquote(urlsplit(url).path.rsplit("/", 1)[-1])
         if doctype == "Bin":
             data = [
                 {
