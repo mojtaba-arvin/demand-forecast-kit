@@ -146,9 +146,11 @@ def test_child_table_resources_are_filtered_by_visible_item_permissions() -> Non
                 }
             ).encode()
         if doctype == "Item":
-            assert query["filters"] == [
-                json.dumps([["name", "in", ["SKU-ALLOWED", "SKU-RESTRICTED"]]], separators=(",", ":"))
-            ]
+            expected_filter = json.dumps(
+                [["name", "in", ["SKU-ALLOWED", "SKU-RESTRICTED"]]],
+                separators=(",", ":"),
+            )
+            assert query["filters"] == [expected_filter]
             return json.dumps({"data": [{"name": "SKU-ALLOWED"}]}).encode()
         raise AssertionError(f"unexpected ERPNext resource: {doctype}")
 
