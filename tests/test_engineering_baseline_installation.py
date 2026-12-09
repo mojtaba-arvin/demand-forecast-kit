@@ -22,7 +22,9 @@ class EngineeringBaselineInstallationTests(unittest.TestCase):
         self.config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
 
     def test_source_revision_and_managed_blobs_are_pinned(self) -> None:
-        self.assertEqual(self.lock["source_repository"], "mojtaba-arvin/github-repository-bootstrap")
+        self.assertEqual(
+            self.lock["source_repository"], "mojtaba-arvin/github-repository-bootstrap"
+        )
         self.assertEqual(
             self.lock["source_commit"],
             "f98bd1ba56c83ae046c239d3019965420575b523",
@@ -48,7 +50,8 @@ class EngineeringBaselineInstallationTests(unittest.TestCase):
         )
         self.assertEqual(policy["policy_id"], "engineering-baseline")
         self.assertEqual(policy["policy_version"], "1.0.0")
-        self.assertEqual(schema["properties"]["dataset_readiness"]["properties"]["merge_gate"]["const"], False)
+        merge_gate = schema["properties"]["dataset_readiness"]["properties"]["merge_gate"]
+        self.assertIs(merge_gate["const"], False)
         self.assertFalse(policy["dataset_readiness"]["merge_gate"])
         self.assertFalse(policy["dataset_readiness"]["enabled"])
         self.assertFalse(policy["inheritance"]["private_tooling_dependency"])
