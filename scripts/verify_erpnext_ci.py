@@ -87,6 +87,9 @@ def _verify_permission_filtering(
         )
     except ValueError:
         pass
+    except RuntimeError as exc:
+        if "no local changes were applied" not in str(exc):
+            raise
     else:
         raise RuntimeError("permission-filtered empty resources were accepted as a valid snapshot")
 
