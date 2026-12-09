@@ -1,72 +1,119 @@
-# Quick start
+# Quick start: use your own demand history
 
-Demand Forecast Kit requires Python 3.13 or newer.
+Demand Forecast Kit is BYOD-first: use an authorized CSV or Parquet file from your own system. Raw data stays on the machine where you run the commands unless you explicitly upload or transmit it yourself.
 
-## Install
+The supported first workflow is local forecasting and chronological backtesting. It does not require an account, hosted service, paid API, maintainer-provided dataset, or network download.
 
-```bash
-python -m pip install -e ".[dev]"
-```
+## 1. Install
 
-Install from a checkout that contains the package source:
+Use Python 3.13 or newer. From a checkout of this repository:
 
 ```bash
-python -m pip install -e ".[dev]"
+python -m pip install -e .
 ```
 
-## Validate a history file
+The core install includes Polars and supports CSV and Parquet. Install optional extras only when the selected workflow needs them.
 
-A CSV or Parquet input must contain `series_id`, `timestamp`, and `demand`.
-Demand must be finite and non-negative. Timestamps must be normalized to one
-timezone before entering the canonical contract.
+## 2. Prepare a local history
+
+The canonical input columns are:
+
+| Column | Meaning |
+| --- | --- |
+| `series_id` | Stable SKU, product-location, or other independently forecastable series identifier |
+| `timestamp` | Observation date/time, normalized to one timezone |
+| `demand` | Observed non-negative demand quantity in a consistent unit |
+
+Each row represents one observation for one series and timestamp. Keep the original file unchanged. Do not silently fill missing periods, clip outliers, drop duplicate keys, or reinterpret returns as demand.
+
+If your source uses different column names, use `DataColumns` in the Python API (shown below), or create an explicit, reviewed export with the canonical names. The CLI currently expects the canonical names.
+
+## 3. Validate before forecasting
 
 ```python
 from demand_forecast_kit.data import scan_history, validate_history
 
-history = scan_history("sales.parquet")
+history = scan_history("sales.parquet").collect()
 quality = validate_history(history)
+
+print({
+    "rows": quality.row_count,
+    "series": quality.series_count,
+    "issues": list(quality.issues),
+})
 if not quality.is_valid:
-    raise ValueError("; ".join(quality.issues))
+    raise ValueError("Fix or explicitly resolve the reported data defects before forecasting")
 ```
 
-## Run a chronological backtest
+Validation reports structural defects; it does not repair source data or prove that the history is suitable for every workflow.
+
+## 4. Qualify the exact backtest configuration
+
+Qualification is configuration-specific. The minimum history requirement depends on the selected initial training window and forecast horizon; there is no universal row-count threshold.
 
 ```python
-from demand_forecast_kit.backtesting import BacktestConfig, run_backtest
-from demand_forecast_kit.models.seasonal_naive import SeasonalNaiveAdapter
+from demand_forecast_kit.backtesting import BacktestConfig, qualify_backtest_history
 
-report = run_backtest(
-    history,
-    [SeasonalNaiveAdapter(season_length=7)],
-    BacktestConfig(initial_train_size=56, horizon=14, step=7, season_length=7),
+config = BacktestConfig(
+    initial_train_size=56,
+    horizon=14,
+    step=7,
+    season_length=7,
 )
-print(report.model_summaries)
+qualification = qualify_backtest_history(history, config)
+print(qualification.to_dict())
+
+if qualification.status == "not_qualified":
+    raise ValueError("No series can support this configured backtest")
 ```
 
-## Generate a replenishment recommendation
+Possible outcomes are `qualified`, `partially_qualified`, and `not_qualified`. A partial result identifies which series cannot supply the requested training-plus-test window. Qualification preserves all observations and does not establish forecast quality.
 
-The quantiles supplied to the decision layer must represent cumulative demand
-over the full lead time. Do not sum marginal daily quantiles.
+## 5. Generate a local forecast
+
+```bash
+demand-forecast sales.parquet \
+  --horizon 14 \
+  --season-length 7 \
+  --output artifacts/forecast.json \
+  --state-dir .demand-forecast-kit
+```
+
+The command writes a forecast artifact and records run identity locally. It uses the Seasonal Naive reference adapter; it is a reproducible starting point, not a claim that this model is best for your data.
+
+## 6. Run a chronological backtest
+
+```bash
+demand-forecast-evaluate sales.parquet \
+  --initial-train-size 56 \
+  --horizon 14 \
+  --step 7 \
+  --season-length 7 \
+  --output artifacts/backtest.json \
+  --state-dir .demand-forecast-kit
+```
+
+The evaluation command uses rolling forecast origins and stores the report with the dataset fingerprint and model/configuration identity. Compare models on the same chronological windows; do not use final holdout observations to select or tune a model.
+
+## 7. Map non-canonical source columns in Python
 
 ```python
-from demand_forecast_kit.decisions import newsvendor_order
+from demand_forecast_kit.data import DataColumns, scan_history
 
-recommendation = newsvendor_order(
-    {0.1: 8.0, 0.5: 12.0, 0.9: 18.0},
-    underage_cost=9.0,
-    overage_cost=1.0,
-    inventory_position=4.0,
-    pack_size=2,
+history = scan_history(
+    "erp-export.csv",
+    columns=DataColumns(
+        series_id="item_warehouse",
+        timestamp="posting_date",
+        demand="sold_qty",
+    ),
 )
-print(recommendation.quantity)
 ```
 
-## Optional integrations
+The mapping selects source fields; it does not infer unit conversions, timezone rules, missing periods, or the meaning of negative quantities. Resolve those semantics with the data owner before evaluation.
 
-- `.[stats]`: StatsForecast adapters.
-- `.[io]`: DuckDB and PyArrow integration dependencies.
-- `.[benchmark]`: UCI Online Retail workbook support.
-- `.[api]`: FastAPI runtime (API workstream).
+## What this workflow does not prove
 
-Optional dependencies are not installed by the core package. Install only the
-extras required by the selected workflow.
+A valid sales history can support forecasting and a configured backtest. By itself it does not prove on-hand inventory accuracy, stockout labels, purchase-order timing, physical receipt quantities, realized supplier lead times, or replenishment savings. See the [data capability and evidence matrix](data-capability-matrix.md) for the prerequisites and limits of each workflow.
+
+Keep raw customer data, credentials, private file paths, and customer-level artifacts out of Git, CI artifacts, and issue comments. CI uses small synthetic fixtures; it does not need your operational data.
