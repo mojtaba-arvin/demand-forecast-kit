@@ -5,7 +5,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 import pytest
 
-from demand_forecast_kit.erpnext import ERPNextClient, validate_expected_counts
+from demand_forecast_kit.erpnext import ERPNextClient, ERPNextRequestError, validate_expected_counts
 from demand_forecast_kit.operations import OperationalStore
 
 EMPTY_EXPECTED_COUNTS = {
@@ -87,6 +87,8 @@ def test_erpnext_sync_imports_bin_stock_and_daily_sales(tmp_path) -> None:
                     "warehouse": "WH-1",
                 }
             ]
+        elif doctype == "Item":
+            data = [{"name": "SKU-1"}]
         else:
             raise AssertionError(f"unexpected ERPNext resource: {doctype}")
         return json.dumps({"data": data}).encode()
@@ -119,10 +121,61 @@ def test_erpnext_sync_imports_bin_stock_and_daily_sales(tmp_path) -> None:
         "Bin",
         "Sales Invoice",
         "Sales Invoice Item",
+        "Item",
         "Purchase Order",
         "Purchase Order Item",
+        "Item",
     ]
     assert calls == expected_calls * 2
+
+
+def test_child_table_resources_are_filtered_by_visible_item_permissions() -> None:
+    requested: list[str] = []
+
+    def transport(url, method, headers, body, timeout):
+        doctype = unquote(urlsplit(url).path.rsplit("/", 1)[-1])
+        query = parse_qs(urlsplit(url).query)
+        requested.append(doctype)
+        if doctype == "Sales Invoice Item":
+            return json.dumps(
+                {
+                    "data": [
+                        {"item_code": "SKU-ALLOWED", "qty": 2, "parent": "SINV-1"},
+                        {"item_code": "SKU-RESTRICTED", "qty": 9, "parent": "SINV-1"},
+                    ]
+                }
+            ).encode()
+        if doctype == "Item":
+            assert query["filters"] == [
+                json.dumps([["name", "in", ["SKU-ALLOWED", "SKU-RESTRICTED"]]], separators=(",", ":"))
+            ]
+            return json.dumps({"data": [{"name": "SKU-ALLOWED"}]}).encode()
+        raise AssertionError(f"unexpected ERPNext resource: {doctype}")
+
+    client = ERPNextClient("https://erp.example", "key", "secret", transport=transport)
+    rows = client._all_resources(
+        "Sales Invoice Item",
+        fields=["item_code", "qty", "parent"],
+        filters=[["parent", "=", "SINV-1"]],
+        parent="Sales Invoice",
+    )
+
+    assert rows == [{"item_code": "SKU-ALLOWED", "qty": 2, "parent": "SINV-1"}]
+    assert requested == ["Sales Invoice Item", "Item"]
+
+
+def test_child_table_permission_lookup_fails_closed() -> None:
+    def transport(url, method, headers, body, timeout):
+        doctype = unquote(urlsplit(url).path.rsplit("/", 1)[-1])
+        if doctype == "Sales Invoice Item":
+            return json.dumps({"data": [{"item_code": "SKU-1", "qty": 2}]}).encode()
+        if doctype == "Item":
+            raise ERPNextRequestError("ERPNext returned HTTP 403", status_code=403)
+        raise AssertionError(f"unexpected ERPNext resource: {doctype}")
+
+    client = ERPNextClient("https://erp.example", "key", "secret", transport=transport)
+    with pytest.raises(ERPNextRequestError, match="HTTP 403"):
+        client._all_resources("Sales Invoice Item", fields=["item_code", "qty"])
 
 
 def test_erpnext_client_validates_configuration_and_response() -> None:
@@ -212,6 +265,8 @@ def test_erpnext_incremental_sync_reconciles_invoice_edits_and_cancellations(tmp
             data = orders
         elif doctype == "Purchase Order Item":
             data = purchase_items if orders and orders[0]["docstatus"] == 1 else []
+        elif doctype == "Item":
+            data = [{"name": "SKU-1"}]
         else:
             raise AssertionError(doctype)
         return json.dumps({"data": data}).encode()
@@ -366,6 +421,8 @@ def test_erpnext_sync_does_not_overwrite_manual_demand_or_advance_watermark(tmp_
             ]
         elif doctype == "Sales Invoice Item":
             data = [{"item_code": "SKU-1", "qty": 5, "parent": "SINV-1", "warehouse": "WH-1"}]
+        elif doctype == "Item":
+            data = [{"name": "SKU-1"}]
         else:
             data = []
         return json.dumps({"data": data}).encode()
