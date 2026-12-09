@@ -36,11 +36,13 @@ from demand_forecast_kit.data import scan_history, validate_history
 history = scan_history("sales.parquet").collect()
 quality = validate_history(history)
 
-print({
-    "rows": quality.row_count,
-    "series": quality.series_count,
-    "issues": list(quality.issues),
-})
+print(
+    {
+        "rows": quality.row_count,
+        "series": quality.series_count,
+        "issues": list(quality.issues),
+    }
+)
 if not quality.is_valid:
     raise ValueError("Fix or explicitly resolve the reported data defects before forecasting")
 ```
