@@ -1,7 +1,7 @@
 import json
 import sqlite3
 from contextlib import closing
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 import pytest
 
@@ -26,8 +26,10 @@ def test_erpnext_sync_imports_bin_stock_and_daily_sales(tmp_path) -> None:
         assert headers["Authorization"] == "token api-key:api-secret"
         assert timeout == 7
         parsed = urlsplit(url)
-        doctype = parsed.path.rsplit("/", 1)[-1]
+        doctype = unquote(parsed.path.rsplit("/", 1)[-1])
         query = parse_qs(parsed.query)
+        if " " in doctype:
+            assert "%20" in parsed.path
         if doctype == "Sales Invoice Item":
             assert query["parent"] == ["Sales Invoice"]
         elif doctype == "Purchase Order Item":
