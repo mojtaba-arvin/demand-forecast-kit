@@ -119,10 +119,14 @@ def setup_permission_probe() -> None:
 
 def _manifest() -> dict[str, int]:
     submitted_invoices = frappe.get_all(
-        "Sales Invoice", filters={"docstatus": 1}, pluck="name"
+        "Sales Invoice",
+        filters={"docstatus": 1},
+        pluck="name",
     )
     submitted_orders = frappe.get_all(
-        "Purchase Order", filters={"docstatus": 1}, pluck="name"
+        "Purchase Order",
+        filters={"docstatus": 1},
+        pluck="name",
     )
     return {
         "Bin": frappe.db.count("Bin", {"warehouse": WAREHOUSE}),
