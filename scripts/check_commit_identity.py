@@ -107,9 +107,7 @@ def validate(pr, commits):
                 re.IGNORECASE,
             )
         )
-        gateway_update_merge = is_gateway_update_merge(
-            pr, item, author, author_login, author_type
-        )
+        gateway_update_merge = is_gateway_update_merge(pr, item, author, author_login, author_type)
         automation_commit = bool(
             allow_automation
             and provenance_linked
@@ -131,10 +129,7 @@ def validate(pr, commits):
             committer_login == WEB_FLOW
             and committer[0].lower() in {"github", "web-flow"}
             and committer[1].lower() == WEB_FLOW_EMAIL
-            and (
-                not is_bot(*author, author_login, author_type)
-                or gateway_update_merge
-            )
+            and (not is_bot(*author, author_login, author_type) or gateway_update_merge)
         )
         if is_bot(*committer, committer_login, committer_type) and not (
             automation_commit or web_flow_committer or gateway_update_merge
@@ -316,9 +311,7 @@ def self_test():
     expect(gateway_pr, [bad_gateway_merge], True)
     bad_gateway_merge = dict(gateway_merge)
     bad_gateway_merge["commit"] = dict(gateway_merge["commit"])
-    bad_gateway_merge["commit"]["message"] = (
-        "Merge branch 'other' into feature/gateway-update"
-    )
+    bad_gateway_merge["commit"]["message"] = "Merge branch 'other' into feature/gateway-update"
     expect(gateway_pr, [bad_gateway_merge], True)
     expect(plain, [gateway_merge], True)
     expect(plain, [], True)
