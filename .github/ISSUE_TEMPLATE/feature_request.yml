@@ -1,0 +1,46 @@
+name: Feature request
+description: Propose a scoped capability
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and context
+      description: Who needs this, what is the current limitation, and why does it matter?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected outcome
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Observable, testable outcomes.
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints and boundaries
+      description: Compatibility, security, data ownership, licensing, privacy, performance, and deployment constraints.
+    validations:
+      required: true
+  - type: textarea
+    id: validation
+    attributes:
+      label: Validation method
+      description: Tests, evaluation protocol, benchmark artifacts, or external acceptance evidence required.
+    validations:
+      required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: Data provenance and rights (if applicable)
+      description: Distinguish observed, simulated, and synthetic data; identify source, license/terms, and authorization.
+    validations:
+      required: false
