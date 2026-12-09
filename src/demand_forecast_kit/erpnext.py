@@ -9,7 +9,7 @@ from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, cast
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode, urljoin
+from urllib.parse import quote, urlencode, urljoin
 from urllib.request import Request, urlopen
 
 from demand_forecast_kit.operations import OperationalStore
@@ -173,7 +173,7 @@ class ERPNextClient:
         }
         if parent is not None:
             query["parent"] = parent
-        url = urljoin(self.base_url, f"api/resource/{doctype}") + "?" + urlencode(query)
+        url = urljoin(self.base_url, f"api/resource/{quote(doctype, safe="")}") + "?" + urlencode(query)
         headers = {
             "Authorization": self._authorization,
             "Accept": "application/json",
