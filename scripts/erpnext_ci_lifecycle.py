@@ -130,9 +130,7 @@ def _manifest() -> dict[str, int]:
     )
     return {
         "Bin": frappe.db.count("Bin", {"warehouse": WAREHOUSE}),
-        "Sales Invoice": frappe.db.count(
-            "Sales Invoice", {"docstatus": ["in", [1, 2]]}
-        ),
+        "Sales Invoice": frappe.db.count("Sales Invoice", {"docstatus": ["in", [1, 2]]}),
         "Sales Invoice Item": (
             frappe.db.count(
                 "Sales Invoice Item",
@@ -141,9 +139,7 @@ def _manifest() -> dict[str, int]:
             if submitted_invoices
             else 0
         ),
-        "Purchase Order": frappe.db.count(
-            "Purchase Order", {"docstatus": ["in", [1, 2]]}
-        ),
+        "Purchase Order": frappe.db.count("Purchase Order", {"docstatus": ["in", [1, 2]]}),
         "Purchase Order Item": (
             frappe.db.count(
                 "Purchase Order Item",
