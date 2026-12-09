@@ -81,6 +81,7 @@ def setup_permission_probe() -> None:
         user.insert(ignore_permissions=True, ignore_mandatory=True)
 
     for doctype, parent_doctype in (
+        ("Item", None),
         ("Bin", None),
         ("Sales Invoice", None),
         ("Sales Invoice Item", "Sales Invoice"),
