@@ -107,9 +107,10 @@ jobs:
         run: |
           set -Eeuo pipefail
           compose=(docker compose --project-name dfk-erpnext --file .tmp/frappe_docker/pwd.yml)
-          "${compose[@]}" cp scripts/erpnext_ci_fixtures.py backend:/tmp/dfk_erpnext_ci_fixtures.py
-          "${compose[@]}" exec -T backend env PYTHONPATH=/tmp \
-            bench --site frontend execute dfk_erpnext_ci_fixtures.setup
+          "${compose[@]}" cp scripts/erpnext_ci_fixtures.py \
+            backend:/home/frappe/frappe-bench/apps/frappe/frappe/dfk_erpnext_ci_fixtures.py
+          "${compose[@]}" exec -T backend \
+            bench --site frontend execute frappe.dfk_erpnext_ci_fixtures.setup
           mkdir -p .tmp/erpnext
           "${compose[@]}" cp backend:/tmp/dfk-erpnext-fixture.json .tmp/erpnext/fixture.json
           chmod 600 .tmp/erpnext/fixture.json
