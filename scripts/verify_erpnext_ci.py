@@ -105,12 +105,12 @@ def _verify_permission_filtering(
 
 def _initial_phase(
     client: ERPNextClient,
+    filtered_client: ERPNextClient,
     fixture: dict[str, Any],
     expected_counts: dict[str, int],
     store_path: Path,
     warehouse_id: str,
 ) -> None:
-    filtered_client = _client_from_filtered_credentials(client, fixture)
     permission_result = _verify_permission_filtering(
         filtered_client,
         store_path,
@@ -167,19 +167,6 @@ def _initial_phase(
             },
             sort_keys=True,
         )
-    )
-
-
-def _client_from_filtered_credentials(
-    client: ERPNextClient, fixture: dict[str, Any]
-) -> ERPNextClient:
-    del client
-    return ERPNextClient(
-        fixture["url"],
-        str(fixture["filtered_api_key"]),
-        str(fixture["filtered_api_secret"]),
-        page_size=1,
-        max_retries=0,
     )
 
 
@@ -263,13 +250,20 @@ def main() -> None:
     args = parser.parse_args()
 
     fixture: dict[str, Any] = json.loads(args.fixture_file.read_text(encoding="utf-8"))
-    fixture["url"] = args.url
     client = _client(args.url, fixture)
     expected_counts = fixture["expected_counts"]
     warehouse_id = str(fixture["warehouse_id"])
 
     if args.phase == "initial":
-        _initial_phase(client, fixture, expected_counts, args.store_path, warehouse_id)
+        filtered_client = _client(args.url, fixture, filtered=True)
+        _initial_phase(
+            client,
+            filtered_client,
+            fixture,
+            expected_counts,
+            args.store_path,
+            warehouse_id,
+        )
     else:
         _mutated_phase(client, fixture, expected_counts, args.store_path, warehouse_id)
 
