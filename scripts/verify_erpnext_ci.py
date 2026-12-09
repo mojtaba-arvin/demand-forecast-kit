@@ -91,7 +91,7 @@ def _verify_permission_filtering(
     if probe_store.demand_history(TENANT, warehouse_id, item_ids[0]):
         raise RuntimeError("permission-filtered reconciliation mutated demand before failing")
     if probe_store.get_purchase_order(TENANT, f"erpnext:{order_ids[0]}") is not None:
-        raise RuntimeError("permission-filtered reconciliation mutated purchase orders before failing")
+        raise RuntimeError("permission-filtered reconciliation mutated purchase orders")
 
     return {
         "visible_parent_invoices": len(visible_invoices),
