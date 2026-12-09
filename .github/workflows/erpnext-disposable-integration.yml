@@ -105,23 +105,46 @@ jobs:
             exit 1
           fi
 
-      - name: Create synthetic fixtures and a read-only API identity
+      - name: Create synthetic fixtures and read-only identities
         run: |
           set -Eeuo pipefail
           compose=(docker compose --project-name dfk-erpnext --file .tmp/frappe_docker/pwd.yml)
           "${compose[@]}" cp scripts/erpnext_ci_fixtures.py \
             backend:/home/frappe/frappe-bench/apps/frappe/frappe/dfk_erpnext_ci_fixtures.py
+          "${compose[@]}" cp scripts/erpnext_ci_lifecycle.py \
+            backend:/home/frappe/frappe-bench/apps/frappe/frappe/dfk_erpnext_ci_lifecycle.py
           "${compose[@]}" exec -T backend \
             bench --site frontend execute frappe.dfk_erpnext_ci_fixtures.setup
+          "${compose[@]}" exec -T backend \
+            bench --site frontend execute frappe.dfk_erpnext_ci_lifecycle.setup_permission_probe
           mkdir -p .tmp/erpnext
           "${compose[@]}" cp backend:/tmp/dfk-erpnext-fixture.json .tmp/erpnext/fixture.json
           chmod 600 .tmp/erpnext/fixture.json
 
-      - name: Verify real REST reads, independent manifest, and two-pass reconciliation
+      - name: Verify permission-filtered reads, baseline reconciliation, and manual inventory ownership
         run: |
           python scripts/verify_erpnext_ci.py \
             --url http://127.0.0.1:8080 \
-            --fixture-file .tmp/erpnext/fixture.json
+            --fixture-file .tmp/erpnext/fixture.json \
+            --store-path .tmp/erpnext/operations.sqlite \
+            --phase initial
+
+      - name: Mutate synthetic records for cancellation, edit, and hard-delete acceptance
+        run: |
+          set -Eeuo pipefail
+          compose=(docker compose --project-name dfk-erpnext --file .tmp/frappe_docker/pwd.yml)
+          "${compose[@]}" exec -T backend \
+            bench --site frontend execute frappe.dfk_erpnext_ci_lifecycle.mutate_fixtures
+          "${compose[@]}" cp backend:/tmp/dfk-erpnext-fixture.json .tmp/erpnext/fixture.json
+          chmod 600 .tmp/erpnext/fixture.json
+
+      - name: Verify cancellation, edit, hard-delete tombstones, and manual inventory ownership
+        run: |
+          python scripts/verify_erpnext_ci.py \
+            --url http://127.0.0.1:8080 \
+            --fixture-file .tmp/erpnext/fixture.json \
+            --store-path .tmp/erpnext/operations.sqlite \
+            --phase mutated
 
       - name: Tear down disposable ERPNext and erase credentials
         if: always()
