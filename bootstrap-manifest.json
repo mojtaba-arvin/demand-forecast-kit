@@ -275,7 +275,7 @@
       },
       ".github/workflows/template-update.yml": {
         "owner": "bootstrap-managed",
-        "sha256": "87d34eeb36b423a2f834c8a42f8ca0d6a6003100f15047faf4dd9615e51d4746",
+        "sha256": "0ff9895be6c253bea8158113250b1c75d8571e68b484623a1190bbf037725e05",
         "source_path": ".github/workflows/template-update.yml"
       },
       "AGENTS.md": {
