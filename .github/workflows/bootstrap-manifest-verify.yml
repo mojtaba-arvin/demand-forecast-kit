@@ -112,7 +112,7 @@ jobs:
             --manifest "$GITHUB_WORKSPACE/bootstrap-manifest.json" \
             --observed "$RUNNER_TEMP/bootstrap-observed.json" > "$RUNNER_TEMP/bootstrap-audit.json"
 
-      - name: Require complete, drift-free Bootstrap-managed coverage
+      - name: Report and require complete, drift-free Bootstrap-managed coverage
         run: |
           set -euo pipefail
           python - "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$BOOTSTRAP_SOURCE_SHA" "$RUNNER_TEMP/bootstrap-observed.json" "$RUNNER_TEMP/bootstrap-audit.json" "$GITHUB_STEP_SUMMARY" <<'PY'
@@ -124,32 +124,34 @@ jobs:
           observed = json.loads(Path(observed_path).read_text(encoding="utf-8"))
           audit = json.loads(Path(audit_path).read_text(encoding="utf-8"))
           manifest = json.loads(Path("bootstrap-manifest.json").read_text(encoding="utf-8"))
-          managed = {
-              path: entry
-              for path, entry in manifest["desired_state"]["managed_paths"].items()
-              if entry.get("owner") == "bootstrap-managed"
-          }
+          paths = manifest["desired_state"]["managed_paths"]
+          managed = {path: entry for path, entry in paths.items() if entry.get("owner") == "bootstrap-managed"}
+          unmanaged = {path: entry for path, entry in paths.items() if entry.get("owner") != "bootstrap-managed"}
           counts = audit.get("summary", {})
           failures = []
+
+          recorded_source = manifest.get("applied_state", {}).get("source_commit")
+          if not recorded_source:
+              recorded_source = manifest.get("template_provenance", {}).get("source_commit")
+          if recorded_source != source_sha:
+              failures.append("requested Bootstrap source SHA differs from the last applied source SHA")
           if observed.get("repository", "").lower() != repository.lower():
               failures.append("observed repository identity mismatch")
           if observed.get("head_sha") != target_sha or observed.get("ref") != target_sha:
               failures.append("observation did not resolve to the exact workflow target SHA")
           if observed.get("default_branch") != manifest.get("default_branch"):
               failures.append("observed default branch differs from the manifest")
-          if len(managed) != 49:
-              failures.append(f"expected 49 bootstrap-managed paths, found {len(managed)}")
           if len(observed.get("managed_paths", {})) != len(managed):
               failures.append("observation coverage does not equal the declared bootstrap-managed path count")
           if counts.get("MATCH", 0) != len(managed):
               failures.append(f"expected {len(managed)} MATCH results, found {counts.get('MATCH', 0)}")
-          unexpected = {key: value for key, value in counts.items() if key != "UNMANAGED" and key != "MATCH" and value}
+          if counts.get("UNMANAGED", 0) != len(unmanaged):
+              failures.append(f"expected {len(unmanaged)} UNMANAGED results, found {counts.get('UNMANAGED', 0)}")
+          if len(audit.get("diff", [])) != len(paths):
+              failures.append("audit result count does not equal the complete manifest ownership inventory")
+          unexpected = {key: value for key, value in counts.items() if key not in {"UNMANAGED", "MATCH"} and value}
           if unexpected:
               failures.append("audit reported non-clean states: " + json.dumps(unexpected, sort_keys=True))
-          if manifest.get("template_provenance", {}).get("source_commit") != source_sha:
-              failures.append("requested Bootstrap source SHA differs from manifest provenance")
-          if failures:
-              raise SystemExit("; ".join(failures))
 
           lines = [
               "## Bootstrap manifest verification",
@@ -157,12 +159,23 @@ jobs:
               f"- Target repository: `{repository}`",
               f"- Target commit: `{target_sha}`",
               f"- Bootstrap source commit: `{source_sha}`",
-              f"- Observed at: `{observed['observed_at']}`",
-              f"- Bootstrap-managed paths: **{len(managed)} / {len(managed)} MATCH**",
+              f"- Original adoption source commit: `{manifest.get('template_provenance', {}).get('source_commit', 'unknown')}`",
+              f"- Observed at: `{observed.get('observed_at', 'unknown')}`",
+              f"- Bootstrap-managed paths: **{counts.get('MATCH', 0)} / {len(managed)} MATCH**",
+              f"- Repository-owned / externally-managed / owner-managed paths: **{len(unmanaged)}**",
               f"- Ownership audit summary: `{json.dumps(counts, sort_keys=True)}`",
-              "",
-              "No repository-owned, owner-managed, or externally-managed path was modified.",
           ]
+          drift = [item for item in audit.get("diff", []) if item.get("status") not in {"MATCH", "UNMANAGED"}]
+          if drift:
+              lines.extend(["", "### Drift or unreadable paths"])
+              lines.extend(f"- `{item.get('path')}`: {item.get('status')}" for item in drift)
+          if failures:
+              lines.extend(["", "### Verification failures"])
+              lines.extend(f"- {failure}" for failure in failures)
+          else:
+              lines.extend(["", "All declared Bootstrap-managed paths match their manifest SHA-256 values."])
           Path(summary_path).write_text("\n".join(lines) + "\n", encoding="utf-8")
-          print(json.dumps({"observed": observed, "audit": audit}, indent=2, sort_keys=True))
+          print(json.dumps({"observed": observed, "audit": audit, "failures": failures}, indent=2, sort_keys=True))
+          if failures:
+              raise SystemExit("; ".join(failures))
           PY
