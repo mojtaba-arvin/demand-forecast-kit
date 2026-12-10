@@ -1,0 +1,168 @@
+name: Verify Bootstrap manifest
+run-name: Bootstrap manifest verification / ${{ inputs.gateway_request_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      gateway_request_id:
+        description: "Reserved correlation ID injected by the central Gateway"
+        type: string
+        required: true
+      source_sha:
+        description: "Full immutable Bootstrap source commit SHA recorded in the manifest"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bootstrap-manifest-verify-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Observe and audit Bootstrap-managed files
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Validate dispatch context and immutable source SHA
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          GITHUB_REF: ${{ github.ref }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "source_sha must be a full lowercase 40-character commit SHA." >&2
+            exit 2
+          fi
+          if [[ -z "$DEFAULT_BRANCH" || "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]]; then
+            echo "Verification must be dispatched from the destination default branch." >&2
+            exit 2
+          fi
+
+      - name: Check out the exact target commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+
+      - name: Fetch and verify the exact Bootstrap source commit
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          source_dir="$RUNNER_TEMP/github-repository-bootstrap"
+          mkdir -p "$source_dir"
+          git -C "$source_dir" init
+          git -C "$source_dir" remote add origin https://github.com/mojtaba-arvin/github-repository-bootstrap.git
+          default_ref="$(git -C "$source_dir" ls-remote --symref origin HEAD | awk '$1 == "ref:" && $3 == "HEAD" { print $2; exit }')"
+          if [[ ! "$default_ref" =~ ^refs/heads/[A-Za-z0-9._/-]+$ ]]; then
+            echo "Could not resolve the Bootstrap default branch." >&2
+            exit 2
+          fi
+          git -C "$source_dir" fetch --filter=blob:none --no-tags origin "$default_ref:refs/remotes/origin/bootstrap-default"
+          if ! git -C "$source_dir" cat-file -e "$SOURCE_SHA^{commit}" 2>/dev/null; then
+            echo "Requested Bootstrap commit is not reachable from the source default branch." >&2
+            exit 2
+          fi
+          if ! git -C "$source_dir" merge-base --is-ancestor "$SOURCE_SHA" refs/remotes/origin/bootstrap-default; then
+            echo "Requested Bootstrap commit is not an ancestor of the source default branch." >&2
+            exit 2
+          fi
+          git -C "$source_dir" checkout --detach "$SOURCE_SHA"
+          actual_sha="$(git -C "$source_dir" rev-parse HEAD)"
+          if [[ "$actual_sha" != "$SOURCE_SHA" ]]; then
+            echo "Fetched Bootstrap commit does not match the requested source SHA." >&2
+            exit 2
+          fi
+          echo "BOOTSTRAP_SOURCE_SHA=$actual_sha" >> "$GITHUB_ENV"
+          echo "BOOTSTRAP_SOURCE_DIR=$source_dir" >> "$GITHUB_ENV"
+
+      - name: Validate the destination manifest
+        run: |
+          set -euo pipefail
+          python "$BOOTSTRAP_SOURCE_DIR/scripts/github-repository-bootstrap/manifest_state.py" \
+            validate --manifest "$GITHUB_WORKSPACE/bootstrap-manifest.json"
+
+      - name: Observe the destination at this exact commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python "$BOOTSTRAP_SOURCE_DIR/scripts/github-repository-bootstrap/manifest_state.py" \
+            observe \
+            --manifest "$GITHUB_WORKSPACE/bootstrap-manifest.json" \
+            --repository "$GITHUB_REPOSITORY" \
+            --ref "$GITHUB_SHA" > "$RUNNER_TEMP/bootstrap-observed.json"
+
+      - name: Audit observed content against declared ownership and digests
+        run: |
+          set -euo pipefail
+          python "$BOOTSTRAP_SOURCE_DIR/scripts/github-repository-bootstrap/manifest_state.py" \
+            audit \
+            --manifest "$GITHUB_WORKSPACE/bootstrap-manifest.json" \
+            --observed "$RUNNER_TEMP/bootstrap-observed.json" > "$RUNNER_TEMP/bootstrap-audit.json"
+
+      - name: Require complete, drift-free Bootstrap-managed coverage
+        run: |
+          set -euo pipefail
+          python - "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$BOOTSTRAP_SOURCE_SHA" "$RUNNER_TEMP/bootstrap-observed.json" "$RUNNER_TEMP/bootstrap-audit.json" "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          repository, target_sha, source_sha, observed_path, audit_path, summary_path = sys.argv[1:]
+          observed = json.loads(Path(observed_path).read_text(encoding="utf-8"))
+          audit = json.loads(Path(audit_path).read_text(encoding="utf-8"))
+          manifest = json.loads(Path("bootstrap-manifest.json").read_text(encoding="utf-8"))
+          managed = {
+              path: entry
+              for path, entry in manifest["desired_state"]["managed_paths"].items()
+              if entry.get("owner") == "bootstrap-managed"
+          }
+          counts = audit.get("summary", {})
+          failures = []
+          if observed.get("repository", "").lower() != repository.lower():
+              failures.append("observed repository identity mismatch")
+          if observed.get("head_sha") != target_sha or observed.get("ref") != target_sha:
+              failures.append("observation did not resolve to the exact workflow target SHA")
+          if observed.get("default_branch") != manifest.get("default_branch"):
+              failures.append("observed default branch differs from the manifest")
+          if len(managed) != 49:
+              failures.append(f"expected 49 bootstrap-managed paths, found {len(managed)}")
+          if len(observed.get("managed_paths", {})) != len(managed):
+              failures.append("observation coverage does not equal the declared bootstrap-managed path count")
+          if counts.get("MATCH", 0) != len(managed):
+              failures.append(f"expected {len(managed)} MATCH results, found {counts.get('MATCH', 0)}")
+          unexpected = {key: value for key, value in counts.items() if key != "UNMANAGED" and key != "MATCH" and value}
+          if unexpected:
+              failures.append("audit reported non-clean states: " + json.dumps(unexpected, sort_keys=True))
+          if manifest.get("template_provenance", {}).get("source_commit") != source_sha:
+              failures.append("requested Bootstrap source SHA differs from manifest provenance")
+          if failures:
+              raise SystemExit("; ".join(failures))
+
+          lines = [
+              "## Bootstrap manifest verification",
+              "",
+              f"- Target repository: `{repository}`",
+              f"- Target commit: `{target_sha}`",
+              f"- Bootstrap source commit: `{source_sha}`",
+              f"- Observed at: `{observed['observed_at']}`",
+              f"- Bootstrap-managed paths: **{len(managed)} / {len(managed)} MATCH**",
+              f"- Ownership audit summary: `{json.dumps(counts, sort_keys=True)}`",
+              "",
+              "No repository-owned, owner-managed, or externally-managed path was modified.",
+          ]
+          Path(summary_path).write_text("\n".join(lines) + "\n", encoding="utf-8")
+          print(json.dumps({"observed": observed, "audit": audit}, indent=2, sort_keys=True))
+          PY

@@ -267,6 +267,9 @@
         "sha256": "9e5e0d9371cf7ea91662839766f96d41daccf0db13ce2b81b6e0b1250129d091",
         "source_path": ".github/workflows/agent-task.yml"
       },
+      ".github/workflows/bootstrap-manifest-verify.yml": {
+        "owner": "repository-owned"
+      },
       ".github/workflows/initialize-template.yml": {
         "owner": "repository-owned"
       },
