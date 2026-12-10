@@ -63,7 +63,7 @@ jobs:
           mkdir -p "$source_dir"
           git -C "$source_dir" init
           git -C "$source_dir" remote add origin https://github.com/mojtaba-arvin/github-repository-bootstrap.git
-          default_ref="$(git ls-remote --symref origin HEAD | awk '$1 == "ref:" && $3 == "HEAD" { print $2; exit }')"
+          default_ref="$(git -C "$source_dir" ls-remote --symref origin HEAD | awk '$1 == "ref:" && $3 == "HEAD" { print $2; exit }')"
           if [[ ! "$default_ref" =~ ^refs/heads/[A-Za-z0-9._/-]+$ ]]; then
             echo "Could not resolve the Bootstrap default branch." >&2
             exit 2
