@@ -209,14 +209,28 @@ class BranchInventoryReconciliationTests(unittest.TestCase):
             result["pr_reconciliations"][0]["reconciliation_state"], "INVENTORY_INCOMPLETE"
         )
 
-    def test_non_contiguous_pages_are_rejected(self) -> None:
+    def test_non_contiguous_pages_mark_inventory_incomplete(self) -> None:
         snapshot = make_snapshot()
         snapshot["branch_inventory"]["pages"] = [
             {"page": 1, "returned_count": 1, "has_next_page": True},
-            {"page": 3, "returned_count": 1, "has_next_page": False},
+            {"page": 3, "returned_count": 0, "has_next_page": False},
         ]
-        with self.assertRaises(MODULE.SnapshotError):
-            MODULE.reconcile_inventory(snapshot)
+        result = MODULE.reconcile_inventory(snapshot)
+        self.assertEqual(result["inventory_state"], "INCOMPLETE")
+        self.assertEqual(
+            result["pr_reconciliations"][0]["reconciliation_state"],
+            "INVENTORY_INCOMPLETE",
+        )
+
+    def test_returned_count_mismatch_marks_inventory_incomplete(self) -> None:
+        snapshot = make_snapshot()
+        snapshot["branch_inventory"]["pages"][0]["returned_count"] = 0
+        result = MODULE.reconcile_inventory(snapshot)
+        self.assertEqual(result["inventory_state"], "INCOMPLETE")
+        self.assertEqual(
+            result["pr_reconciliations"][0]["reconciliation_state"],
+            "INVENTORY_INCOMPLETE",
+        )
 
 
 if __name__ == "__main__":
