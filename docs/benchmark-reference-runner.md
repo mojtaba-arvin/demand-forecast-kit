@@ -18,7 +18,7 @@ The lock records the full source SHA, image digest, base image digest, platform,
 ## Host contract
 
 - Native Linux x86_64; no ARM emulation.
-- Docker Engine/CLI, Bash 3.2+, and curl.
+- Docker Engine/CLI, Bash 3.2+, curl, and standard `sed` (used only to extract the image digest from the published lock).
 - Network access to GHCR and GitHub API/Release uploads.
 - No local Python, Git, compiler, repository clone, Docker socket mount, privileged container, or secondary image pull. The launcher mounts one writable evidence directory in the current working directory; no other host path is mounted.
 - The image runs as an unprivileged user.
@@ -32,17 +32,22 @@ Do not paste tokens into chat, shell command arguments, or command history. The 
 
 ## One-command external execution
 
-Current published image for source SHA `4556ed44741d336f10f93bb429507011aab57f64`:
+Current published image for source SHA `ac44052a27b232b51706acb9d395b6afc6aec18b`:
 
-- Image: `ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner@sha256:610f164425e76d0d1919a315d8515597b79022c9a53278a198f97058f8950e7e`
-- Immutable image-lock Release: https://github.com/mojtaba-arvin/demand-forecast-kit/releases/tag/reference-image-4556ed44741d336f10f93bb429507011aab57f64
-- Commit-pinned launcher: `4556ed44741d336f10f93bb429507011aab57f64`
+- Immutable image-lock Release: https://github.com/mojtaba-arvin/demand-forecast-kit/releases/tag/reference-image-ac44052a27b232b51706acb9d395b6afc6aec18b
+- Build/publication workflow run: https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/48755576684 (success; exact published digest pulled and executed in CI).
+- Commit-pinned launcher: `ac44052a27b232b51706acb9d395b6afc6aec18b`
+- The Release's `image-lock.json` is authoritative for the immutable `image_ref`; the command below reads that field and rejects anything that is not a SHA-256 digest. Do not copy a mutable `latest` or source tag into the launcher.
 
-Run this single command on the dedicated Linux x86_64 host:
+Run this command on the dedicated Linux x86_64 host (Bash, curl, and standard sed are required):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/mojtaba-arvin/demand-forecast-kit/4556ed44741d336f10f93bb429507011aab57f64/scripts/physical-acceptance/run-reference-acceptance.sh \
-  | bash -s -- ghcr.io/mojtaba-arvin/demand-forecast-kit-reference-runner@sha256:610f164425e76d0d1919a315d8515597b79022c9a53278a198f97058f8950e7e
+set -Eeuo pipefail
+IMAGE_LOCK_URL='https://github.com/mojtaba-arvin/demand-forecast-kit/releases/download/reference-image-ac44052a27b232b51706acb9d395b6afc6aec18b/image-lock.json'
+IMAGE_REF="$(curl -fsSL "$IMAGE_LOCK_URL" | sed -n 's/^[[:space:]]*"image_ref":[[:space:]]*"\\([^"]*\\)".*/\\1/p')"
+[[ "$IMAGE_REF" =~ @sha256:[a-f0-9]{64}$ ]] || { echo "Invalid or missing immutable image_ref in image-lock.json" >&2; exit 1; }
+curl -fsSL https://raw.githubusercontent.com/mojtaba-arvin/demand-forecast-kit/ac44052a27b232b51706acb9d395b6afc6aec18b/scripts/physical-acceptance/run-reference-acceptance.sh \
+  | bash -s -- "$IMAGE_REF"
 ```
 
 The launcher prompts for the private GHCR pull token and the fine-grained evidence token through the controlling terminal. It creates `./demand-forecast-evidence` in the current directory and preserves the logs and evidence there even if GitHub upload fails.
