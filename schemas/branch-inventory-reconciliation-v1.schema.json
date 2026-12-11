@@ -1,0 +1,169 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mojtaba-arvin/demand-forecast-kit/blob/main/schemas/branch-inventory-reconciliation-v1.schema.json",
+  "title": "Branch inventory and PR-head reconciliation snapshot v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "repository",
+    "branch_inventory",
+    "open_pr_inventory",
+    "direct_ref_lookups"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "repository": { "$ref": "#/$defs/repository" },
+    "branch_inventory": { "$ref": "#/$defs/branchInventory" },
+    "open_pr_inventory": { "$ref": "#/$defs/prInventory" },
+    "direct_ref_lookups": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/directRefLookup" }
+    }
+  },
+  "$defs": {
+    "repository": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+    },
+    "sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "headRef": {
+      "type": "string",
+      "pattern": "^refs/heads/.+$"
+    },
+    "page": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["page", "returned_count", "has_next_page"],
+      "properties": {
+        "page": { "type": "integer", "minimum": 1 },
+        "returned_count": { "type": "integer", "minimum": 0 },
+        "has_next_page": { "type": "boolean" }
+      }
+    },
+    "branch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "ref", "sha"],
+      "properties": {
+        "repository": { "$ref": "#/$defs/repository" },
+        "ref": { "$ref": "#/$defs/headRef" },
+        "sha": { "$ref": "#/$defs/sha" }
+      }
+    },
+    "pullRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "number",
+        "state",
+        "head_repository",
+        "head_ref",
+        "head_sha",
+        "base_ref",
+        "base_sha",
+        "draft",
+        "updated_at"
+      ],
+      "properties": {
+        "number": { "type": "integer", "minimum": 1 },
+        "state": { "const": "open" },
+        "head_repository": { "$ref": "#/$defs/repository" },
+        "head_ref": { "$ref": "#/$defs/headRef" },
+        "head_sha": { "$ref": "#/$defs/sha" },
+        "base_ref": { "$ref": "#/$defs/headRef" },
+        "base_sha": { "$ref": "#/$defs/sha" },
+        "draft": { "type": "boolean" },
+        "updated_at": { "type": "string", "minLength": 1 }
+      }
+    },
+    "branchInventory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "complete",
+        "truncated",
+        "pages",
+        "errors",
+        "branches"
+      ],
+      "properties": {
+        "repository": { "$ref": "#/$defs/repository" },
+        "complete": { "type": "boolean" },
+        "truncated": { "type": "boolean" },
+        "pages": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/page" }
+        },
+        "errors": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "branches": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/branch" }
+        }
+      }
+    },
+    "prInventory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "complete",
+        "truncated",
+        "pages",
+        "errors",
+        "pull_requests"
+      ],
+      "properties": {
+        "repository": { "$ref": "#/$defs/repository" },
+        "complete": { "type": "boolean" },
+        "truncated": { "type": "boolean" },
+        "pages": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/page" }
+        },
+        "errors": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "pull_requests": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/pullRequest" }
+        }
+      }
+    },
+    "directRefLookup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "ref", "status"],
+      "properties": {
+        "repository": { "$ref": "#/$defs/repository" },
+        "ref": { "$ref": "#/$defs/headRef" },
+        "status": { "enum": ["resolved", "not_found", "failed"] },
+        "sha": { "$ref": "#/$defs/sha" },
+        "http_status": { "const": 404 },
+        "error": { "type": "string", "minLength": 1 }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "resolved" } } },
+          "then": { "required": ["sha"], "not": { "required": ["http_status", "error"] } }
+        },
+        {
+          "if": { "properties": { "status": { "const": "not_found" } } },
+          "then": { "required": ["http_status"], "not": { "required": ["sha", "error"] } }
+        },
+        {
+          "if": { "properties": { "status": { "const": "failed" } } },
+          "then": { "required": ["error"], "not": { "required": ["sha", "http_status"] } }
+        }
+      ]
+    }
+  }
+}
