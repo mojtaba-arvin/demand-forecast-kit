@@ -28,7 +28,6 @@ This roadmap distinguishes implemented product capability, automated verificatio
 
 1. **Bootstrap adoption reconciliation (#274, #277, #281).**
    - Use the current Gateway-approved Bootstrap dev9 source SHA `920bc03e92feb555c362bfd939f6cfa516058708`; the read-only GH-021 composite Preview is queued as Gateway Issue #2560. Inspect its child result, plan digest, exact destination base SHA, changed paths and ownership decisions before any Apply.
-   - Inspect the child result, plan digest, exact destination base SHA, changed paths and ownership decisions.
    - Apply only that exact Preview through Gateway to create a replacement PR.
    - Require exact-head CI and preserve repository-owned/owner-managed paths.
    - Dispatch the read-only verifier and record the exact resulting SHA, source SHA, run ID and audit summary. Do not mark the manifest VERIFIED unless every managed path matches.
@@ -97,7 +96,7 @@ The live inventory was paginated to completion against `main` `2cedd266a86c39b70
 
 ### Branch policy outcome
 
-- No branch was deleted, renamed, force-pushed, or rewritten.
+- No legacy branch was manually deleted, renamed, force-pushed, or rewritten. The short-lived PR #290 task branch was merged from the exact current-main base; after merge, the complete inventory again contained only the five pre-existing non-default refs.
 - Root `AGENTS.md` explicitly requires preserving legacy branches and open PR heads. That target-local instruction takes precedence over cosmetic cleanup.
 - The two Bootstrap branches remain active checkpoints because their Issues are open and their transactions are unresolved.
 - The three feature/test branches are historical and have no active PR/workflow; they are preserved because the repository policy requires a reviewed migration disposition, not because they are current execution branches.
