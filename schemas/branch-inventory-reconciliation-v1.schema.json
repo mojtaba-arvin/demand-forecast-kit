@@ -1,0 +1,188 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mojtaba-arvin/github-repository-bootstrap/blob/main/schemas/branch-inventory-reconciliation-v1.schema.json",
+  "title": "Branch Inventory Reconciliation v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "branch_inventory",
+    "pull_request_inventory",
+    "direct_ref_lookups"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "branch_inventory": {
+      "$ref": "#/$defs/inventory"
+    },
+    "pull_request_inventory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pagination_complete",
+        "pull_requests"
+      ],
+      "properties": {
+        "pagination_complete": {
+          "type": "boolean"
+        },
+        "pages_observed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "page_errors": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "pull_requests": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "number",
+              "head_repository",
+              "head_ref",
+              "head_sha",
+              "base_repository",
+              "base_ref",
+              "base_sha"
+            ],
+            "properties": {
+              "number": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "head_repository": {
+                "$ref": "#/$defs/repository"
+              },
+              "head_ref": {
+                "$ref": "#/$defs/ref"
+              },
+              "head_sha": {
+                "$ref": "#/$defs/sha"
+              },
+              "base_repository": {
+                "$ref": "#/$defs/repository"
+              },
+              "base_ref": {
+                "$ref": "#/$defs/ref"
+              },
+              "base_sha": {
+                "$ref": "#/$defs/sha"
+              },
+              "state": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "direct_ref_lookups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "repository",
+          "ref",
+          "status"
+        ],
+        "properties": {
+          "repository": {
+            "$ref": "#/$defs/repository"
+          },
+          "ref": {
+            "$ref": "#/$defs/ref"
+          },
+          "status": {
+            "enum": [
+              "FOUND",
+              "NOT_FOUND",
+              "ERROR"
+            ]
+          },
+          "sha": {
+            "$ref": "#/$defs/sha"
+          },
+          "error": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "repository": {
+      "type": "string",
+      "pattern": "^[^/]+/[^/]+$"
+    },
+    "ref": {
+      "type": "string",
+      "pattern": "^refs/heads/.+$"
+    },
+    "sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "inventory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "pagination_complete",
+        "branches"
+      ],
+      "properties": {
+        "repository": {
+          "$ref": "#/$defs/repository"
+        },
+        "pagination_complete": {
+          "type": "boolean"
+        },
+        "pages_observed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "page_errors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "branches": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "repository",
+              "ref",
+              "sha"
+            ],
+            "properties": {
+              "repository": {
+                "$ref": "#/$defs/repository"
+              },
+              "ref": {
+                "$ref": "#/$defs/ref"
+              },
+              "sha": {
+                "$ref": "#/$defs/sha"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
