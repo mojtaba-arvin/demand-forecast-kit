@@ -1260,3 +1260,54 @@ def test_erpnext_full_snapshot_paginates_all_five_resources() -> None:
     expected_offsets = {doctype: [0, 2] for doctype in resources}
     expected_offsets["Item"] = [0, 2, 0, 2]
     assert requested_offsets == expected_offsets
+
+def test_erpnext_full_reconciliation_counts_cancelled_invoice_as_removed(tmp_path) -> None:
+    resources = {
+        "Bin": [],
+        "Sales Invoice": [
+            {
+                "name": "SINV-CANCELLED",
+                "posting_date": "2026-11-24",
+                "docstatus": 2,
+                "modified": "2026-11-25 11:00:00",
+            }
+        ],
+        "Sales Invoice Item": [],
+        "Purchase Order": [],
+        "Purchase Order Item": [],
+    }
+
+    def transport(url, method, headers, body, timeout):
+        doctype = unquote(urlsplit(url).path.rsplit("/", 1)[-1])
+        return json.dumps({"data": resources[doctype]}).encode()
+
+    store = OperationalStore(tmp_path / "cancelled-invoice.sqlite")
+    store.create_warehouse("tenant-a", "WH-1", "Main", "main")
+    store.apply_erpnext_sales_invoice(
+        "tenant-a",
+        "WH-1",
+        "SINV-CANCELLED",
+        posting_date="2026-11-24",
+        docstatus=1,
+        modified_at="2026-11-25T10:00:00+00:00",
+        lines=[{"sku_id": "SKU-1", "quantity": 5}],
+    )
+    client = ERPNextClient("https://erp.example", "key", "secret", transport=transport)
+
+    result = client.reconcile_warehouse(
+        store,
+        "tenant-a",
+        "WH-1",
+        expected_counts={
+            "Bin": 0,
+            "Sales Invoice": 1,
+            "Sales Invoice Item": 0,
+            "Purchase Order": 0,
+            "Purchase Order Item": 0,
+        },
+        allow_empty_snapshot=True,
+    )
+
+    assert result["deleted_sales_invoices"] == 1
+    assert store.demand_history("tenant-a", "WH-1", "SKU-1")[0]["demand"] == 0
+    assert store.list_erpnext_sales_invoice_ids("tenant-a", "WH-1") == set()
