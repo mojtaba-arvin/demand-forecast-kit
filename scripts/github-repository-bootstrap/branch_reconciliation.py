@@ -35,8 +35,14 @@ def reconcile_inventory(snapshot: dict[str, Any]) -> dict[str, Any]:
     branches_doc = snapshot.get("branch_inventory")
     prs_doc = snapshot.get("pull_request_inventory")
     lookups = snapshot.get("direct_ref_lookups")
-    if not isinstance(branches_doc, dict) or not isinstance(prs_doc, dict) or not isinstance(lookups, list):
-        raise ValueError("branch_inventory, pull_request_inventory, and direct_ref_lookups are required")
+    if (
+        not isinstance(branches_doc, dict)
+        or not isinstance(prs_doc, dict)
+        or not isinstance(lookups, list)
+    ):
+        raise ValueError(
+            "branch_inventory, pull_request_inventory, and direct_ref_lookups are required"
+        )
 
     branch_complete = (
         branches_doc.get("pagination_complete") is True
