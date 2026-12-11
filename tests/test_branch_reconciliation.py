@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import importlib.util
 import unittest
 from pathlib import Path
@@ -14,223 +15,170 @@ SPEC = importlib.util.spec_from_file_location("branch_reconciliation", MODULE_PA
 assert SPEC is not None and SPEC.loader is not None
 MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
+reconcile_inventory = MODULE.reconcile_inventory
 
-REPOSITORY = "owner/repository"
-HEAD_SHA = "1" * 40
-OTHER_SHA = "2" * 40
-HEAD_REF = "refs/heads/feature/example"
-
-
-def make_snapshot(
-    *,
-    branches: list[dict[str, str]] | None = None,
-    pull_requests: list[dict[str, object]] | None = None,
-    lookups: list[dict[str, object]] | None = None,
-    branch_complete: bool = True,
-    pr_complete: bool = True,
-    branch_truncated: bool = False,
-) -> dict[str, object]:
-    branches = branches if branches is not None else [
-        {"repository": REPOSITORY, "ref": HEAD_REF, "sha": HEAD_SHA}
-    ]
-    pull_requests = pull_requests if pull_requests is not None else [
+SHA_A = "a" * 40
+SHA_B = "b" * 40
+BASE = {
+    "schema_version": 1,
+    "branch_inventory": {
+        "repository": "acme/app",
+        "pagination_complete": True,
+        "pages_observed": 2,
+        "branches": [
+            {"repository": "acme/app", "ref": "refs/heads/feature", "sha": SHA_A}
+        ],
+    },
+    "pull_request_inventory": {
+        "pagination_complete": True,
+        "pull_requests": [
+            {
+                "number": 7,
+                "head_repository": "acme/app",
+                "head_ref": "refs/heads/feature",
+                "head_sha": SHA_A,
+                "base_repository": "acme/app",
+                "base_ref": "refs/heads/main",
+                "base_sha": SHA_B,
+            }
+        ],
+    },
+    "direct_ref_lookups": [
         {
-            "number": 7,
-            "state": "open",
-            "head_repository": REPOSITORY,
-            "head_ref": HEAD_REF,
-            "head_sha": HEAD_SHA,
-            "base_ref": "refs/heads/main",
-            "base_sha": OTHER_SHA,
-            "draft": False,
-            "updated_at": "2026-12-11T00:00:00Z",
+            "repository": "acme/app",
+            "ref": "refs/heads/feature",
+            "status": "FOUND",
+            "sha": SHA_A,
         }
-    ]
-    lookups = lookups if lookups is not None else [
-        {
-            "repository": REPOSITORY,
-            "ref": HEAD_REF,
-            "status": "resolved",
-            "sha": HEAD_SHA,
+    ],
+}
+
+
+def copy_snapshot() -> dict[str, object]:
+    return copy.deepcopy(BASE)
+
+
+class BranchReconciliationTests(unittest.TestCase):
+    def state(self, snapshot: dict[str, object]) -> dict[str, object]:
+        return reconcile_inventory(snapshot)["pull_requests"][0]
+
+    def test_exact_repository_ref_and_sha_match(self) -> None:
+        self.assertEqual(self.state(copy_snapshot())["state"], "MATCHED")
+
+    def test_pr_head_omitted_from_branch_inventory_but_direct_ref_exists(self) -> None:
+        data = copy_snapshot()
+        data["branch_inventory"]["branches"] = []
+        self.assertEqual(self.state(data)["state"], "PR_HEAD_RESOLVED")
+
+    def test_fork_head_is_resolved_in_head_repository(self) -> None:
+        data = copy_snapshot()
+        data["pull_request_inventory"]["pull_requests"][0]["head_repository"] = (
+            "contributor/app"
+        )
+        data["direct_ref_lookups"][0]["repository"] = "contributor/app"
+        self.assertEqual(self.state(data)["state"], "PR_HEAD_RESOLVED")
+
+    def test_incomplete_branch_pagination_never_proves_absence(self) -> None:
+        data = copy_snapshot()
+        data["branch_inventory"]["pagination_complete"] = False
+        data["branch_inventory"]["branches"] = []
+        self.assertEqual(self.state(data)["state"], "INVENTORY_INCOMPLETE")
+
+    def test_incomplete_pr_pagination_is_explicit(self) -> None:
+        data = copy_snapshot()
+        data["pull_request_inventory"]["pagination_complete"] = False
+        self.assertEqual(self.state(data)["state"], "INVENTORY_INCOMPLETE")
+
+    def test_branch_page_errors_make_inventory_incomplete(self) -> None:
+        data = copy_snapshot()
+        data["branch_inventory"]["page_errors"] = ["page 2: rate limited"]
+        self.assertEqual(self.state(data)["state"], "INVENTORY_INCOMPLETE")
+
+    def test_pr_page_errors_make_inventory_incomplete(self) -> None:
+        data = copy_snapshot()
+        data["pull_request_inventory"]["page_errors"] = ["page 2: forbidden"]
+        self.assertEqual(self.state(data)["state"], "INVENTORY_INCOMPLETE")
+
+    def test_truncated_branch_inventory_is_incomplete(self) -> None:
+        data = copy_snapshot()
+        data["branch_inventory"]["truncated"] = True
+        self.assertEqual(self.state(data)["state"], "INVENTORY_INCOMPLETE")
+
+    def test_authoritative_not_found_is_distinct_but_unresolved(self) -> None:
+        data = copy_snapshot()
+        data["direct_ref_lookups"][0] = {
+            "repository": "acme/app",
+            "ref": "refs/heads/feature",
+            "status": "NOT_FOUND",
         }
-    ]
-    return {
-        "schema_version": 1,
-        "repository": REPOSITORY,
-        "branch_inventory": {
-            "repository": REPOSITORY,
-            "complete": branch_complete,
-            "truncated": branch_truncated,
-            "pages": [{"page": 1, "returned_count": len(branches), "has_next_page": False}],
-            "errors": [],
-            "branches": branches,
-        },
-        "open_pr_inventory": {
-            "repository": REPOSITORY,
-            "complete": pr_complete,
-            "truncated": False,
-            "pages": [{"page": 1, "returned_count": len(pull_requests), "has_next_page": False}],
-            "errors": [],
-            "pull_requests": pull_requests,
-        },
-        "direct_ref_lookups": lookups,
-    }
+        result = self.state(data)
+        self.assertEqual(result["state"], "UNRESOLVED")
+        self.assertIn("REF_ABSENT", result["reasons"])
 
+    def test_lookup_error_is_not_absence(self) -> None:
+        data = copy_snapshot()
+        data["direct_ref_lookups"][0] = {
+            "repository": "acme/app",
+            "ref": "refs/heads/feature",
+            "status": "ERROR",
+            "error": "FORBIDDEN",
+        }
+        result = self.state(data)
+        self.assertEqual(result["state"], "UNRESOLVED")
+        self.assertNotIn("REF_ABSENT", result["reasons"])
 
-class BranchInventoryReconciliationTests(unittest.TestCase):
-    def test_exact_branch_and_direct_ref_match(self) -> None:
-        result = MODULE.reconcile_inventory(make_snapshot())
-        self.assertEqual(result["inventory_state"], "COMPLETE")
-        self.assertEqual(result["pr_reconciliations"][0]["reconciliation_state"], "MATCHED")
+    def test_missing_lookup_is_not_absence(self) -> None:
+        data = copy_snapshot()
+        data["direct_ref_lookups"] = []
+        self.assertEqual(self.state(data)["state"], "UNRESOLVED")
 
-    def test_pr_head_resolved_when_branch_list_entry_is_absent(self) -> None:
-        snapshot = make_snapshot(
-            branches=[],
-            pull_requests=[
-                {
-                    "number": 8,
-                    "state": "open",
-                    "head_repository": "fork/repository",
-                    "head_ref": HEAD_REF,
-                    "head_sha": HEAD_SHA,
-                    "base_ref": "refs/heads/main",
-                    "base_sha": OTHER_SHA,
-                    "draft": True,
-                    "updated_at": "2026-12-11T00:00:00Z",
-                }
-            ],
-            lookups=[
-                {
-                    "repository": "fork/repository",
-                    "ref": HEAD_REF,
-                    "status": "resolved",
-                    "sha": HEAD_SHA,
-                }
-            ],
+    def test_changed_head_sha_is_stale(self) -> None:
+        data = copy_snapshot()
+        data["direct_ref_lookups"][0]["sha"] = SHA_B
+        self.assertEqual(self.state(data)["state"], "STALE")
+
+    def test_inventory_sha_disagreement_is_stale(self) -> None:
+        data = copy_snapshot()
+        data["branch_inventory"]["branches"][0]["sha"] = SHA_B
+        self.assertEqual(self.state(data)["state"], "STALE")
+
+    def test_same_ref_name_in_different_repository_does_not_match(self) -> None:
+        data = copy_snapshot()
+        data["branch_inventory"]["branches"][0]["repository"] = "other/app"
+        result = self.state(data)
+        self.assertEqual(result["state"], "PR_HEAD_RESOLVED")
+        self.assertIsNone(result["branch_inventory_sha"])
+
+    def test_branch_without_pr_is_preserved(self) -> None:
+        data = copy_snapshot()
+        data["branch_inventory"]["branches"].append(
+            {
+                "repository": "acme/app",
+                "ref": "refs/heads/no-pr",
+                "sha": SHA_B,
+            }
         )
-        result = MODULE.reconcile_inventory(snapshot)
-        self.assertEqual(
-            result["pr_reconciliations"][0]["reconciliation_state"], "PR_HEAD_RESOLVED"
-        )
+        result = reconcile_inventory(data)
+        self.assertEqual(len(result["branches"]), 2)
+        self.assertFalse(result["branches"][1]["has_open_pr_head"])
 
-    def test_same_branch_name_in_another_repository_does_not_match(self) -> None:
-        snapshot = make_snapshot(
-            branches=[{"repository": REPOSITORY, "ref": HEAD_REF, "sha": HEAD_SHA}],
-            pull_requests=[
-                {
-                    "number": 9,
-                    "state": "open",
-                    "head_repository": "fork/repository",
-                    "head_ref": HEAD_REF,
-                    "head_sha": HEAD_SHA,
-                    "base_ref": "refs/heads/main",
-                    "base_sha": OTHER_SHA,
-                    "draft": False,
-                    "updated_at": "2026-12-11T00:00:00Z",
-                }
-            ],
-            lookups=[
-                {
-                    "repository": "fork/repository",
-                    "ref": HEAD_REF,
-                    "status": "resolved",
-                    "sha": HEAD_SHA,
-                }
-            ],
-        )
-        result = MODULE.reconcile_inventory(snapshot)
-        self.assertEqual(
-            result["pr_reconciliations"][0]["reconciliation_state"], "PR_HEAD_RESOLVED"
-        )
-
-    def test_disagreeing_sha_is_stale(self) -> None:
-        snapshot = make_snapshot(
-            lookups=[
-                {
-                    "repository": REPOSITORY,
-                    "ref": HEAD_REF,
-                    "status": "resolved",
-                    "sha": OTHER_SHA,
-                }
-            ]
-        )
-        result = MODULE.reconcile_inventory(snapshot)
-        self.assertEqual(result["pr_reconciliations"][0]["reconciliation_state"], "STALE")
-
-    def test_explicit_404_is_unresolved_and_reports_ref_absent(self) -> None:
-        snapshot = make_snapshot(
-            branches=[],
-            lookups=[
-                {
-                    "repository": REPOSITORY,
-                    "ref": HEAD_REF,
-                    "status": "not_found",
-                    "http_status": 404,
-                }
-            ],
-        )
-        result = MODULE.reconcile_inventory(snapshot)
-        item = result["pr_reconciliations"][0]
-        self.assertEqual(item["reconciliation_state"], "UNRESOLVED")
-        self.assertEqual(item["direct_ref_state"], "REF_ABSENT")
-        self.assertIn("REF_ABSENT", item["reason"])
-
-    def test_failed_lookup_is_not_treated_as_absence(self) -> None:
-        snapshot = make_snapshot(
-            branches=[],
-            lookups=[
-                {
-                    "repository": REPOSITORY,
-                    "ref": HEAD_REF,
-                    "status": "failed",
-                    "error": "permission denied",
-                }
-            ],
-        )
-        result = MODULE.reconcile_inventory(snapshot)
-        item = result["pr_reconciliations"][0]
-        self.assertEqual(item["reconciliation_state"], "UNRESOLVED")
-        self.assertEqual(item["direct_ref_state"], "REF_LOOKUP_FAILED")
-        self.assertNotIn("REF_ABSENT", item["reason"])
-
-    def test_incomplete_pagination_prevents_absence_inference(self) -> None:
-        snapshot = make_snapshot(branches=[], branch_complete=False)
-        result = MODULE.reconcile_inventory(snapshot)
-        self.assertEqual(result["inventory_state"], "INCOMPLETE")
-        self.assertEqual(
-            result["pr_reconciliations"][0]["reconciliation_state"],
-            "INVENTORY_INCOMPLETE",
-        )
-
-    def test_truncated_inventory_is_incomplete_even_if_flag_says_complete(self) -> None:
-        snapshot = make_snapshot(branch_truncated=True)
-        result = MODULE.reconcile_inventory(snapshot)
-        self.assertEqual(
-            result["pr_reconciliations"][0]["reconciliation_state"], "INVENTORY_INCOMPLETE"
-        )
-
-    def test_non_contiguous_pages_mark_inventory_incomplete(self) -> None:
-        snapshot = make_snapshot()
-        snapshot["branch_inventory"]["pages"] = [
-            {"page": 1, "returned_count": 1, "has_next_page": True},
-            {"page": 3, "returned_count": 0, "has_next_page": False},
+    def test_large_inventory_is_not_capped(self) -> None:
+        data = copy_snapshot()
+        data["branch_inventory"]["branches"] += [
+            {
+                "repository": "acme/app",
+                "ref": f"refs/heads/branch-{index}",
+                "sha": SHA_B,
+            }
+            for index in range(1500)
         ]
-        result = MODULE.reconcile_inventory(snapshot)
-        self.assertEqual(result["inventory_state"], "INCOMPLETE")
-        self.assertEqual(
-            result["pr_reconciliations"][0]["reconciliation_state"],
-            "INVENTORY_INCOMPLETE",
-        )
+        self.assertEqual(len(reconcile_inventory(data)["branches"]), 1501)
 
-    def test_returned_count_mismatch_marks_inventory_incomplete(self) -> None:
-        snapshot = make_snapshot()
-        snapshot["branch_inventory"]["pages"][0]["returned_count"] = 0
-        result = MODULE.reconcile_inventory(snapshot)
-        self.assertEqual(result["inventory_state"], "INCOMPLETE")
-        self.assertEqual(
-            result["pr_reconciliations"][0]["reconciliation_state"],
-            "INVENTORY_INCOMPLETE",
-        )
+    def test_duplicate_direct_lookup_is_rejected(self) -> None:
+        data = copy_snapshot()
+        data["direct_ref_lookups"].append(dict(data["direct_ref_lookups"][0]))
+        with self.assertRaises(ValueError):
+            reconcile_inventory(data)
 
 
 if __name__ == "__main__":
