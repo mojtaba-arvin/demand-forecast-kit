@@ -718,8 +718,12 @@ class ERPNextClient:
             )
 
         known_invoice_ids = store.list_erpnext_sales_invoice_ids(tenant_id, warehouse_id)
-        present_invoice_ids = {str(invoice["invoice_id"]) for invoice in invoices}
-        deleted_invoice_count = len(known_invoice_ids - present_invoice_ids)
+        active_invoice_ids = {
+            str(invoice["invoice_id"])
+            for invoice in invoices
+            if int(invoice["docstatus"]) == 1 and invoice["lines"]
+        }
+        deleted_invoice_count = len(known_invoice_ids - active_invoice_ids)
         imported_stock = 0
         imported_orders = 0
         affected_skus: set[str] = set()
