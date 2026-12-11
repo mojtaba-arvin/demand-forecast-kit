@@ -3,6 +3,7 @@
 This module deliberately performs no network access and makes no lifecycle or
 cleanup authorization decisions. Collection and authorization belong elsewhere.
 """
+
 from __future__ import annotations
 
 from typing import Any
