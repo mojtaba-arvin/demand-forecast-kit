@@ -19,6 +19,7 @@ Repository guidance contains the minimum always-on GitHub routing invariants. Th
 | Skill | Trigger | Non-trigger |
 |---|---|---|
 | [Issue Creation Decision](issue-creation-decision/SKILL.md) | Decide whether work belongs in the actionable backlog; create, split, retain, close, or defer Issues. | Routine Issue collaboration or implementation with no backlog disposition decision. |
+| [Issue Naming](issue-naming/SKILL.md) | Create, review, correct, or govern human-authored Issue titles. | Routine Issue discussion with no title decision, or machine-generated transport titles governed locally. |
 
 ## Data quality and product enablement
 
@@ -43,13 +44,19 @@ Repository guidance contains the minimum always-on GitHub routing invariants. Th
 
 | Skill | Trigger | Non-trigger |
 |---|---|---|
-| [Branch Lifecycle](branch-lifecycle/SKILL.md) | Reconcile branch refs, open PR heads, workflow activity, branch reuse, PR completion, or safe cleanup. | Routine single-branch operations with no lifecycle decision. |
+| [Branch Lifecycle](branch-lifecycle/SKILL.md) | Reconcile branch refs, resolve every branch to merge/update/repair/close/preserve/archive/delete, complete PR stacks, or perform verified branch cleanup. | Routine single-branch operations with no lifecycle decision. |
 
 | Skill | Trigger | Non-trigger |
 |---|---|---|
 | [Actions Policy Blocker Remediation](actions-policy-blocker-remediation/SKILL.md) | Reproducible evidence shows an Actions event policy rejects a run before job execution. | Test failures, workflow bugs, runner outages, missing secrets, or quota exhaustion. |
 | [Commit Message Audit](commit-message-audit/SKILL.md) | Audit commit subjects/PR titles, remediate safe unmerged history, or implement target-adapted enforcement. | Writing one new commit message or rewriting merged history. |
 | [Branch Policy Implementation](branch-policy-implementation/SKILL.md) | A target's branch naming policy is missing, contradictory, or explicitly needs a retrofit. | Routine branch creation or replacing coherent local controls. |
+
+## Code review
+
+| Skill | Trigger | Non-trigger |
+|---|---|---|
+| [Fast Code Review](fast-code-review/SKILL.md) | Review a specified pull request using three senior-level engineering-risk questions; comment only on material, evidence-backed findings. | Portfolio-wide PR discovery, automated lint/format checks, general code explanation, or implementation without a requested review. |
 
 ## Repository engineering governance
 

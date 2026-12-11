@@ -74,7 +74,7 @@ Generate a schema-v2 manifest from the pinned Bootstrap contract plus observed d
 - Mark destination-specific files as repository-owned and external settings/configuration as owner-managed only where their ownership is known.
 - Initialize observed/applied state from the exact destination base and adoption plan; do not carry over source repository verification runs, trusted actor IDs, owner identity, or target-specific operational claims.
 - Preserve the exact Gateway repository/ref and Skill lock resolved from the pinned Bootstrap source; install the Gateway-owned target bundle through the canonical Gateway child Skill; record those paths as `externally-managed`. Preserve the source manifest's non-secret `gateway` runtime contract verbatim in the destination manifest; clearing it would sever the pinned component/workflow contract. Keep trusted actors empty. Adoption never installs credentials or grants App access.
-- Validate against the current manifest schema and component compatibility matrix before any write.
+- Validate against the current manifest schema and component compatibility matrix before any write. The matrix pins Bootstrap exactly and defines the minimum supported Gateway development line; each consumer's exact Gateway commit is separately locked and GH-022 qualified.
 
 Unknown ownership is not guessed. If a valid manifest cannot be produced without inventing target-specific values, adoption stops and reports the missing owner decision.
 
@@ -134,13 +134,13 @@ The direct GitHub Connector is an agent-side adapter: the agent performs support
 
 ## Required Gateway dependency
 
-Gateway is a first-class child dependency of the standard-agent Bootstrap install/adoption path, not an optional manual follow-up. The Bootstrap source's `.github/agent-gateway.json` and `.github/agent-gateway-skill.json` are the authoritative locator/ref and lock. The agent fetches the canonical Gateway Skill and `VERSION` from that exact immutable commit, verifies equality, and invokes the Skill's `BOOTSTRAP_CHILD` procedure as part of the same Preview and adoption PR. The Skill remains canonical in the Gateway repository and is never vendored into Bootstrap or the consumer. Gateway-owned target files are externally managed and excluded from Bootstrap overwrite/update ownership.
+Gateway is a first-class child dependency of the standard-agent Bootstrap install/adoption path, not an optional manual follow-up. The Bootstrap source's `.github/agent-gateway.json` and `.github/agent-gateway-skill.json` are the authoritative locator/ref and lock. The agent validates the complete Gateway operator config and Skill lock, then submits GH-022 `gateway.instance.qualify` through the configured Gateway Inbox for the exact target with `contents:read` as the minimum permission. It requires `GATEWAY_INSTANCE_QUALIFIED` and verifies the returned immutable Gateway ID/SHA/Skill version, App ID, target ID, installation ID, and permission map. Only then does it fetch the canonical Gateway Skill and `VERSION` from that exact immutable commit, verify equality, and invoke the Skill's `BOOTSTRAP_CHILD` procedure as part of the same Preview and adoption PR. The Skill remains canonical in the Gateway repository and is never vendored into Bootstrap or the consumer. Gateway-owned target files are externally managed and excluded from Bootstrap overwrite/update ownership.
 
-A successful adoption PR proves only that the repository files and source lock were prepared. It does not prove that the operator's GitHub App is installed on the target, that Actions are enabled, or that the App has required permissions. These are explicitly reported as operational prerequisites, not reasons to ask the user for a second installation command.
+The GH-022 qualification result proves that the configured Gateway App installation and requested minimum permission subset were available for the exact target at qualification time. The adoption PR proves only that the repository files and source lock were prepared. It does not prove that Actions are enabled or that permissions remain unchanged after qualification; those remain operational prerequisites and must not be represented as installed by the file PR.
 
 ## Explicit non-goals
 
-- A dedicated central Gateway API adoption operation; the required Gateway child Skill is invoked by the Bootstrap agent adapter.
+- A dedicated central Gateway API adoption operation; GH-022 is qualification only, while the required Gateway child Skill is invoked by the Bootstrap agent adapter.
 - Fleet management, continuous monitoring, automatic rollout, hosted control plane, dashboard, or database.
 - Automatic rewriting of existing project files or repository settings.
 - Generic reset-to-template, destructive conflict resolution, or automatic ownership transfer.
