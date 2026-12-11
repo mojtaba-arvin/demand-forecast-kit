@@ -51,7 +51,7 @@ def _validate_inventory(inventory: Any, *, name: str, item_key: str) -> None:
     previous_page = 0
     for page in inventory["pages"]:
         _require(isinstance(page, dict), f"{name}.pages entries must be objects")
-        _require(type(page.get("page")) is int and page["page"] > previous_page,
+        _require(type(page.get("page")) is int and page["page"] == previous_page + 1,
                  f"{name}.pages must contain increasing positive page numbers")
         _require(type(page.get("returned_count")) is int and page["returned_count"] >= 0,
                  f"{name}.pages returned_count must be non-negative")
@@ -64,7 +64,7 @@ def _validate_inventory(inventory: Any, *, name: str, item_key: str) -> None:
 
 def _validate_snapshot(snapshot: Any) -> None:
     _require(isinstance(snapshot, dict), "snapshot must be an object")
-    _require(snapshot.get("schema_version") == 1, "schema_version must equal 1")
+    _require(type(snapshot.get("schema_version")) is int and snapshot["schema_version"] == 1, "schema_version must equal 1")
     repository = snapshot.get("repository")
     _require(
         isinstance(repository, str) and _REPOSITORY.fullmatch(repository) is not None,
@@ -75,6 +75,10 @@ def _validate_snapshot(snapshot: Any) -> None:
     _require(
         snapshot["branch_inventory"]["repository"] == repository,
         "branch_inventory.repository must equal snapshot.repository",
+    )
+    _require(
+        snapshot["open_pr_inventory"]["repository"] == repository,
+        "open_pr_inventory.repository must equal snapshot.repository",
     )
     _require(isinstance(snapshot.get("direct_ref_lookups"), list),
              "direct_ref_lookups must be an array")
@@ -116,7 +120,7 @@ def _validate_snapshot(snapshot: Any) -> None:
                  "direct-ref lookup repository is invalid")
         _require(isinstance(ref, str) and _HEAD_REF.fullmatch(ref) is not None,
                  "direct-ref lookup ref must be a full refs/heads ref")
-        _require(status in {"resolved", "not_found", "failed"},
+        _require(isinstance(status, str) and status in {"resolved", "not_found", "failed"},
                  "direct-ref lookup status must be resolved, not_found, or failed")
         key = (repository_name, ref)
         _require(key not in seen_lookups, "duplicate direct-ref lookup for repository/ref")
