@@ -23,15 +23,23 @@ def _require(condition: bool, message: str) -> None:
         raise SnapshotError(message)
 
 
-def _is_complete(inventory: dict[str, Any]) -> bool:
+def _is_complete(inventory: dict[str, Any], item_key: str) -> bool:
     pages = inventory["pages"]
-    return (
-        inventory["complete"] is True
-        and inventory["truncated"] is False
-        and not inventory["errors"]
-        and bool(pages)
-        and pages[-1]["has_next_page"] is False
-    )
+    if (
+        inventory["complete"] is not True
+        or inventory["truncated"] is not False
+        or inventory["errors"]
+        or not pages
+    ):
+        return False
+    if [page["page"] for page in pages] != list(range(1, len(pages) + 1)):
+        return False
+    if any(
+        page["has_next_page"] is not (index < len(pages) - 1)
+        for index, page in enumerate(pages)
+    ):
+        return False
+    return sum(page["returned_count"] for page in pages) == len(inventory[item_key])
 
 
 def _validate_inventory(inventory: Any, *, name: str, item_key: str) -> None:
@@ -51,7 +59,7 @@ def _validate_inventory(inventory: Any, *, name: str, item_key: str) -> None:
     previous_page = 0
     for page in inventory["pages"]:
         _require(isinstance(page, dict), f"{name}.pages entries must be objects")
-        _require(type(page.get("page")) is int and page["page"] == previous_page + 1,
+        _require(type(page.get("page")) is int and page["page"] > previous_page,
                  f"{name}.pages must contain increasing positive page numbers")
         _require(type(page.get("returned_count")) is int and page["returned_count"] >= 0,
                  f"{name}.pages returned_count must be non-negative")
@@ -63,22 +71,7 @@ def _validate_inventory(inventory: Any, *, name: str, item_key: str) -> None:
             isinstance(error, str) and error,
             f"{name}.errors entries must be non-empty strings",
         )
-    if inventory["complete"] is True:
-        _require(
-            not inventory["truncated"] and not inventory["errors"] and bool(inventory["pages"]),
-            f"{name} cannot be complete with truncation, errors, or no pages",
-        )
-        for index, page in enumerate(inventory["pages"]):
-            expected_next = index < len(inventory["pages"]) - 1
-            _require(
-                page["has_next_page"] is expected_next,
-                f"{name}.pages has inconsistent next-page metadata",
-            )
-        _require(
-            sum(page["returned_count"] for page in inventory["pages"])
-            == len(inventory[item_key]),
-            f"{name}.pages returned_count does not match the collected items",
-        )
+
 
 
 def _validate_snapshot(snapshot: Any) -> None:
@@ -203,7 +196,9 @@ def reconcile_inventory(snapshot: dict[str, Any]) -> dict[str, Any]:
 
     branch_inventory = snapshot["branch_inventory"]
     pr_inventory = snapshot["open_pr_inventory"]
-    inventory_complete = _is_complete(branch_inventory) and _is_complete(pr_inventory)
+    inventory_complete = _is_complete(branch_inventory, "branches") and _is_complete(
+        pr_inventory, "pull_requests"
+    )
 
     branches = {
         (item["repository"], item["ref"]): item["sha"]
@@ -272,8 +267,8 @@ def reconcile_inventory(snapshot: dict[str, Any]) -> dict[str, Any]:
     return {
         "schema_version": 1,
         "repository": snapshot["repository"],
-        "branch_inventory_complete": _is_complete(branch_inventory),
-        "open_pr_inventory_complete": _is_complete(pr_inventory),
+        "branch_inventory_complete": _is_complete(branch_inventory, "branches"),
+        "open_pr_inventory_complete": _is_complete(pr_inventory, "pull_requests"),
         "inventory_state": "COMPLETE" if inventory_complete else "INCOMPLETE",
         "pr_reconciliations": reconciliations,
     }
