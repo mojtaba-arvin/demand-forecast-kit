@@ -59,19 +59,29 @@ def _validate_inventory(inventory: Any, *, name: str, item_key: str) -> None:
                  f"{name}.pages has_next_page must be boolean")
         previous_page = page["page"]
     for error in inventory["errors"]:
-        _require(isinstance(error, str) and error, f"{name}.errors entries must be non-empty strings")
+        _require(
+            isinstance(error, str) and error,
+            f"{name}.errors entries must be non-empty strings",
+        )
 
 
 def _validate_snapshot(snapshot: Any) -> None:
     _require(isinstance(snapshot, dict), "snapshot must be an object")
-    _require(type(snapshot.get("schema_version")) is int and snapshot["schema_version"] == 1, "schema_version must equal 1")
+    _require(
+        type(snapshot.get("schema_version")) is int and snapshot["schema_version"] == 1,
+        "schema_version must equal 1",
+    )
     repository = snapshot.get("repository")
     _require(
         isinstance(repository, str) and _REPOSITORY.fullmatch(repository) is not None,
         "repository is invalid",
     )
-    _validate_inventory(snapshot.get("branch_inventory"), name="branch_inventory", item_key="branches")
-    _validate_inventory(snapshot.get("open_pr_inventory"), name="open_pr_inventory", item_key="pull_requests")
+    _validate_inventory(
+        snapshot.get("branch_inventory"), name="branch_inventory", item_key="branches"
+    )
+    _validate_inventory(
+        snapshot.get("open_pr_inventory"), name="open_pr_inventory", item_key="pull_requests"
+    )
     _require(
         snapshot["branch_inventory"]["repository"] == repository,
         "branch_inventory.repository must equal snapshot.repository",
@@ -85,9 +95,15 @@ def _validate_snapshot(snapshot: Any) -> None:
 
     for branch in snapshot["branch_inventory"]["branches"]:
         _require(isinstance(branch, dict), "branch entries must be objects")
-        _require(branch.get("repository") == repository, "branch repository must equal branch inventory repository")
-        _require(isinstance(branch.get("ref"), str) and _HEAD_REF.fullmatch(branch["ref"]) is not None,
-                 "branch ref must be a full refs/heads ref")
+        _require(
+            branch.get("repository") == repository,
+            "branch repository must equal branch inventory repository",
+        )
+        _require(
+            isinstance(branch.get("ref"), str)
+            and _HEAD_REF.fullmatch(branch["ref"]) is not None,
+            "branch ref must be a full refs/heads ref",
+        )
         _require(isinstance(branch.get("sha"), str) and _SHA.fullmatch(branch["sha"]) is not None,
                  "branch sha must be a lowercase 40-character commit SHA")
 
@@ -98,12 +114,18 @@ def _validate_snapshot(snapshot: Any) -> None:
         _require(isinstance(pr.get("head_repository"), str)
                  and _REPOSITORY.fullmatch(pr["head_repository"]) is not None,
                  "PR head_repository is invalid")
-        _require(isinstance(pr.get("head_ref"), str) and _HEAD_REF.fullmatch(pr["head_ref"]) is not None,
-                 "PR head_ref must be a full refs/heads ref")
+        _require(
+            isinstance(pr.get("head_ref"), str)
+            and _HEAD_REF.fullmatch(pr["head_ref"]) is not None,
+            "PR head_ref must be a full refs/heads ref",
+        )
         _require(isinstance(pr.get("head_sha"), str) and _SHA.fullmatch(pr["head_sha"]) is not None,
                  "PR head_sha must be a lowercase 40-character commit SHA")
-        _require(isinstance(pr.get("base_ref"), str) and _HEAD_REF.fullmatch(pr["base_ref"]) is not None,
-                 "PR base_ref must be a full refs/heads ref")
+        _require(
+            isinstance(pr.get("base_ref"), str)
+            and _HEAD_REF.fullmatch(pr["base_ref"]) is not None,
+            "PR base_ref must be a full refs/heads ref",
+        )
         _require(isinstance(pr.get("base_sha"), str) and _SHA.fullmatch(pr["base_sha"]) is not None,
                  "PR base_sha must be a lowercase 40-character commit SHA")
         _require(type(pr.get("draft")) is bool, "PR draft must be boolean")
@@ -116,8 +138,11 @@ def _validate_snapshot(snapshot: Any) -> None:
         repository_name = lookup.get("repository")
         ref = lookup.get("ref")
         status = lookup.get("status")
-        _require(isinstance(repository_name, str) and _REPOSITORY.fullmatch(repository_name) is not None,
-                 "direct-ref lookup repository is invalid")
+        _require(
+            isinstance(repository_name, str)
+            and _REPOSITORY.fullmatch(repository_name) is not None,
+            "direct-ref lookup repository is invalid",
+        )
         _require(isinstance(ref, str) and _HEAD_REF.fullmatch(ref) is not None,
                  "direct-ref lookup ref must be a full refs/heads ref")
         _require(isinstance(status, str) and status in {"resolved", "not_found", "failed"},
@@ -126,8 +151,11 @@ def _validate_snapshot(snapshot: Any) -> None:
         _require(key not in seen_lookups, "duplicate direct-ref lookup for repository/ref")
         seen_lookups.add(key)
         if status == "resolved":
-            _require(isinstance(lookup.get("sha"), str) and _SHA.fullmatch(lookup["sha"]) is not None,
-                     "resolved direct-ref lookup requires a lowercase 40-character sha")
+            _require(
+                isinstance(lookup.get("sha"), str)
+                and _SHA.fullmatch(lookup["sha"]) is not None,
+                "resolved direct-ref lookup requires a lowercase 40-character sha",
+            )
         else:
             _require("sha" not in lookup or lookup["sha"] is None,
                      "non-resolved direct-ref lookup must not contain a sha")
