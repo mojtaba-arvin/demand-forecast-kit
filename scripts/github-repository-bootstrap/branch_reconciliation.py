@@ -1,274 +1,132 @@
-"""Pure reconciliation of independently collected Git branch and PR evidence.
+"""Pure reconciliation of independently collected GitHub branch and PR inventories.
 
-This module deliberately performs no network requests and never mutates refs.
-Inventory collection and lifecycle decisions belong to the caller.
+This module deliberately performs no network access and makes no lifecycle or
+cleanup authorization decisions. Collection and authorization belong elsewhere.
 """
-
 from __future__ import annotations
 
-import re
 from typing import Any
 
-_SHA = re.compile(r"^[0-9a-f]{40}$")
-_REPOSITORY = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
-_HEAD_REF = re.compile(r"^refs/heads/.+")
+SCHEMA_VERSION = 1
+PR_STATES = {"MATCHED", "PR_HEAD_RESOLVED", "UNRESOLVED", "STALE", "INVENTORY_INCOMPLETE"}
 
 
-class SnapshotError(ValueError):
-    """Raised when an inventory snapshot violates the documented contract."""
-
-
-def _require(condition: bool, message: str) -> None:
-    if not condition:
-        raise SnapshotError(message)
-
-
-def _is_complete(inventory: dict[str, Any], item_key: str) -> bool:
-    pages = inventory["pages"]
-    if (
-        inventory["complete"] is not True
-        or inventory["truncated"] is not False
-        or inventory["errors"]
-        or not pages
-    ):
-        return False
-    if [page["page"] for page in pages] != list(range(1, len(pages) + 1)):
-        return False
-    if any(
-        page["has_next_page"] is not (index < len(pages) - 1)
-        for index, page in enumerate(pages)
-    ):
-        return False
-    return sum(page["returned_count"] for page in pages) == len(inventory[item_key])
-
-
-def _validate_inventory(inventory: Any, *, name: str, item_key: str) -> None:
-    _require(isinstance(inventory, dict), f"{name} must be an object")
-    for key in ("repository", "complete", "truncated", "pages", "errors", item_key):
-        _require(key in inventory, f"{name}.{key} is required")
-    _require(
-        isinstance(inventory["repository"], str)
-        and _REPOSITORY.fullmatch(inventory["repository"]) is not None,
-        f"{name}.repository is invalid",
-    )
-    _require(type(inventory["complete"]) is bool, f"{name}.complete must be boolean")
-    _require(type(inventory["truncated"]) is bool, f"{name}.truncated must be boolean")
-    _require(isinstance(inventory["pages"], list), f"{name}.pages must be an array")
-    _require(isinstance(inventory["errors"], list), f"{name}.errors must be an array")
-    _require(isinstance(inventory[item_key], list), f"{name}.{item_key} must be an array")
-    previous_page = 0
-    for page in inventory["pages"]:
-        _require(isinstance(page, dict), f"{name}.pages entries must be objects")
-        _require(type(page.get("page")) is int and page["page"] > previous_page,
-                 f"{name}.pages must contain increasing positive page numbers")
-        _require(type(page.get("returned_count")) is int and page["returned_count"] >= 0,
-                 f"{name}.pages returned_count must be non-negative")
-        _require(type(page.get("has_next_page")) is bool,
-                 f"{name}.pages has_next_page must be boolean")
-        previous_page = page["page"]
-    for error in inventory["errors"]:
-        _require(
-            isinstance(error, str) and error,
-            f"{name}.errors entries must be non-empty strings",
-        )
-
-
-
-def _validate_snapshot(snapshot: Any) -> None:
-    _require(isinstance(snapshot, dict), "snapshot must be an object")
-    _require(
-        type(snapshot.get("schema_version")) is int and snapshot["schema_version"] == 1,
-        "schema_version must equal 1",
-    )
-    repository = snapshot.get("repository")
-    _require(
-        isinstance(repository, str) and _REPOSITORY.fullmatch(repository) is not None,
-        "repository is invalid",
-    )
-    _validate_inventory(
-        snapshot.get("branch_inventory"), name="branch_inventory", item_key="branches"
-    )
-    _validate_inventory(
-        snapshot.get("open_pr_inventory"), name="open_pr_inventory", item_key="pull_requests"
-    )
-    _require(
-        snapshot["branch_inventory"]["repository"] == repository,
-        "branch_inventory.repository must equal snapshot.repository",
-    )
-    _require(
-        snapshot["open_pr_inventory"]["repository"] == repository,
-        "open_pr_inventory.repository must equal snapshot.repository",
-    )
-    _require(isinstance(snapshot.get("direct_ref_lookups"), list),
-             "direct_ref_lookups must be an array")
-
-    seen_branches: set[tuple[str, str]] = set()
-    for branch in snapshot["branch_inventory"]["branches"]:
-        _require(isinstance(branch, dict), "branch entries must be objects")
-        _require(
-            branch.get("repository") == repository,
-            "branch repository must equal branch inventory repository",
-        )
-        _require(
-            isinstance(branch.get("ref"), str)
-            and _HEAD_REF.fullmatch(branch["ref"]) is not None,
-            "branch ref must be a full refs/heads ref",
-        )
-        _require(
-            isinstance(branch.get("sha"), str)
-            and _SHA.fullmatch(branch["sha"]) is not None,
-            "branch sha must be a lowercase 40-character commit SHA",
-        )
-        branch_key = (branch["repository"], branch["ref"])
-        _require(branch_key not in seen_branches, "duplicate branch inventory repository/ref")
-        seen_branches.add(branch_key)
-
-    seen_pr_numbers: set[int] = set()
-    for pr in snapshot["open_pr_inventory"]["pull_requests"]:
-        _require(isinstance(pr, dict), "pull request entries must be objects")
-        _require(type(pr.get("number")) is int and pr["number"] > 0, "PR number must be positive")
-        _require(pr["number"] not in seen_pr_numbers, "duplicate open PR number")
-        seen_pr_numbers.add(pr["number"])
-        _require(pr.get("state") == "open", "open_pr_inventory may contain only open PRs")
-        _require(isinstance(pr.get("head_repository"), str)
-                 and _REPOSITORY.fullmatch(pr["head_repository"]) is not None,
-                 "PR head_repository is invalid")
-        _require(
-            isinstance(pr.get("head_ref"), str)
-            and _HEAD_REF.fullmatch(pr["head_ref"]) is not None,
-            "PR head_ref must be a full refs/heads ref",
-        )
-        _require(isinstance(pr.get("head_sha"), str) and _SHA.fullmatch(pr["head_sha"]) is not None,
-                 "PR head_sha must be a lowercase 40-character commit SHA")
-        _require(
-            isinstance(pr.get("base_ref"), str)
-            and _HEAD_REF.fullmatch(pr["base_ref"]) is not None,
-            "PR base_ref must be a full refs/heads ref",
-        )
-        _require(isinstance(pr.get("base_sha"), str) and _SHA.fullmatch(pr["base_sha"]) is not None,
-                 "PR base_sha must be a lowercase 40-character commit SHA")
-        _require(type(pr.get("draft")) is bool, "PR draft must be boolean")
-        _require(isinstance(pr.get("updated_at"), str) and pr["updated_at"],
-                 "PR updated_at must be a non-empty timestamp string")
-
-    seen_lookups: set[tuple[str, str]] = set()
-    for lookup in snapshot["direct_ref_lookups"]:
-        _require(isinstance(lookup, dict), "direct-ref lookup entries must be objects")
-        repository_name = lookup.get("repository")
-        ref = lookup.get("ref")
-        status = lookup.get("status")
-        _require(
-            isinstance(repository_name, str)
-            and _REPOSITORY.fullmatch(repository_name) is not None,
-            "direct-ref lookup repository is invalid",
-        )
-        _require(isinstance(ref, str) and _HEAD_REF.fullmatch(ref) is not None,
-                 "direct-ref lookup ref must be a full refs/heads ref")
-        _require(isinstance(status, str) and status in {"resolved", "not_found", "failed"},
-                 "direct-ref lookup status must be resolved, not_found, or failed")
-        key = (repository_name, ref)
-        _require(key not in seen_lookups, "duplicate direct-ref lookup for repository/ref")
-        seen_lookups.add(key)
-        if status == "resolved":
-            _require(
-                isinstance(lookup.get("sha"), str)
-                and _SHA.fullmatch(lookup["sha"]) is not None,
-                "resolved direct-ref lookup requires a lowercase 40-character sha",
-            )
-        else:
-            _require("sha" not in lookup or lookup["sha"] is None,
-                     "non-resolved direct-ref lookup must not contain a sha")
-        if status == "not_found":
-            _require(lookup.get("http_status") == 404,
-                     "not_found is reserved for an explicit HTTP 404")
-        if status == "failed":
-            _require(isinstance(lookup.get("error"), str) and lookup["error"],
-                     "failed direct-ref lookup requires a reason")
+def _key(repository: str, ref: str) -> tuple[str, str]:
+    if not isinstance(repository, str) or not repository.strip() or "/" not in repository:
+        raise ValueError("repository must be a non-empty owner/name string")
+    if not isinstance(ref, str) or not ref.startswith("refs/heads/") or ref == "refs/heads/":
+        raise ValueError("ref must be an exact refs/heads/<branch> value")
+    return repository.lower(), ref
 
 
 def reconcile_inventory(snapshot: dict[str, Any]) -> dict[str, Any]:
-    """Reconcile open PR heads with branch inventory and direct ref lookups.
+    """Reconcile branch, PR-head, and direct-ref observations deterministically.
 
-    Matching is exact on (head_repository, refs/heads/head_ref). Missing refs
-    are never inferred from a short or incomplete branch-list response.
+    Required input keys:
+      schema_version, branch_inventory, pull_request_inventory, direct_ref_lookups
+
+    Incomplete inventories always produce INVENTORY_INCOMPLETE for each PR.
+    A lookup error or missing lookup never means REF_ABSENT. Only an explicit
+    NOT_FOUND lookup is reported as REF_ABSENT, and still maps to UNRESOLVED.
     """
-    _validate_snapshot(snapshot)
+    if not isinstance(snapshot, dict) or snapshot.get("schema_version") != SCHEMA_VERSION:
+        raise ValueError(f"schema_version must be {SCHEMA_VERSION}")
 
-    branch_inventory = snapshot["branch_inventory"]
-    pr_inventory = snapshot["open_pr_inventory"]
-    inventory_complete = _is_complete(branch_inventory, "branches") and _is_complete(
-        pr_inventory, "pull_requests"
+    branches_doc = snapshot.get("branch_inventory")
+    prs_doc = snapshot.get("pull_request_inventory")
+    lookups = snapshot.get("direct_ref_lookups")
+    if not isinstance(branches_doc, dict) or not isinstance(prs_doc, dict) or not isinstance(lookups, list):
+        raise ValueError("branch_inventory, pull_request_inventory, and direct_ref_lookups are required")
+
+    branch_complete = (
+        branches_doc.get("pagination_complete") is True
+        and not branches_doc.get("page_errors")
+        and branches_doc.get("truncated") is not True
+    )
+    pr_complete = (
+        prs_doc.get("pagination_complete") is True
+        and not prs_doc.get("page_errors")
+        and prs_doc.get("truncated") is not True
     )
 
-    branches = {
-        (item["repository"], item["ref"]): item["sha"]
-        for item in branch_inventory["branches"]
-    }
-    lookups = {
-        (item["repository"], item["ref"]): item
-        for item in snapshot["direct_ref_lookups"]
-    }
+    branches: dict[tuple[str, str], str] = {}
+    for item in branches_doc.get("branches", []):
+        key = _key(item["repository"], item["ref"])
+        if key in branches:
+            raise ValueError(f"duplicate branch observation: {key}")
+        branches[key] = item["sha"]
 
-    reconciliations: list[dict[str, Any]] = []
-    for pr in sorted(pr_inventory["pull_requests"], key=lambda item: item["number"]):
-        key = (pr["head_repository"], pr["head_ref"])
+    lookup_map: dict[tuple[str, str], dict[str, Any]] = {}
+    for item in lookups:
+        key = _key(item["repository"], item["ref"])
+        if key in lookup_map:
+            raise ValueError(f"duplicate direct-ref lookup: {key}")
+        if item.get("status") not in {"FOUND", "NOT_FOUND", "ERROR"}:
+            raise ValueError("direct-ref status must be FOUND, NOT_FOUND, or ERROR")
+        lookup_map[key] = item
+
+    results = []
+    for pr in sorted(prs_doc.get("pull_requests", []), key=lambda x: x["number"]):
+        number = pr["number"]
+        head_repo = pr["head_repository"]
+        head_ref = pr["head_ref"]
+        head_sha = pr["head_sha"]
+        key = _key(head_repo, head_ref)
+        reasons: list[str] = []
         branch_sha = branches.get(key)
-        lookup = lookups.get(key)
-        direct_status = lookup["status"] if lookup else "missing"
-        direct_sha = lookup.get("sha") if lookup else None
-        ref_state = (
-            "REF_PRESENT"
-            if direct_status == "resolved"
-            else "REF_ABSENT"
-            if direct_status == "not_found"
-            else "REF_LOOKUP_FAILED"
-        )
-        reason: str
+        lookup = lookup_map.get(key)
 
-        if not inventory_complete:
+        if not branch_complete or not pr_complete:
             state = "INVENTORY_INCOMPLETE"
-            reason = "branch or open-PR pagination is incomplete, truncated, or has errors"
+            if not branch_complete:
+                reasons.append("BRANCH_PAGINATION_INCOMPLETE")
+            if not pr_complete:
+                reasons.append("PR_PAGINATION_INCOMPLETE")
         elif lookup is None:
             state = "UNRESOLVED"
-            reason = "no direct head-ref lookup was supplied"
-        elif direct_status == "not_found":
+            reasons.append("DIRECT_REF_LOOKUP_MISSING")
+        elif lookup["status"] == "ERROR":
             state = "UNRESOLVED"
-            reason = "direct head-ref lookup returned explicit HTTP 404 (REF_ABSENT)"
-        elif direct_status == "failed":
+            reasons.append("DIRECT_REF_LOOKUP_FAILED")
+            if lookup.get("error"):
+                reasons.append(str(lookup["error"]))
+        elif lookup["status"] == "NOT_FOUND":
             state = "UNRESOLVED"
-            reason = f"direct head-ref lookup failed: {lookup['error']}"
-        elif direct_sha != pr["head_sha"] or (
-            branch_sha is not None and branch_sha != pr["head_sha"]
-        ):
+            reasons.append("REF_ABSENT")
+        elif lookup.get("sha") != head_sha:
             state = "STALE"
-            reason = "PR head SHA, direct-ref SHA, and/or branch-inventory SHA disagree"
+            reasons.append("PR_HEAD_SHA_DIFFERS_FROM_DIRECT_REF")
+        elif branch_sha is not None and branch_sha != lookup.get("sha"):
+            state = "STALE"
+            reasons.append("BRANCH_INVENTORY_SHA_DIFFERS_FROM_DIRECT_REF")
         elif branch_sha is None:
             state = "PR_HEAD_RESOLVED"
-            reason = "branch-list entry is absent, but direct lookup resolves the exact PR head SHA"
+            reasons.append("DIRECT_REF_PRESENT_BUT_OMITTED_FROM_BRANCH_INVENTORY")
         else:
             state = "MATCHED"
-            reason = "branch inventory and direct lookup agree with the exact PR head SHA"
 
-        reconciliations.append(
-            {
-                "pr_number": pr["number"],
-                "head_repository": pr["head_repository"],
-                "head_ref": pr["head_ref"],
-                "head_sha": pr["head_sha"],
-                "branch_inventory_sha": branch_sha,
-                "direct_ref_status": direct_status,
-                "direct_ref_state": ref_state,
-                "direct_ref_sha": direct_sha,
-                "reconciliation_state": state,
-                "reason": reason,
-            }
-        )
+        results.append({
+            "number": number,
+            "head_repository": head_repo,
+            "head_ref": head_ref,
+            "head_sha": head_sha,
+            "branch_inventory_sha": branch_sha,
+            "direct_ref_status": lookup["status"] if lookup else "NOT_OBSERVED",
+            "direct_ref_sha": lookup.get("sha") if lookup else None,
+            "state": state,
+            "reasons": reasons,
+        })
 
+    independent_branches = [
+        {"repository": repo, "ref": ref, "sha": sha, "has_open_pr_head": any(
+            item["head_repository"].lower() == repo and item["head_ref"] == ref
+            for item in results
+        )}
+        for (repo, ref), sha in sorted(branches.items())
+    ]
     return {
-        "schema_version": 1,
-        "repository": snapshot["repository"],
-        "branch_inventory_complete": _is_complete(branch_inventory, "branches"),
-        "open_pr_inventory_complete": _is_complete(pr_inventory, "pull_requests"),
-        "inventory_state": "COMPLETE" if inventory_complete else "INCOMPLETE",
-        "pr_reconciliations": reconciliations,
+        "schema_version": SCHEMA_VERSION,
+        "inventory_complete": branch_complete and pr_complete,
+        "pull_requests": results,
+        "branches": independent_branches,
     }
