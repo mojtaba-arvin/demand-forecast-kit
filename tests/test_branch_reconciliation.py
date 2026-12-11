@@ -25,9 +25,7 @@ BASE = {
         "repository": "acme/app",
         "pagination_complete": True,
         "pages_observed": 2,
-        "branches": [
-            {"repository": "acme/app", "ref": "refs/heads/feature", "sha": SHA_A}
-        ],
+        "branches": [{"repository": "acme/app", "ref": "refs/heads/feature", "sha": SHA_A}],
     },
     "pull_request_inventory": {
         "pagination_complete": True,
@@ -72,9 +70,7 @@ class BranchReconciliationTests(unittest.TestCase):
 
     def test_fork_head_is_resolved_in_head_repository(self) -> None:
         data = copy_snapshot()
-        data["pull_request_inventory"]["pull_requests"][0]["head_repository"] = (
-            "contributor/app"
-        )
+        data["pull_request_inventory"]["pull_requests"][0]["head_repository"] = "contributor/app"
         data["direct_ref_lookups"][0]["repository"] = "contributor/app"
         self.assertEqual(self.state(data)["state"], "PR_HEAD_RESOLVED")
 
