@@ -139,7 +139,9 @@ class BranchInventoryReconciliationTests(unittest.TestCase):
             ],
         )
         result = MODULE.reconcile_inventory(snapshot)
-        self.assertEqual(result["pr_reconciliations"][0]["reconciliation_state"], "PR_HEAD_RESOLVED")
+        self.assertEqual(
+            result["pr_reconciliations"][0]["reconciliation_state"], "PR_HEAD_RESOLVED"
+        )
 
     def test_disagreeing_sha_is_stale(self) -> None:
         snapshot = make_snapshot(
