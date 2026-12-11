@@ -61,6 +61,7 @@ def test_external_image_does_not_require_docker_socket_or_runtime_installs() -> 
     assert "run_benchmarks.py" in runner
     assert "calibration_command = [" in runner
     assert '"--minimum-runs"' in runner
+    assert "RUN_COUNT = 10" in runner
     assert "SHA256SUMS" in runner
     assert "upload_asset" in runner
     assert "image-size-report.json" in runner
