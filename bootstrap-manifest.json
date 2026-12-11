@@ -36,9 +36,27 @@
     "trusted_actor_ids": []
   },
   "verification": {
-    "last_verified_at": null,
-    "state": "NOT_VERIFIED",
-    "evidence": {}
+    "state": "VERIFIED",
+    "last_verified_at": "2026-12-11T12:49:57Z",
+    "evidence": {
+      "workflow": ".github/workflows/bootstrap-manifest-verify.yml",
+      "run_id": 48785974047,
+      "run_url": "https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/48785974047",
+      "target_sha": "e638e9110e645cd98696f7a56b2d4b1f3241e215",
+      "source_sha": "920bc03e92feb555c362bfd939f6cfa516058708",
+      "observed_at": "2026-12-11T12:49:53.035850Z",
+      "completed_at": "2026-12-11T12:49:57Z",
+      "audit_summary": {
+        "MATCH": 53,
+        "UNMANAGED": 21
+      },
+      "bootstrap_managed_paths": 53,
+      "non_bootstrap_managed_paths": 21,
+      "total_paths": 74,
+      "drift_count": 0,
+      "unreadable_count": 0,
+      "failures": []
+    }
   },
   "template_provenance": {
     "used": true,
