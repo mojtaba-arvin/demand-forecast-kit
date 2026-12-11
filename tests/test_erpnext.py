@@ -5,7 +5,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 import pytest
 
-from demand_forecast_kit.erpnext import ERPNextClient, validate_expected_counts
+from demand_forecast_kit.erpnext import ERPNextClient, ERPNextRequestError, validate_expected_counts
 from demand_forecast_kit.operations import OperationalStore
 
 EMPTY_EXPECTED_COUNTS = {
@@ -87,6 +87,8 @@ def test_erpnext_sync_imports_bin_stock_and_daily_sales(tmp_path) -> None:
                     "warehouse": "WH-1",
                 }
             ]
+        elif doctype == "Item":
+            data = [{"name": "SKU-1"}]
         else:
             raise AssertionError(f"unexpected ERPNext resource: {doctype}")
         return json.dumps({"data": data}).encode()
@@ -119,10 +121,78 @@ def test_erpnext_sync_imports_bin_stock_and_daily_sales(tmp_path) -> None:
         "Bin",
         "Sales Invoice",
         "Sales Invoice Item",
+        "Item",
         "Purchase Order",
         "Purchase Order Item",
+        "Item",
     ]
     assert calls == expected_calls * 2
+
+
+def test_child_table_resources_are_filtered_by_visible_item_permissions() -> None:
+    requested: list[str] = []
+
+    def transport(url, method, headers, body, timeout):
+        doctype = unquote(urlsplit(url).path.rsplit("/", 1)[-1])
+        query = parse_qs(urlsplit(url).query)
+        requested.append(doctype)
+        if doctype == "Sales Invoice Item":
+            return json.dumps(
+                {
+                    "data": [
+                        {"item_code": "SKU-ALLOWED", "qty": 2, "parent": "SINV-1"},
+                        {"item_code": "SKU-RESTRICTED", "qty": 9, "parent": "SINV-1"},
+                    ]
+                }
+            ).encode()
+        if doctype == "Item":
+            expected_filter = json.dumps(
+                [["name", "in", ["SKU-ALLOWED", "SKU-RESTRICTED"]]],
+                separators=(",", ":"),
+            )
+            assert query["filters"] == [expected_filter]
+            return json.dumps({"data": [{"name": "SKU-ALLOWED"}]}).encode()
+        raise AssertionError(f"unexpected ERPNext resource: {doctype}")
+
+    client = ERPNextClient("https://erp.example", "key", "secret", transport=transport)
+    rows = client._all_resources(
+        "Sales Invoice Item",
+        fields=["item_code", "qty", "parent"],
+        filters=[["parent", "=", "SINV-1"]],
+        parent="Sales Invoice",
+    )
+
+    assert rows == [{"item_code": "SKU-ALLOWED", "qty": 2, "parent": "SINV-1"}]
+    assert requested == ["Sales Invoice Item", "Item"]
+
+
+def test_child_table_rows_without_item_code_are_dropped() -> None:
+    requested: list[str] = []
+
+    def transport(url, method, headers, body, timeout):
+        doctype = unquote(urlsplit(url).path.rsplit("/", 1)[-1])
+        requested.append(doctype)
+        if doctype == "Sales Invoice Item":
+            return json.dumps({"data": [{"item_code": "", "qty": 2}]}).encode()
+        raise AssertionError(f"unexpected ERPNext resource: {doctype}")
+
+    client = ERPNextClient("https://erp.example", "key", "secret", transport=transport)
+    assert client._all_resources("Sales Invoice Item", fields=["item_code", "qty"]) == []
+    assert requested == ["Sales Invoice Item"]
+
+
+def test_child_table_permission_lookup_fails_closed() -> None:
+    def transport(url, method, headers, body, timeout):
+        doctype = unquote(urlsplit(url).path.rsplit("/", 1)[-1])
+        if doctype == "Sales Invoice Item":
+            return json.dumps({"data": [{"item_code": "SKU-1", "qty": 2}]}).encode()
+        if doctype == "Item":
+            raise ERPNextRequestError("ERPNext returned HTTP 403", status_code=403)
+        raise AssertionError(f"unexpected ERPNext resource: {doctype}")
+
+    client = ERPNextClient("https://erp.example", "key", "secret", transport=transport)
+    with pytest.raises(ERPNextRequestError, match="HTTP 403"):
+        client._all_resources("Sales Invoice Item", fields=["item_code", "qty"])
 
 
 def test_erpnext_client_validates_configuration_and_response() -> None:
@@ -212,6 +282,8 @@ def test_erpnext_incremental_sync_reconciles_invoice_edits_and_cancellations(tmp
             data = orders
         elif doctype == "Purchase Order Item":
             data = purchase_items if orders and orders[0]["docstatus"] == 1 else []
+        elif doctype == "Item":
+            data = [{"name": "SKU-1"}]
         else:
             raise AssertionError(doctype)
         return json.dumps({"data": data}).encode()
@@ -366,6 +438,8 @@ def test_erpnext_sync_does_not_overwrite_manual_demand_or_advance_watermark(tmp_
             ]
         elif doctype == "Sales Invoice Item":
             data = [{"item_code": "SKU-1", "qty": 5, "parent": "SINV-1", "warehouse": "WH-1"}]
+        elif doctype == "Item":
+            data = [{"name": "SKU-1"}]
         else:
             data = []
         return json.dumps({"data": data}).encode()
@@ -438,6 +512,7 @@ def test_erpnext_purchase_order_source_timestamps_fence_stale_updates(tmp_path) 
 
 def test_erpnext_full_reconciliation_removes_hard_deleted_source_records(tmp_path) -> None:
     resources = {
+        "Item": [{"name": "SKU-1"}, {"name": "SKU-2"}, {"name": "SKU-3"}],
         "Bin": [
             {
                 "item_code": "SKU-1",
@@ -571,6 +646,7 @@ def test_erpnext_full_reconciliation_removes_hard_deleted_source_records(tmp_pat
 
 def test_erpnext_full_reconciliation_fetch_failure_does_not_apply_deletions(tmp_path) -> None:
     resources = {
+        "Item": [{"name": "SKU-1"}, {"name": "SKU-2"}, {"name": "SKU-3"}],
         "Bin": [
             {
                 "item_code": "SKU-1",
@@ -646,6 +722,7 @@ def test_erpnext_full_reconciliation_fetch_failure_does_not_apply_deletions(tmp_
 
 def test_erpnext_full_reconciliation_rejects_unexpected_empty_snapshot(tmp_path) -> None:
     resources = {
+        "Item": [{"name": "SKU-1"}, {"name": "SKU-2"}, {"name": "SKU-3"}],
         "Bin": [
             {
                 "item_code": "SKU-1",
@@ -693,6 +770,7 @@ def test_erpnext_full_reconciliation_aborts_if_snapshot_changes_between_reads(
     tmp_path,
 ) -> None:
     resources = {
+        "Item": [{"name": "SKU-1"}, {"name": "SKU-2"}, {"name": "SKU-3"}],
         "Bin": [
             {
                 "item_code": "SKU-1",
@@ -849,6 +927,7 @@ def test_full_reconciliation_rejects_stable_permission_limited_counts_before_mut
     tmp_path,
 ) -> None:
     resources = {
+        "Item": [{"name": "SKU-1"}, {"name": "SKU-2"}, {"name": "SKU-3"}],
         "Bin": [
             {
                 "item_code": "SKU-1",
@@ -943,6 +1022,7 @@ def test_full_reconciliation_requires_ack_for_empty_child_resource_with_local_li
     tmp_path, empty_resource: str, empty_count_key: str
 ) -> None:
     resources = {
+        "Item": [{"name": "SKU-1"}, {"name": "SKU-2"}, {"name": "SKU-3"}],
         "Bin": [
             {
                 "item_code": "SKU-1",
@@ -1013,6 +1093,7 @@ def test_full_reconciliation_requires_ack_for_empty_child_resource_with_local_li
 
 def test_full_reconciliation_counts_raw_duplicate_child_rows_before_aggregation(tmp_path) -> None:
     resources = {
+        "Item": [{"name": "SKU-1"}, {"name": "SKU-2"}, {"name": "SKU-3"}],
         "Bin": [
             {
                 "item_code": "SKU-1",
@@ -1097,6 +1178,7 @@ def test_full_reconciliation_counts_raw_duplicate_child_rows_before_aggregation(
 
 def test_erpnext_full_snapshot_paginates_all_five_resources() -> None:
     resources = {
+        "Item": [{"name": "SKU-1"}, {"name": "SKU-2"}, {"name": "SKU-3"}],
         "Bin": [
             {
                 "item_code": f"SKU-{index}",
@@ -1175,4 +1257,58 @@ def test_erpnext_full_snapshot_paginates_all_five_resources() -> None:
     assert len(orders) == 3
     assert [invoice["_source_line_count"] for invoice in invoices] == [1, 1, 1]
     assert [order["_source_line_count"] for order in orders] == [1, 1, 1]
-    assert requested_offsets == {doctype: [0, 2] for doctype in resources}
+    expected_offsets = {doctype: [0, 2] for doctype in resources}
+    expected_offsets["Item"] = [0, 2, 0, 2]
+    assert requested_offsets == expected_offsets
+
+
+def test_erpnext_full_reconciliation_counts_cancelled_invoice_as_removed(tmp_path) -> None:
+    resources = {
+        "Bin": [],
+        "Sales Invoice": [
+            {
+                "name": "SINV-CANCELLED",
+                "posting_date": "2026-11-24",
+                "docstatus": 2,
+                "modified": "2026-11-25 11:00:00",
+            }
+        ],
+        "Sales Invoice Item": [],
+        "Purchase Order": [],
+        "Purchase Order Item": [],
+    }
+
+    def transport(url, method, headers, body, timeout):
+        doctype = unquote(urlsplit(url).path.rsplit("/", 1)[-1])
+        return json.dumps({"data": resources[doctype]}).encode()
+
+    store = OperationalStore(tmp_path / "cancelled-invoice.sqlite")
+    store.create_warehouse("tenant-a", "WH-1", "Main", "main")
+    store.apply_erpnext_sales_invoice(
+        "tenant-a",
+        "WH-1",
+        "SINV-CANCELLED",
+        posting_date="2026-11-24",
+        docstatus=1,
+        modified_at="2026-11-25T10:00:00+00:00",
+        lines=[{"sku_id": "SKU-1", "quantity": 5}],
+    )
+    client = ERPNextClient("https://erp.example", "key", "secret", transport=transport)
+
+    result = client.reconcile_warehouse(
+        store,
+        "tenant-a",
+        "WH-1",
+        expected_counts={
+            "Bin": 0,
+            "Sales Invoice": 1,
+            "Sales Invoice Item": 0,
+            "Purchase Order": 0,
+            "Purchase Order Item": 0,
+        },
+        allow_empty_snapshot=True,
+    )
+
+    assert result["deleted_sales_invoices"] == 1
+    assert store.demand_history("tenant-a", "WH-1", "SKU-1")[0]["demand"] == 0
+    assert store.list_erpnext_sales_invoice_ids("tenant-a", "WH-1") == set()
