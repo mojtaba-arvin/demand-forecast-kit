@@ -1261,6 +1261,7 @@ def test_erpnext_full_snapshot_paginates_all_five_resources() -> None:
     expected_offsets["Item"] = [0, 2, 0, 2]
     assert requested_offsets == expected_offsets
 
+
 def test_erpnext_full_reconciliation_counts_cancelled_invoice_as_removed(tmp_path) -> None:
     resources = {
         "Bin": [],
