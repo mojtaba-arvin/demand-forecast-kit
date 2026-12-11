@@ -1,8 +1,8 @@
 # Project roadmap and evidence-gated execution plan
 
 **Status date:** 2026-12-11  
-**Status baseline:** `main` at `ac44052a27b232b51706acb9d395b6afc6aec18b` (PR #267 merge commit).  
-**Roadmap refresh:** Issue #287; documentation-only.
+**Status baseline:** `main` at `2cedd266a86c39b704f3cc6497811298553fd204` (PR #290 merge commit; baseline for this refresh).  
+**Roadmap refresh:** Issue #291; documentation-only.
 
 This roadmap distinguishes implemented product capability, automated verification, external operational acceptance, and empirical evidence. A merged implementation or passing synthetic CI does not automatically satisfy an external acceptance or business-evidence gate.
 
@@ -20,20 +20,19 @@ This roadmap distinguishes implemented product capability, automated verificatio
 | Performance regression calibration | Harness implemented; reference calibration pending | #31's benchmark harness, containerized runner and calibration tooling are on main. #123 adds the one-shot Docker runner orchestration and immutable evidence path. No dedicated `demand-forecast-reference` physical host or ten qualifying independent same-SHA Full Profile runs has been verified. Keep regression enforcement disabled. |
 | Backup and recovery | Local implementation complete; clean-host acceptance pending | Local Restic/SQLite backup and restore, systemd configuration and CI round-trip checks are implemented. #122 still requires a genuine off-host backup and independent clean-host restore with post-restore checks. |
 | Backup failure observability | Deferred by accepted decision | #229 is deferred under `docs/decisions/2026-12-09-validation-workstreams.md`. Do not add backup alerts, schedules, object-storage integration or upstream ERPNext changes until deployment requirements, RPO/RTO and operational ownership are defined. |
-| Bootstrap adoption and manifest verification | Partially verified; composite update pending | #274's read-only verifier and source-aware audit are merged. A fresh GH-021 Preview against the corrected immutable Bootstrap source `ed6550cb41cd28c903de6b2293613904cbcccd61` is still required, followed by reviewed apply, exact-head CI and a clean post-apply audit. The old PR #282 is superseded and must not be merged. |
+| Bootstrap adoption and manifest verification | Partially verified; composite update queued | #274's read-only verifier and source-aware audit are merged. The live Gateway GH-021 catalog now pins Bootstrap `0.1.0-dev.9` at immutable source `920bc03e92feb555c362bfd939f6cfa516058708`. A fresh read-only composite Preview is queued as Gateway Issue #2560 (`demand-forecast-kit-bootstrap-preview-20261211-01`); no target write or replacement PR is claimed until its terminal result is inspected. The old PR #282 remains superseded. |
 
 ## Ordered execution plan
 
 ### P0 — finish repository-owned correctness and adoption work
 
 1. **Bootstrap adoption reconciliation (#274, #277, #281).**
-   - Generate a fresh Gateway GH-021 Preview for the corrected immutable source SHA recorded in #274.
-   - Inspect the child result, plan digest, exact destination base SHA, changed paths and ownership decisions.
+   - Use the current Gateway-approved Bootstrap dev9 source SHA `920bc03e92feb555c362bfd939f6cfa516058708`; the read-only GH-021 composite Preview is queued as Gateway Issue #2560. Inspect its child result, plan digest, exact destination base SHA, changed paths and ownership decisions before any Apply.
    - Apply only that exact Preview through Gateway to create a replacement PR.
    - Require exact-head CI and preserve repository-owned/owner-managed paths.
    - Dispatch the read-only verifier and record the exact resulting SHA, source SHA, run ID and audit summary. Do not mark the manifest VERIFIED unless every managed path matches.
    - #277 has zero managed paths and a manifest-only diff; do not merge it.
-   - #281 is tied to the superseded source SHA `603c210ad5330e5d8c6e81d7336b3c2f82aeccc4`; preserve it as a checkpoint until the replacement Preview reconciles it.
+   - #281 remains a checkpoint for the old source SHA `603c210ad5330e5d8c6e81d7336b3c2f82aeccc4`. The current dev9 source contains the useful managed files from that branch; do not merge its stale blobs or cherry-pick them outside the composite Preview.
 
 2. **Keep the local Self-Data workflow usable (#253/#255/#256).**
    - Preserve the existing readers and capability-specific qualification; do not introduce a second importer or mandatory central catalog.
@@ -85,19 +84,19 @@ This roadmap distinguishes implemented product capability, automated verificatio
 
 ## Branch-lifecycle snapshot — 2026-12-11
 
-The live inventory was paginated to completion: page 1 returned five non-default refs plus `main`; page 2 was empty. Open PR inventory is complete and contains zero PRs. Each non-default ref was directly resolved to the exact SHA below. No active workflow run was found for these five branch heads.
+The live inventory was paginated to completion against `main` `2cedd266a86c39b704f3cc6497811298553fd204`: page 1 returned five non-default refs plus `main`; page 2 was empty. Open PR inventory is complete and contains zero PRs. Current branch-list head SHAs are recorded below. No queued or in-progress workflow run was found for these five branch heads.
 
 | Branch | Exact head SHA | Compare to main | Lifecycle disposition |
 | --- | --- | --- | --- |
-| `chore/issue-277-template-update-f7e3e6cd1095` | `22480a4d650ffb93f6bdbaa9ab5c82aff2be9ff7` | 1 ahead / 6 behind; only `bootstrap-manifest.json` differs | **Active checkpoint** under open #277. Preview reports zero managed paths; manifest-only change is not a valid adoption. Preserve; do not merge/delete. |
-| `chore/issue-281-template-update-603c210ad533` | `4a33e41c769e9b3acf99f46e345adbc0b7413746` | 1 ahead / 3 behind; 12 files differ | **Active checkpoint** under open #281. Bound to superseded Bootstrap source `603c210...`; preserve pending fresh GH-021 Preview. PR #282 is superseded. |
-| `feat/issue-123-external-host-acceptance` | `f3616a8333b18dbbe6011f10970a274471038aa4` | 5 ahead / 74 behind; 5 files differ | **Historical**. The current main runner, launcher and image contract supersede this older slice. Remaining differences are stale docs/tests or earlier launcher behavior; no safe independent feature was identified. Preserve under `AGENTS.md`. |
-| `test/issue-123-external-host-acceptance` | `bb0c4f584e0a8580861479c1184854007695fdf0` | 81 ahead / 76 behind; 12 files differ | **Historical**. It contains an older alternative runner/image workflow and dependency set. Main has the newer minimal image, immutable image-size report and more complete launcher. Branch-only lines are tied to the superseded design; no wholesale merge/cherry-pick is safe. Preserve under `AGENTS.md`. |
-| `feat/issue-212-extended-policy-contract` | `5f089ae8f6e2ae2feeeccf67a9b34ec617addfe8` | 74 ahead / 88 behind; 21 files differ | **Historical**. Its older `supplier_moq`/`supplier_pack_size` API predates the merged `supplier_constraints` contract and later worker/telemetry changes. PR #223 and subsequent main work supersede the implementation; branch-specific tests use the obsolete contract. Preserve; do not merge or delete. |
+| `chore/issue-277-template-update-f7e3e6cd1095` | `22480a4d650ffb93f6bdbaa9ab5c82aff2be9ff7` | 1 ahead / 8 behind; only `bootstrap-manifest.json` differs | **Active checkpoint** under open #277. Preview reports zero managed paths; manifest-only change is not a valid adoption. Preserve; do not merge/delete. |
+| `chore/issue-281-template-update-603c210ad533` | `4a33e41c769e9b3acf99f46e345adbc0b7413746` | 1 ahead / 5 behind; 12 files differ | **Active checkpoint** under open #281. Bound to superseded source `603c210...`; preserve pending current dev9 composite Preview #2560. Source-owned files must come from the new Preview, not old branch blobs. |
+| `feat/issue-123-external-host-acceptance` | `f3616a8333b18dbbe6011f10970a274471038aa4` | 5 ahead / 76 behind; 5 files differ | **Historical**. Main already contains newer authenticated image-lock retrieval, terminal detection, retry/failure handling and current launcher docs. PR #289 was closed as superseded; its only useful missing assertion was carried into PR #290 and merged. Preserve this legacy ref under `AGENTS.md`; do not merge stale docs/tests. |
+| `test/issue-123-external-host-acceptance` | `bb0c4f584e0a8580861479c1184854007695fdf0` | 81 ahead / 78 behind; 12 files differ | **Historical**. It contains an older alternative runner/image workflow and dependency set. Main has the newer minimal image, immutable image-size report and more complete launcher. Branch-only lines are tied to the superseded design; no wholesale merge/cherry-pick is safe. Preserve under `AGENTS.md`. |
+| `feat/issue-212-extended-policy-contract` | `5f089ae8f6e2ae2feeeccf67a9b34ec617addfe8` | 74 ahead / 90 behind; 21 files differ | **Historical**. Its older `supplier_moq`/`supplier_pack_size` API predates the merged `supplier_constraints` contract and later worker/telemetry changes. PR #223 and subsequent main work supersede the implementation; branch-specific tests use the obsolete contract. Preserve under `AGENTS.md`. |
 
 ### Branch policy outcome
 
-- No branch was deleted, renamed, force-pushed, or rewritten.
+- No legacy branch was manually deleted, renamed, force-pushed, or rewritten. The short-lived PR #290 task branch was merged from the exact current-main base; after merge, the complete inventory again contained only the five pre-existing non-default refs.
 - Root `AGENTS.md` explicitly requires preserving legacy branches and open PR heads. That target-local instruction takes precedence over cosmetic cleanup.
 - The two Bootstrap branches remain active checkpoints because their Issues are open and their transactions are unresolved.
 - The three feature/test branches are historical and have no active PR/workflow; they are preserved because the repository policy requires a reviewed migration disposition, not because they are current execution branches.
@@ -121,6 +120,7 @@ The live inventory was paginated to completion: page 1 returned five non-default
 - PR #257: capability-scoped Self-Data/backtest history qualification.
 - PR #259: atomic evaluation artifact publication with unique temporary files and concurrent-writer regression coverage; closes duplicate Issue #258.
 - PR #267: real disposable ERPNext v16 lifecycle/permission-filtered reconciliation integration.
+- PR #290: assert the external acceptance runner's ten-run contract; exact-head CI passed and the PR was squash-merged as `2cedd266a86c39b704f3cc6497811298553fd204`. This is test hardening only, not physical-host calibration.
 - PR #285: pure branch/PR inventory reconciliation helper and schema.
 - PR #286: non-interactive external-acceptance launcher terminal detection.
 - PR #267 merge baseline: `ac44052a27b232b51706acb9d395b6afc6aec18b`.
