@@ -44,7 +44,7 @@ Run this command on the dedicated Linux x86_64 host (Bash, curl, and standard se
 ```bash
 set -Eeuo pipefail
 IMAGE_LOCK_URL='https://github.com/mojtaba-arvin/demand-forecast-kit/releases/download/reference-image-ac44052a27b232b51706acb9d395b6afc6aec18b/image-lock.json'
-IMAGE_REF="$(curl -fsSL "$IMAGE_LOCK_URL" | sed -n 's/^[[:space:]]*"image_ref":[[:space:]]*"\\([^"]*\\)".*/\\1/p')"
+IMAGE_REF="$(curl -fsSL "$IMAGE_LOCK_URL" | sed -n 's/^[[:space:]]*"image_ref":[[:space:]]*"\([^"]*\)".*/\1/p')"
 [[ "$IMAGE_REF" =~ @sha256:[a-f0-9]{64}$ ]] || { echo "Invalid or missing immutable image_ref in image-lock.json" >&2; exit 1; }
 curl -fsSL https://raw.githubusercontent.com/mojtaba-arvin/demand-forecast-kit/ac44052a27b232b51706acb9d395b6afc6aec18b/scripts/physical-acceptance/run-reference-acceptance.sh \
   | bash -s -- "$IMAGE_REF"
