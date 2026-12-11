@@ -243,7 +243,4 @@ def test_launcher_classifies_storage_exhaustion_and_preserves_pull_logs(tmp_path
 
 def test_launcher_prompts_only_when_standard_stream_is_interactive() -> None:
     script = LAUNCHER.read_text(encoding="utf-8")
-    assert (
-        "if [[ -t 0 || -t 1 || -t 2 ]] && [[ -r /dev/tty && -w /dev/tty ]]; then"
-        in script
-    )
+    assert "if [[ -t 0 || -t 1 || -t 2 ]] && [[ -r /dev/tty && -w /dev/tty ]]; then" in script
