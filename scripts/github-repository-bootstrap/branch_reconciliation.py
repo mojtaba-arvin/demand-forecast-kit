@@ -111,23 +111,30 @@ def reconcile_inventory(snapshot: dict[str, Any]) -> dict[str, Any]:
         else:
             state = "MATCHED"
 
-        results.append({
-            "number": number,
-            "head_repository": head_repo,
-            "head_ref": head_ref,
-            "head_sha": head_sha,
-            "branch_inventory_sha": branch_sha,
-            "direct_ref_status": lookup["status"] if lookup else "NOT_OBSERVED",
-            "direct_ref_sha": lookup.get("sha") if lookup else None,
-            "state": state,
-            "reasons": reasons,
-        })
+        results.append(
+            {
+                "number": number,
+                "head_repository": head_repo,
+                "head_ref": head_ref,
+                "head_sha": head_sha,
+                "branch_inventory_sha": branch_sha,
+                "direct_ref_status": lookup["status"] if lookup else "NOT_OBSERVED",
+                "direct_ref_sha": lookup.get("sha") if lookup else None,
+                "state": state,
+                "reasons": reasons,
+            }
+        )
 
     independent_branches = [
-        {"repository": repo, "ref": ref, "sha": sha, "has_open_pr_head": any(
-            item["head_repository"].lower() == repo and item["head_ref"] == ref
-            for item in results
-        )}
+        {
+            "repository": repo,
+            "ref": ref,
+            "sha": sha,
+            "has_open_pr_head": any(
+                item["head_repository"].lower() == repo and item["head_ref"] == ref
+                for item in results
+            ),
+        }
         for (repo, ref), sha in sorted(branches.items())
     ]
     return {
