@@ -33,7 +33,7 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-if ( : </dev/tty ) 2>/dev/null; then
+if [[ -t 0 || -t 1 || -t 2 ]] && [[ -r /dev/tty && -w /dev/tty ]]; then
   printf 'GHCR classic token (read:packages): ' >/dev/tty
   IFS= read -r -s GHCR_TOKEN </dev/tty || fail "Could not read GHCR token."
   printf '\n' >/dev/tty
