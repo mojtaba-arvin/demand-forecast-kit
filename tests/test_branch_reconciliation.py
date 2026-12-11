@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import importlib.util
-from pathlib import Path
 import unittest
+from pathlib import Path
 
 MODULE_PATH = (
     Path(__file__).resolve().parents[1]
@@ -109,7 +109,9 @@ class BranchInventoryReconciliationTests(unittest.TestCase):
             ],
         )
         result = MODULE.reconcile_inventory(snapshot)
-        self.assertEqual(result["pr_reconciliations"][0]["reconciliation_state"], "PR_HEAD_RESOLVED")
+        self.assertEqual(
+            result["pr_reconciliations"][0]["reconciliation_state"], "PR_HEAD_RESOLVED"
+        )
 
     def test_same_branch_name_in_another_repository_does_not_match(self) -> None:
         snapshot = make_snapshot(
@@ -199,7 +201,9 @@ class BranchInventoryReconciliationTests(unittest.TestCase):
     def test_truncated_inventory_is_incomplete_even_if_flag_says_complete(self) -> None:
         snapshot = make_snapshot(branch_truncated=True)
         result = MODULE.reconcile_inventory(snapshot)
-        self.assertEqual(result["pr_reconciliations"][0]["reconciliation_state"], "INVENTORY_INCOMPLETE")
+        self.assertEqual(
+            result["pr_reconciliations"][0]["reconciliation_state"], "INVENTORY_INCOMPLETE"
+        )
 
     def test_non_contiguous_pages_are_rejected(self) -> None:
         snapshot = make_snapshot()
