@@ -224,8 +224,8 @@ def _mutated_phase(
         raise RuntimeError("edited invoice quantity was not reconciled")
     if store.get_purchase_order(TENANT, f"erpnext:{order_deleted}")["status"] != "cancelled":
         raise RuntimeError("hard-deleted purchase order was not tombstoned")
-    if store.get_purchase_order(TENANT, f"erpnext:{order_retained}")["status"] != "submitted":
-        raise RuntimeError("retained purchase order was unexpectedly removed")
+    if store.get_purchase_order(TENANT, f"erpnext:{order_retained}")["status"] != "partially_received":
+        raise RuntimeError("retained partially received purchase order was not preserved")
     if store.list_erpnext_sales_invoice_ids(TENANT, warehouse_id) != {invoice_edited}:
         raise RuntimeError("active ERPNext invoice identity set is incorrect")
 
