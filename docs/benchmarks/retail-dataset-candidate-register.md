@@ -88,7 +88,6 @@ The classifications below distinguish an underlying real-world dataset from an o
 | #14 H&M | Real customer/article transaction history from H&M. | Kaggle competition files are subject to competition rules; no public redistribution permission assumed. |
 | #15 MIT CTL capstone | Thesis reports a real sponsor-owned retailer project. | Thesis is public, but previously recorded large row counts are not corroborated against this exact capstone. Underlying data rights and download access are unknown; #181 closed as not planned. Do not treat thesis tables as downloadable data. |
 | #16 EJOR inventory study | Real international fashion retailer inventory records as described in the paper. | Article abstract is public; raw data download and reuse rights not established. |
-
 | #17 Avlijas et al. / Dryad | Paper describes a real grocery-retailer ERP-derived dataset and states that it is available in Dryad. | Exact Dryad package, files, README, schema and licence remain unverified; no raw data downloaded. Potential stock-out/outcome replication only; not full PO/receipt/lead-time evidence. |
 | #18 Febelco/UHasselt | Thesis describes real supplier-reception records. | Raw extract and reuse terms are not public; supplementary procurement/lead-time evidence only; #226 closed as not planned. |
 
