@@ -172,6 +172,7 @@ class BranchInventoryReconciliationTests(unittest.TestCase):
         result = MODULE.reconcile_inventory(snapshot)
         item = result["pr_reconciliations"][0]
         self.assertEqual(item["reconciliation_state"], "UNRESOLVED")
+        self.assertEqual(item["direct_ref_state"], "REF_ABSENT")
         self.assertIn("REF_ABSENT", item["reason"])
 
     def test_failed_lookup_is_not_treated_as_absence(self) -> None:
@@ -189,6 +190,7 @@ class BranchInventoryReconciliationTests(unittest.TestCase):
         result = MODULE.reconcile_inventory(snapshot)
         item = result["pr_reconciliations"][0]
         self.assertEqual(item["reconciliation_state"], "UNRESOLVED")
+        self.assertEqual(item["direct_ref_state"], "REF_LOOKUP_FAILED")
         self.assertNotIn("REF_ABSENT", item["reason"])
 
     def test_incomplete_pagination_prevents_absence_inference(self) -> None:
