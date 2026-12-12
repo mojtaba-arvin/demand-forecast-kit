@@ -47,7 +47,7 @@ Dispatch the **Reproducible performance benchmarks** workflow on `main` with pro
 Inspect manually dispatched runs by the immutable tag's commit SHA; do not filter on the historical `integration/parallel-workstreams` branch, which is no longer the current target:
 
 ```bash
-TAG_SHA="$(gh api repos/mojtaba-arvin/demand-forecast-kit/git/ref/tags/benchmark-reference-2026-11-25 --jq .object.sha)"
+TAG_SHA="$(gh api repos/mojtaba-arvin/demand-forecast-kit/git/ref/tags/benchmark-reference-2026-12-12 --jq .object.sha)"
 gh run list \
   --repo mojtaba-arvin/demand-forecast-kit \
   --workflow performance-benchmarks.yml \
