@@ -101,7 +101,6 @@ The complete branch inventory returned seven refs on page 1 and zero on page 2: 
 
 - PR #317 merged at `5d7606121ea72d739f4c770eacad8b9fec5063da`; its feature branch was automatically deleted.
 - PR #319 merged at `f32f3da6c7571f44b6bf2b507075162aceaab150`; its feature branch was automatically deleted.
-- PR #321 merged at `c4e1fd49c522cdde454d380bb5af9e062a069cbb`; its feature branch was automatically deleted after the merge.
 - PR #323 merged the canonical baseline at `b232903f439495d57548407326e27ff5a9fa54fa`; its temporary `perf/issue-31-calibrate-github-hosted-baseline` branch was automatically deleted.
 - PR #320 refreshed the branch-lifecycle inventory and merged at `9461a69fa6ec0df1efee12c17199e9ab360bf5a6`; its documentation branch was automatically deleted.
 - PR #321 fixed shared runner compatibility in calibration/comparison, added mismatch and memory-drift tests, corrected the external acceptance image build context, and merged at `c4e1fd49c522cdde454d380bb5af9e062a069cbb`; its feature branch was automatically deleted.
@@ -140,6 +139,7 @@ The complete branch inventory returned seven refs on page 1 and zero on page 2: 
 - PR #302 (this refresh): update the roadmap baseline and exact legacy-branch comparisons after the two documentation merges.
 - PR #320: refresh branch-lifecycle evidence and merge the exact-head documentation update as `9461a69fa6ec0df1efee12c17199e9ab360bf5a6`.
 - PR #321: share runner compatibility across calibration and comparison, add memory-drift/CPU/kernel tests, and fix the external acceptance image context; merged as `c4e1fd49c522cdde454d380bb5af9e062a069cbb`.
+- PR #323: merge the canonical ten-run AMD EPYC 7763 baseline with per-run build provenance and artifact payload hashes as `b232903f439495d57548407326e27ff5a9fa54fa`; its temporary `perf/issue-31-calibrate-github-hosted-baseline` branch was auto-deleted.
 - PR #323 merged the canonical ten-run baseline at `benchmarks/baselines/github-hosted-epyc-7763-2026-12-12.json` as `b232903f439495d57548407326e27ff5a9fa54fa`. PR #322 (open) publishes the companion 33-run inventory, artifact checksums, and variance/incompatibility diagnostics; regression enforcement remains disabled pending independent review.
 - PR #285: pure branch/PR inventory reconciliation helper and schema.
 - PR #286: non-interactive external-acceptance launcher terminal detection.
