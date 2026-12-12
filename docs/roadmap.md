@@ -1,7 +1,7 @@
 # Project roadmap and evidence-gated execution plan
 
 **Status date:** 2026-12-12  
-**Status baseline:** `main` at `8048b48c95e2ef6a7a3cc4052558aed772fef693` (PR #314 squash-merge commit); pending PR #316 applies the accepted benchmark execution policy.  
+**Status baseline:** `main` at `8048b48c95e2ef6a7a3cc4052558aed772fef693` (PR #314 squash-merge commit); pending PR #317 applies the accepted benchmark execution policy.  
 **Roadmap refresh:** Issue #313; post-PR #312 merge baseline and branch-lifecycle reconciliation, documentation-only.  
 **Prior source qualification:** Issue #120 / PR #301 (Dryad) and PR #305 (Mendeley V1); rights, provenance, chronology and evidence boundaries recorded.  
 **Branch-lifecycle refresh:** Issue #313; post-PR #312 refs, PR inventory, direct head SHAs, comparisons, and workflow outcomes re-enumerated.
