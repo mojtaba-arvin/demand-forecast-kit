@@ -32,8 +32,14 @@ def assert_compatible_environment(
         )
         if relative_memory_delta > memory_relative_tolerance:
             tolerance_label = f"{memory_relative_tolerance:.0%}"
+            tolerance_scope = (
+                " GitHub-hosted"
+                if memory_relative_tolerance == GITHUB_HOSTED_MEMORY_RELATIVE_TOLERANCE
+                else ""
+            )
             raise ValueError(
-                f"benchmark memory differs beyond the {tolerance_label} compatibility tolerance"
+                f"benchmark memory differs beyond the {tolerance_label}"
+                f"{tolerance_scope} compatibility tolerance"
             )
 
     if ignore_runner_name:
