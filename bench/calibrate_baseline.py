@@ -148,7 +148,9 @@ def calibrate(
     accepted_runner_labels = {"github-hosted-linux-x64", "demand-forecast-reference"}
     runner_label = environment.get("reference_runner_label")
     if runner_label not in accepted_runner_labels:
-        raise ValueError("calibration requires a GitHub-hosted Linux x64 or explicitly configured reference runner")
+        raise ValueError(
+            "calibration requires a GitHub-hosted Linux x64 or explicitly configured reference runner"
+        )
     if execution_mode == "github-actions" and runner_label != "github-hosted-linux-x64":
         raise ValueError("GitHub Actions calibration must use the GitHub-hosted Linux x64 runner class")
     runner = environment.get("runner")
