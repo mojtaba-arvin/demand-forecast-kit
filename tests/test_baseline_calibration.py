@@ -165,6 +165,7 @@ def test_github_hosted_calibration_rejects_hardware_or_image_mismatch() -> None:
     with pytest.raises(ValueError, match="environments differ"):
         calibrate(reports)
 
+
 def test_calibration_rejects_duplicate_run_ids() -> None:
     reports = [make_artifact(index) for index in range(10)]
     reports[1]["execution"]["workflow_run_id"] = reports[0]["execution"]["workflow_run_id"]  # type: ignore[index]
