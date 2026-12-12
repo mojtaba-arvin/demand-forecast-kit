@@ -94,14 +94,22 @@ def test_reference_workflow_executes_exact_image_and_publishes_digest_lock() -> 
     assert "gh release create" in workflow
 
 
-def test_reference_workflow_attaches_unique_assets_to_release() -> None:
+def test_reference_workflow_uploads_run_scoped_artifact() -> None:
     workflow = (ROOT / ".github" / "workflows" / "performance-benchmarks.yml").read_text(
         encoding="utf-8"
     )
-    assert "release_tag:" in workflow
-    assert "contents: write" in workflow
-    assert "performance-run-" in workflow
-    assert 'gh release upload "$RELEASE_TAG"' in workflow
+    assert "actions/upload-artifact@" in workflow
+    artifact_name = (
+        "name: performance-${{ github.event_name == 'workflow_dispatch' "
+        "&& inputs.profile || 'smoke' }}-${{ github.sha }}"
+    )
+    assert artifact_name in workflow
+    assert "path: artifacts/performance-baseline.json" in workflow
+    assert "if-no-files-found: error" in workflow
+    assert "retention-days: 90" in workflow
+    assert "contents: write" not in workflow
+    assert "release_tag:" not in workflow
+    assert 'gh release upload "$RELEASE_TAG"' not in workflow
     assert "concurrency:" in workflow
 
 

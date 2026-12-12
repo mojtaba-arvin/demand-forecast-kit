@@ -68,7 +68,7 @@ DEMAND_FORECAST_API_TOKEN='...' python bench/run_operations_load.py \
 
 The bearer token is read from the environment and is never written to the report. The runner is a GET-only client and does not create, mutate, or delete operational data.
 
-Repeat a 5-minute smoke, 1-hour steady-state, and 24-hour soak with the same workload and host profile. Preserve raw JSON artifacts, deployment commit SHA, container image digest, database size before/after, and host monitoring exports. Run one target at a time to avoid conflating readiness and worker route contention.
+Use GitHub-hosted Linux x64 Actions runners as the default execution environment for reproducible benchmark and operational-test evidence. Run the 5-minute smoke, 1-hour steady-state window, and disposable failure/recovery drills in Actions where job limits permit. Preserve raw JSON artifacts, deployment commit SHA, container image digest, database size before/after, and runner/kernel/CPU/memory provenance. Run one target at a time to avoid conflating readiness and worker route contention. A 24-hour continuous soak may be run as an optional operational exercise when a suitable long-lived environment is available; it is not a prerequisite for code-level benchmark acceptance.
 
 ## Host resource telemetry
 
@@ -87,12 +87,7 @@ python bench/collect_host_metrics.py \
   --output artifacts/host-resource-metrics.json
 ```
 
-Run it on the Linux host (not inside a container) when host-wide CPU, memory,
-and block-device measurements are required. The cgroup fields are supplemental
-and may be absent when the collector is outside a container. Preserve this
-artifact beside the HTTP load report, scheduler status samples, deployment
-commit/image digest, and host inventory. Do not treat a short sample as a
-24-hour SLO result.
+Run it on the GitHub-hosted Linux runner (outside the application container) when host-wide CPU, memory, and block-device measurements are required. The cgroup fields are supplemental and may be absent when the collector is outside a container. Preserve this artifact beside the HTTP load report, scheduler status samples, deployment commit/image digest, and runner inventory. A short sample is not a 24-hour SLO result, but it is valid benchmark and diagnostic evidence for the measured window.
 
 ## SQLite storage diagnostics
 
@@ -131,9 +126,9 @@ justifies them.
 - Scheduler due/claim/start/finish timestamps and tenant-safe lag summaries are implemented by PR #215, including lateness percentiles, overdue jobs, and failed/expired attempt counts. Continue validating delayed, retried, expired and permanently failed jobs during the operational drill.
 - Run the new Linux host resource collector alongside the HTTP probe to record host CPU, memory, per-device disk I/O, state-filesystem capacity, and available cgroup usage/limits. SQLite size/transaction health and container-specific saturation still require deployment-side observation; do not infer host saturation from API latency alone.
 - Exercise worker crash/restart, API restart, SQLite busy/locked behavior, disk-full and dependency-unavailable cases. Confirm durable jobs remain idempotent and recover through lease fencing.
-- Collect repeated measurements on a documented reference host before converting candidate objectives into enforced CI or release gates.
+- Collect repeated measurements on documented GitHub-hosted Linux x64 runners before converting candidate objectives into enforced CI or release gates. Use an owner-controlled deployment host only when the claim being tested specifically concerns that deployment's hardware, storage, network, or hosting configuration.
 - Document the measured safe operating envelope and saturation behavior; do not extrapolate beyond the tested host and workload.
 
 ## Evidence boundaries
 
-GitHub-hosted CI, synthetic fixtures, short smoke runs, and shared benchmark runners are correctness/feasibility evidence only. They do not establish the 24-hour SLO, physical-host capacity, independent recovery, multi-host support, or business forecasting quality. Performance enforcement remains disabled until repeated measurements justify environment-matched thresholds.
+GitHub-hosted CI is the default reproducible environment for code-level benchmarks, load tests, and disposable failure/recovery drills. Its measurements characterize the hosted runner class and the tested workload; they do not establish the capacity or SLO of a different production host, multi-host support, or business forecasting quality. Claims about a particular deployment must be measured on that deployment. Performance enforcement remains disabled until repeated measurements justify environment-matched thresholds.
