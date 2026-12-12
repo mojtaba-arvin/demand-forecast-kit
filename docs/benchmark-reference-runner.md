@@ -1,6 +1,6 @@
 # Benchmark execution environments
 
-> **Current policy (2026-12-12):** GitHub-hosted Actions `ubuntu-24.04` Linux x64 is the default and supported reference environment for code-level benchmarks, repeated Full Profile calibration, load tests, and disposable failure/recovery drills. A dedicated self-hosted machine is not a prerequisite. See [ADR: GitHub Actions-first benchmark acceptance](github-actions-first-benchmark-acceptance.md).
+> **Current policy (2026-12-12):** GitHub-hosted Actions `ubuntu-24.04` Linux x64 is the default and supported reference environment for code-level benchmarks, repeated Full Profile calibration, load tests, and disposable failure/recovery drills. A dedicated self-hosted machine is not a prerequisite. See [GitHub Actions-first benchmark acceptance](github-actions-first-benchmark-acceptance.md) and [ADR 0010](adr/0010-github-actions-first-class-benchmark-acceptance.md).
 
 # Legacy external-host reference benchmark acceptance
 
