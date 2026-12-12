@@ -1,7 +1,7 @@
 # Project roadmap and evidence-gated execution plan
 
 **Status date:** 2026-12-12  
-**Status baseline:** `main` at `f539bfbb2b910ef1cf47169517a39a9cdd306d91` (PR #322 evidence package merged after PR #323's canonical ten-run baseline and PR #324's synthetic-candidate exclusion). Immutable benchmark source tag `benchmark-reference-2026-12-12` resolves to `5d7606121ea72d739f4c770eacad8b9fec5063da`.  
+**Status baseline (pre-final roadmap PR):** `main` at `f539bfbb2b910ef1cf47169517a39a9cdd306d91` (PR #322 evidence package merged after PR #323's canonical ten-run baseline and PR #324's synthetic-candidate exclusion). This inventory records the exact state immediately before this final roadmap PR. Immutable benchmark source tag `benchmark-reference-2026-12-12` resolves to `5d7606121ea72d739f4c770eacad8b9fec5063da`.  
 **Roadmap refresh:** Issues #31/#318; post-PR #322 final evidence publication, #123 completion, and complete branch/PR reconciliation. Issue #31 remains open only for independent review and a compatible Parquet follow-up.  
 **Prior source qualification:** Issue #120 / PR #301 (Dryad) and PR #305 (Mendeley V1); rights, provenance, chronology and evidence boundaries recorded.  
 **Branch-lifecycle refresh:** Issue #31; post-PR #322 inventory has six refs (main plus five preserved legacy refs), zero open PRs, and no active workflows.
