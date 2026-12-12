@@ -149,12 +149,11 @@ def test_calibration_rejects_unsupported_runner_class() -> None:
         calibrate(reports)
 
 
-
-
 def test_github_hosted_calibration_ignores_ephemeral_runner_instance_name() -> None:
     reports = [make_artifact(index) for index in range(10)]
     for index, report in enumerate(reports):
-        report["environment"]["runner"]["RUNNER_NAME"] = f"GitHub Actions {index}"  # type: ignore[index]
+        runner = report["environment"]["runner"]  # type: ignore[index]
+        runner["RUNNER_NAME"] = f"GitHub Actions {index}"
     baseline = calibrate(reports)
     assert baseline["sample_count"] == 10
     assert baseline["execution_mode"] == "github-actions"
@@ -266,6 +265,7 @@ def test_comparator_requires_calibrated_tolerance_for_every_workload() -> None:
 def test_calibration_accepts_ten_distinct_external_host_runs() -> None:
     reports = [make_artifact(index) for index in range(10)]
     for index, report in enumerate(reports):
+        report["environment"]["reference_runner_label"] = "demand-forecast-reference"  # type: ignore[index]
         report["execution"] = {
             "mode": "external-host",
             "workflow": "external-host-reference-batch",
