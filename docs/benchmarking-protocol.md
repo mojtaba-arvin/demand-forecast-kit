@@ -1,5 +1,7 @@
 # Benchmarking protocol
 
+The accepted execution policy is recorded in [GitHub Actions-first benchmark acceptance](github-actions-first-benchmark-acceptance.md).
+
 ## Required report metadata
 
 Every benchmark report must identify:
