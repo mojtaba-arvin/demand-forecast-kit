@@ -1,10 +1,10 @@
 # Project roadmap and evidence-gated execution plan
 
 **Status date:** 2026-12-12  
-**Status baseline:** `main` at `c4e1fd49c522cdde454d380bb5af9e062a069cbb` (PR #321 merge; includes PR #320's branch-lifecycle refresh and the shared runner-compatibility/comparator fix). Immutable benchmark source tag `benchmark-reference-2026-12-12` resolves to `5d7606121ea72d739f4c770eacad8b9fec5063da`.  
-**Roadmap refresh:** Issues #318/#31; post-PR #320/#321 roadmap, calibrated baseline evidence, and branch-lifecycle reconciliation.  
+**Status baseline:** `main` at `b232903f439495d57548407326e27ff5a9fa54fa` (PR #323 merge; includes the canonical ten-run baseline, plus PRs #320/#321 branch-lifecycle and comparator fixes). Immutable benchmark source tag `benchmark-reference-2026-12-12` resolves to `5d7606121ea72d739f4c770eacad8b9fec5063da`.  
+**Roadmap refresh:** Issues #318/#31; post-PR #320/#321/#323 roadmap, canonical baseline publication, companion evidence review, and branch-lifecycle reconciliation.  
 **Prior source qualification:** Issue #120 / PR #301 (Dryad) and PR #305 (Mendeley V1); rights, provenance, chronology and evidence boundaries recorded.  
-**Branch-lifecycle refresh:** Issue #318; complete post-PR #321 ref/PR inventory, exact head SHAs, comparisons, Gateway update evidence, and workflow outcomes.
+**Branch-lifecycle refresh:** Issue #318; post-PR #323 ref/PR inventory, exact head SHAs, comparisons, and workflow outcomes.
 
 This roadmap distinguishes implemented product capability, automated verification, external operational acceptance, and empirical evidence. A merged implementation or passing synthetic CI does not automatically satisfy an external acceptance or business-evidence gate.
 
@@ -65,7 +65,7 @@ This roadmap distinguishes implemented product capability, automated verificatio
 4. **GitHub-hosted performance calibration (#123 → #31).**
    - Dispatch the reproducible performance benchmark workflow at immutable tag `benchmark-reference-2026-12-12` (source SHA `5d7606121ea72d739f4c770eacad8b9fec5063da`), profile `full`, runner class `github-hosted`.
    - Collect at least ten distinct successful run IDs from one cohort: exact source/workload/seed/workflow/ref, CPU model/count, architecture, OS image/kernel, Python and dependencies; memory may vary by at most 1%; runner name is retained but ignored. Require one common `python:3.13-slim` base-image digest from the Docker build logs.
-   - Thirty-three successful runs were screened across six CPU cohorts. Ten AMD EPYC 7763 runs form the selected cohort; all share source SHA, workload SHA, seed, workflow/ref, Python/dependencies, CPU model/count, kernel/OS, and base-image digest. Reported memory spans 16,760,315,904–16,760,320,000 bytes (approximately 0.0000244% variation), within the 1% rule. The versioned baseline, artifact manifest, internal comparison, incompatible-run examples, and SHA256SUMS are staged in `docs/benchmarks/calibration/2026-12-12/`. Run 48983921674 is a high-side Parquet observation at 15.555% versus a 10.914% robust tolerance; keep it visible and do not widen tolerance solely to include it. Regression enforcement remains disabled pending independent maintainer review and a follow-up measurement.
+   - Thirty-three successful runs were screened across six CPU cohorts. Ten AMD EPYC 7763 runs form the selected cohort; all share source SHA, workload SHA, seed, workflow/ref, Python/dependencies, CPU model/count, kernel/OS, and base-image digest. Reported memory spans 16,760,315,904–16,760,320,000 bytes (approximately 0.0000244% variation), within the 1% rule. The canonical machine-readable baseline is merged at `benchmarks/baselines/github-hosted-epyc-7763-2026-12-12.json` via PR #323. The companion artifact manifest, internal comparison, incompatible-run examples, and SHA256SUMS are staged in `docs/benchmarks/calibration/2026-12-12/` in PR #322. Run 48983921674 is a high-side Parquet observation at 15.555% versus a 10.914% robust tolerance; keep it visible and do not widen tolerance solely to include it. Regression enforcement remains disabled pending independent maintainer review and a follow-up measurement.
    - A dedicated self-hosted/external host, PAT, external runner registration, and Release upload are not required. See [the accepted execution policy](github-actions-first-benchmark-acceptance.md).
 
 
@@ -83,9 +83,9 @@ This roadmap distinguishes implemented product capability, automated verificatio
 
 ## Branch-lifecycle snapshot — 2026-12-12 (post-PR #321; baseline publication in progress)
 
-The protected default branch is `main` at `c4e1fd49c522cdde454d380bb5af9e062a069cbb`. PR #317 merged the benchmark policy at `5d7606121ea72d739f4c770eacad8b9fec5063da`; PR #319 merged the 1% memory-compatible calibrator; PR #320 refreshed the branch lifecycle; PR #321 merged shared compatibility validation for calibration and comparison. The annotated tag `benchmark-reference-2026-12-12` (tag object `273c6f30a973f3cf1ca7a8181cb8f60900c41428`) still resolves to the PR #317 commit.
+The protected default branch is `main` at `b232903f439495d57548407326e27ff5a9fa54fa`. PR #317 merged the benchmark policy at `5d7606121ea72d739f4c770eacad8b9fec5063da`; PR #319 merged the 1% memory-compatible calibrator; PR #320 refreshed branch lifecycle; PR #321 merged shared compatibility validation; PR #323 published the canonical ten-run baseline. The annotated tag `benchmark-reference-2026-12-12` (tag object `273c6f30a973f3cf1ca7a8181cb8f60900c41428`) still resolves to the PR #317 commit.
 
-The complete branch inventory returned seven refs on page 1 and zero on page 2; this includes the current evidence-publication branch `docs/issue-31-publish-calibrated-baseline`, which is intended to auto-delete after its PR merges. The six persistent refs are `main` plus the five historical refs below. The open-PR inventory was empty when this snapshot was taken; the baseline publication PR is opened immediately after this snapshot. No active workflows were found on the five preserved historical refs.
+The complete branch inventory returned seven refs on page 1 and zero on page 2: `main`, five preserved historical refs, and `docs/issue-31-publish-calibrated-baseline`. PR #322 is the sole open PR and has all required checks passing on its current head; the evidence branch is intended to auto-delete after merge. No active workflows were found on the five preserved historical refs.
 
 | Branch | Exact head SHA | Compare to current main | Associated work | Active workflow evidence | Lifecycle disposition |
 | --- | --- | --- | --- | --- | --- |
@@ -94,14 +94,15 @@ The complete branch inventory returned seven refs on page 1 and zero on page 2; 
 | `feat/issue-123-external-host-acceptance` | `f3616a8333b18dbbe6011f10970a274471038aa4` | 5 ahead / 148 behind; 5 paths differ | Issue #123 remains open; PR #289 closed without merge as superseded | No active workflow runs | **HISTORICAL / PRESERVE.** Keep the optional pull-only external acceptance artifacts referenced by #123; do not merge the stale divergent implementation. |
 | `feat/issue-212-extended-policy-contract` | `5f089ae8f6e2ae2feeeccf67a9b34ec617addfe8` | 74 ahead / 162 behind; 21 paths differ | Issue #212 is closed; PR #223 merged from a different head branch | No active workflow runs | **HISTORICAL / PRESERVE.** This is not PR #223's merged head and contains divergent implementation history. Do not merge it solely to reduce branch count or delete its unique content without a reviewed disposition. |
 | `test/issue-123-external-host-acceptance` | `bb0c4f584e0a8580861479c1184854007695fdf0` | 81 ahead / 150 behind; 12 paths differ | Issue #123 remains open; PR #241 closed without merge | No active workflow runs | **SUPERSEDED ARCHITECTURE / PRESERVE.** Its former runner/image execution stack was replaced by the current commit-pinned, pull-only path; historical benchmark/image/CI results remain evidence, not merge authorization. |
-| `docs/issue-31-publish-calibrated-baseline` | `cbec5878e12df471c46dac1ec31bc232ea5d87f3` | 10 ahead / 0 behind; 7 paths differ | Issue #31/#123; PR #322 opened for baseline, manifest, comparison, checksums and roadmap/policy reconciliation | Exact-head PR checks pending | **ACTIVE / EVIDENCE PUBLICATION.** Merge only after exact-head checks pass and the Parquet outlier is independently reviewed; auto-delete the temporary branch after merge. |
-| `main` | `c4e1fd49c522cdde454d380bb5af9e062a069cbb` | Protected default | PR #317, #319, #320 and #321 merged | Current default-branch workflows are governed by required checks | **PROTECTED DEFAULT.** No direct writes, force-pushes, or bypasses. |
+| `docs/issue-31-publish-calibrated-baseline` | `3ae75fe83f8295e091d3c68a0d938b8184afc964` (pre-main-sync inventory snapshot; PR metadata is authoritative for current head) | 17 ahead / 0 behind; 6 paths differ | Issue #31/#123; PR #322 publishes the companion manifest, comparison, checksums and review notes | Required checks passed on prior head; re-run on current head | **ACTIVE / EVIDENCE PUBLICATION.** Merge after exact-head checks pass and the Parquet outlier receives independent disposition; auto-delete after merge. |
+| `main` | `b232903f439495d57548407326e27ff5a9fa54fa` | Protected default | PR #317, #319, #320, #321 and #323 merged | Current default-branch workflows are governed by required checks | **PROTECTED DEFAULT.** No direct writes, force-pushes, or bypasses. |
 
 ### Branch policy outcome
 
 - PR #317 merged at `5d7606121ea72d739f4c770eacad8b9fec5063da`; its feature branch was automatically deleted.
 - PR #319 merged at `f32f3da6c7571f44b6bf2b507075162aceaab150`; its feature branch was automatically deleted.
 - PR #321 merged at `c4e1fd49c522cdde454d380bb5af9e062a069cbb`; its feature branch was automatically deleted after the merge.
+- PR #323 merged the canonical baseline at `b232903f439495d57548407326e27ff5a9fa54fa`; its temporary `perf/issue-31-calibrate-github-hosted-baseline` branch was automatically deleted.
 - PR #320 refreshed the branch-lifecycle inventory and merged at `9461a69fa6ec0df1efee12c17199e9ab360bf5a6`; its documentation branch was automatically deleted.
 - PR #321 fixed shared runner compatibility in calibration/comparison, added mismatch and memory-drift tests, corrected the external acceptance image build context, and merged at `c4e1fd49c522cdde454d380bb5af9e062a069cbb`; its feature branch was automatically deleted.
 - The current `docs/issue-31-publish-calibrated-baseline` branch stages the ten-run evidence for PR #322; it is temporary and should auto-delete after merge.
@@ -109,7 +110,7 @@ The complete branch inventory returned seven refs on page 1 and zero on page 2; 
 - The PR #315 branch remains because its divergent tree and commit history are not identical to main; its accepted policy content was ported, but the safe-delete guard is not satisfied.
 - The #120 and #123 branches remain linked to open evidence work. The #212 branch remains as historical divergent work; PR #223 was merged from a different branch.
 - No legacy branch was renamed, rewritten, force-pushed, or deleted for cosmetic consistency. No protected-branch or required-check bypass was used.
-- The obsolete `perf/issue-31-calibrate-github-hosted-baseline` branch created during parallel evidence preparation is redundant with the richer `docs/issue-31-publish-calibrated-baseline` branch and is not part of this PR. It is scheduled for exact-SHA guarded cleanup after the evidence PR is opened.
+- The duplicate `perf/issue-31-calibrate-github-hosted-baseline` staging branch was merged as PR #323 and automatically deleted; no separate ref deletion was needed. Its canonical baseline is now on main.
 - Re-enumerate refs, open PRs, and exact head SHAs before any later lifecycle mutation.
 
 ## Non-negotiable evidence and correctness boundaries
