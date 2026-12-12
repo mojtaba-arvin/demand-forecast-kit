@@ -31,6 +31,7 @@ _WORKLOAD_SAMPLE_FIELDS = {
 
 _GITHUB_HOSTED_MEMORY_RELATIVE_TOLERANCE = 0.01
 
+
 def _finite_positive_samples(value: Any, *, name: str, field: str) -> list[float]:
     if not isinstance(value, list) or len(value) < 3:
         raise ValueError(f"workload {name} requires at least 3 within-run samples in {field}")
