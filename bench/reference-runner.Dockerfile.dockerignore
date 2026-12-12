@@ -28,4 +28,5 @@ bench/*
 !bench/run_benchmarks.py
 !bench/calibrate_baseline.py
 !bench/compare_baselines.py
+!bench/runner_compatibility.py
 !bench/external_acceptance.py

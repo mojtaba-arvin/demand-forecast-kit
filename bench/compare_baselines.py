@@ -8,6 +8,11 @@ import math
 from pathlib import Path
 from typing import Any
 
+from bench.runner_compatibility import (
+    GITHUB_HOSTED_MEMORY_RELATIVE_TOLERANCE,
+    assert_compatible_environment,
+)
+
 _WORKLOAD_IDENTITY_FIELDS = {
     "cli_cold_start": ("command",),
     "parquet_scan_validation": ("rows", "series_count_in_file", "file_sha256"),
@@ -31,8 +36,20 @@ def compare(
 ) -> dict[str, Any]:
     if not math.isfinite(tolerance) or not 0.0 <= tolerance < 1.0:
         raise ValueError("tolerance must be finite and in [0, 1)")
-    if current.get("environment") != baseline.get("environment"):
+    current_environment = current.get("environment")
+    baseline_environment = baseline.get("environment")
+    if not isinstance(current_environment, dict) or not isinstance(baseline_environment, dict):
         raise ValueError("benchmark environments differ; comparison is not valid")
+    runner_label = baseline_environment.get("reference_runner_label")
+    github_hosted = runner_label == "github-hosted-linux-x64"
+    assert_compatible_environment(
+        baseline_environment,
+        current_environment,
+        memory_relative_tolerance=(
+            GITHUB_HOSTED_MEMORY_RELATIVE_TOLERANCE if github_hosted else 0.0
+        ),
+        ignore_runner_name=github_hosted,
+    )
     if current.get("profile") != baseline.get("profile"):
         raise ValueError("benchmark profiles differ; comparison is not valid")
     calibrated = baseline.get("baseline_type") == "calibrated-performance-baseline"
