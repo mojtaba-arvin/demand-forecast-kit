@@ -11,6 +11,10 @@ from pathlib import Path
 from typing import Any
 
 from bench.compare_baselines import _WORKLOAD_IDENTITY_FIELDS
+from bench.runner_compatibility import (
+    GITHUB_HOSTED_MEMORY_RELATIVE_TOLERANCE,
+    assert_compatible_environment,
+)
 
 _WORKLOAD_METRICS = {
     "cli_cold_start": "median_seconds",
@@ -28,8 +32,6 @@ _WORKLOAD_SAMPLE_FIELDS = {
     "streaming_scan_memory": "samples_peak_rss_bytes",
 }
 
-
-_GITHUB_HOSTED_MEMORY_RELATIVE_TOLERANCE = 0.01
 
 
 def _finite_positive_samples(value: Any, *, name: str, field: str) -> list[float]:
@@ -58,38 +60,6 @@ def _robust_summary(samples: list[float]) -> dict[str, float]:
         "robust_sigma": robust_sigma,
         "relative_noise": robust_sigma / center,
     }
-
-
-def _assert_compatible_environment(
-    reference: dict[str, Any],
-    candidate: dict[str, Any],
-    *,
-    runner_label: str,
-) -> None:
-    expected = dict(reference)
-    observed = dict(candidate)
-    if runner_label == "github-hosted-linux-x64":
-        expected_memory = expected.pop("memory_bytes", None)
-        observed_memory = observed.pop("memory_bytes", None)
-        for value in (expected_memory, observed_memory):
-            if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
-                raise ValueError("GitHub-hosted artifacts must include positive memory_bytes")
-        relative_memory_delta = abs(expected_memory - observed_memory) / max(
-            expected_memory, observed_memory
-        )
-        if relative_memory_delta > _GITHUB_HOSTED_MEMORY_RELATIVE_TOLERANCE:
-            raise ValueError(
-                "benchmark memory differs beyond the 1% GitHub-hosted compatibility tolerance"
-            )
-        expected_runner = dict(expected.get("runner", {}))
-        observed_runner = dict(observed.get("runner", {}))
-        # Hosted runner instance names are ephemeral; retain them in raw reports.
-        expected_runner.pop("RUNNER_NAME", None)
-        observed_runner.pop("RUNNER_NAME", None)
-        expected["runner"] = expected_runner
-        observed["runner"] = observed_runner
-    if observed != expected:
-        raise ValueError("benchmark environments differ; calibration is not valid")
 
 
 def calibrate(
@@ -234,10 +204,15 @@ def calibrate(
         candidate_environment = artifact.get("environment")
         if not isinstance(candidate_environment, dict):
             raise ValueError("artifact environment must be an object")
-        _assert_compatible_environment(
+        assert_compatible_environment(
             environment,
             candidate_environment,
-            runner_label=runner_label,
+            memory_relative_tolerance=(
+                GITHUB_HOSTED_MEMORY_RELATIVE_TOLERANCE
+                if runner_label == "github-hosted-linux-x64"
+                else 0.0
+            ),
+            ignore_runner_name=runner_label == "github-hosted-linux-x64",
         )
         if artifact.get("source_revision") != source_revision:
             raise ValueError("source revisions differ; calibration is not valid")
@@ -341,7 +316,7 @@ def calibrate(
         "environment": environment,
         "environment_compatibility": {
             "memory_relative_tolerance": (
-                _GITHUB_HOSTED_MEMORY_RELATIVE_TOLERANCE
+                GITHUB_HOSTED_MEMORY_RELATIVE_TOLERANCE
                 if runner_label == "github-hosted-linux-x64"
                 else 0.0
             ),
