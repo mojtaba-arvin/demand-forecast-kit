@@ -17,7 +17,7 @@ def make_artifact(index: int, *, seconds: float = 1.0) -> dict[str, object]:
             "workflow_run_attempt": "1",
             "workflow": "Reproducible performance benchmarks",
             "event": "workflow_dispatch",
-            "ref": "refs/tags/benchmark-reference-2026-11-30",
+            "ref": "refs/tags/benchmark-reference-2026-12-12",
         },
         "profile": "full",
         "source_revision": "a" * 40,
