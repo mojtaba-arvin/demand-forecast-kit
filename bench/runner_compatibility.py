@@ -15,10 +15,7 @@ def assert_compatible_environment(
     memory_relative_tolerance: float = 0.0,
     ignore_runner_name: bool = False,
 ) -> None:
-    if (
-        not math.isfinite(memory_relative_tolerance)
-        or not 0.0 <= memory_relative_tolerance < 1.0
-    ):
+    if not math.isfinite(memory_relative_tolerance) or not 0.0 <= memory_relative_tolerance < 1.0:
         raise ValueError("memory_relative_tolerance must be finite and in [0, 1)")
 
     expected = dict(reference)
