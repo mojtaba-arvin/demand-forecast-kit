@@ -1,5 +1,7 @@
 name: Reproducible performance benchmarks
 
+run-name: Reproducible performance benchmarks / ${{ inputs.gateway_request_id || github.run_id }}
+
 on:
   pull_request:
     branches: ["main"]
@@ -14,6 +16,10 @@ on:
       - ".github/workflows/performance-benchmarks.yml"
   workflow_dispatch:
     inputs:
+      gateway_request_id:
+        description: "Correlation ID injected by the GitHub Agent Gateway"
+        required: false
+        type: string
       profile:
         description: "Workload size"
         required: true
