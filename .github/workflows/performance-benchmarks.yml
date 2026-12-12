@@ -242,8 +242,6 @@ jobs:
 
   benchmark:
     if: github.event_name != 'pull_request' && !(github.event_name == 'workflow_dispatch' && inputs.runner_class == 'bencher-free')
-    permissions:
-      contents: write
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
