@@ -81,8 +81,6 @@ This roadmap distinguishes implemented product capability, automated verificatio
 - **#175 Mendeley V1:** supplementary observed-stock candidate only, not independent full-chain evidence.
 - **#258 artifact-publication duplicate:** closed as duplicate after its full scope was already merged in PR #259.
 
-## Branch-lifecycle snapshot — 2026-12-12 (post-PR #322 merge; pre-final roadmap PR)
-
 ## Branch-lifecycle snapshot — 2026-12-12 (post archive migration)
 
 The protected default branch is `main` at `3db5ce3be056dd8af8a3c5d8079e8516c80f69aa`. The exact-SHA CI run #49000754235 and Release candidate run #49000754289 both completed successfully. The immutable benchmark source tag `benchmark-reference-2026-12-12` remains at `5d7606121ea72d739f4c770eacad8b9fec5063da`.
