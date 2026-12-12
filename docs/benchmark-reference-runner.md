@@ -88,7 +88,7 @@ Neither result establishes production SLOs, retailer demand accuracy, ERPNext li
 
 ## Image size and registry transfer diagnostics
 
-The Dockerfile installs only the runtime dependencies exercised by the Full Profile runner: the project base dependency (Polars), the API extra, and the HTTP test-client extra. The separate `benchmark` extra is intentionally omitted from this external image because its StatsForecast/FastExcel dependency tree is not imported by the Full Profile benchmark path. The image copies only `__init__.py`, `run_benchmarks.py`, `calibrate_baseline.py`, `compare_baselines.py`, and `external_acceptance.py` from `bench/`; the Dockerfile-specific ignore file excludes the other benchmark utilities from the build context.
+The Dockerfile installs only the runtime dependencies exercised by the Full Profile runner: the project base dependency (Polars), the API extra, and the HTTP test-client extra. The separate `benchmark` extra is intentionally omitted from this external image because its StatsForecast/FastExcel dependency tree is not imported by the Full Profile benchmark path. The image copies only `__init__.py`, `run_benchmarks.py`, `calibrate_baseline.py`, `compare_baselines.py`, `runner_compatibility.py`, and `external_acceptance.py` from `bench/`; the Dockerfile-specific ignore file excludes the other benchmark utilities from the build context.
 
 The publication workflow emits two different size measurements:
 - `image_uncompressed_bytes` and `docker history` during the PR image build describe local image/layer sizes after extraction. They are useful for locating expensive Dockerfile instructions, but are **not** registry transfer sizes.
