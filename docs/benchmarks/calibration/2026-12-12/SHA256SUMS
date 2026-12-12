@@ -1,4 +1,5 @@
 6987b1e19fb4459d437f593c08953a4b66fa4ace6275091f701f121eb371422a  ../../../../benchmarks/baselines/github-hosted-epyc-7763-2026-12-12.json
 cdf35b44afb703d6cf8583ccf7f7abd7c1739133852039d10f5df70816b172e0  calibration-manifest.json
 ca1c99fdf5111b61480f65ac4177d700843b2cef6d4e31c249dfea2f17979d10  cohort-internal-consistency.json
-b1fb3b2d90ae8e637ec22aa076543b22ac4c31b2365ad714ed630c09d3e73abc  README.md
+7dde579c5c7fbc41f2ec7651e73b54c4384baa4f5cdc8a36fcbbff38879beb71  follow-up-runs.json
+e9178747ec675883e809a4035e1098f40fd4f3c42fa39bc6f6e94ce02c83f2a5  README.md
