@@ -103,7 +103,7 @@ def test_reference_workflow_uploads_run_scoped_artifact() -> None:
     assert "path: artifacts/performance-baseline.json" in workflow
     assert "if-no-files-found: error" in workflow
     assert "retention-days: 90" in workflow
-    assert "contents: write" in workflow
+    assert "contents: write" not in workflow
     assert "release_tag:" not in workflow
     assert 'gh release upload "$RELEASE_TAG"' not in workflow
     assert "concurrency:" in workflow
