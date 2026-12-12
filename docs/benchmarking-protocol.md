@@ -42,12 +42,13 @@ Smoke artifacts validate the benchmark plumbing; they are not calibration eviden
 
 Each Full Profile artifact retains within-run samples for all five workloads: repeated CLI startup, Parquet validation, and 100K-series throughput timings; each persisted API request latency; and repeated streaming-scan peak RSS from separate child processes. The calibrator summarizes each run's within-run samples using the median and scaled MAD (1.4826 × MAD), then summarizes the ten or more run-level medians separately to estimate between-run noise. It reports both distributions. The regression tolerance is per workload and is the larger of the 5% floor and three between-run robust standard deviations relative to the baseline median. Thus a 5% threshold is retained only when measured between-run noise is at most approximately 1.67%; noisier workloads receive a wider threshold. Within-run dispersion is reported for diagnosis and does not replace independent workflow-run evidence.
 
-Dispatch the **Reproducible performance benchmarks** workflow on `main` with profile `full`, the same repeat count (at least 3), and runner class `github-hosted`. The job runs on GitHub-hosted `ubuntu-24.04` Linux x64. Run it at least 10 separate times against the same immutable commit tag. Each workflow run is an independent sample; do not count job retries or repetitions within one run as independent runs. Multiple repetitions inside one workflow run do not count as independent artifacts. Artifacts are retained for 90 days.
+After the policy PR is merged, create the immutable tag `benchmark-reference-2026-12-12` at the exact accepted `main` commit. Dispatch the **Reproducible performance benchmarks** workflow on that tag with profile `full`, the same repeat count (at least 3), and runner class `github-hosted`. The job runs on GitHub-hosted `ubuntu-24.04` Linux x64. Run it at least 10 separate times against that same tag; do not dispatch against a moving branch. Each workflow run is an independent sample; do not count job retries or repetitions within one run as independent runs. Multiple repetitions inside one workflow run do not count as independent artifacts. Artifacts are retained for 90 days.
 
 Inspect manually dispatched runs by the immutable tag's commit SHA; do not filter on the historical `integration/parallel-workstreams` branch, which is no longer the current target:
 
 ```bash
-TAG_SHA="$(gh api repos/mojtaba-arvin/demand-forecast-kit/git/ref/tags/benchmark-reference-2026-12-12 --jq .object.sha)"
+TAG_OBJECT_SHA="$(gh api repos/mojtaba-arvin/demand-forecast-kit/git/ref/tags/benchmark-reference-2026-12-12 --jq .object.sha)"
+TAG_SHA="$(gh api "repos/mojtaba-arvin/demand-forecast-kit/git/tags/$TAG_OBJECT_SHA" --jq .object.sha)"
 gh run list \
   --repo mojtaba-arvin/demand-forecast-kit \
   --workflow performance-benchmarks.yml \
