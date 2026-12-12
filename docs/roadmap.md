@@ -1,10 +1,10 @@
 # Project roadmap and evidence-gated execution plan
 
 **Status date:** 2026-12-12  
-**Status baseline:** `main` at `ecbb5c252260c9b0db6b7048f3a5f4c2c496d013` (PR #301 merge commit; baseline for this refresh).  
-**Roadmap refresh:** Issue #302; main-baseline and branch-lifecycle evidence refresh, documentation-only.  
-**Prior source qualification:** Issue #120 / PR #301; Dryad rights and chronology boundary recorded.  
-**Branch-lifecycle refresh:** Issue #302; live branch, PR, ref, and workflow reconciliation, documentation-only.
+**Status baseline:** `main` at `50a24267c037cd47b5e2d8013c01d1991e29fc75` (PR #305 squash merge commit; verified after merge).  
+**Roadmap refresh:** Issue #306; post-PR-305 main-baseline and branch-lifecycle evidence refresh, documentation-only.  
+**Prior source qualification:** Issue #120 / PR #301 (Dryad) and PR #305 (Mendeley V1); rights, provenance, chronology and evidence boundaries recorded.  
+**Branch-lifecycle refresh:** Issue #306; complete current branch page inventory, open/closed PR reconciliation, direct head SHAs, and active workflow correlation.
 
 This roadmap distinguishes implemented product capability, automated verification, external operational acceptance, and empirical evidence. A merged implementation or passing synthetic CI does not automatically satisfy an external acceptance or business-evidence gate.
 
