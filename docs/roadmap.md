@@ -101,6 +101,7 @@ The complete branch inventory returned seven refs on page 1 and zero on page 2; 
 
 - PR #317 merged at `5d7606121ea72d739f4c770eacad8b9fec5063da`; its feature branch was automatically deleted.
 - PR #319 merged at `f32f3da6c7571f44b6bf2b507075162aceaab150`; its feature branch was automatically deleted.
+- PR #321 merged at `c4e1fd49c522cdde454d380bb5af9e062a069cbb`; its feature branch was automatically deleted after the merge.
 - PR #320 refreshed the branch-lifecycle inventory and merged at `9461a69fa6ec0df1efee12c17199e9ab360bf5a6`; its documentation branch was automatically deleted.
 - PR #321 fixed shared runner compatibility in calibration/comparison, added mismatch and memory-drift tests, corrected the external acceptance image build context, and merged at `c4e1fd49c522cdde454d380bb5af9e062a069cbb`; its feature branch was automatically deleted.
 - The current `docs/issue-31-publish-calibrated-baseline` branch stages the ten-run evidence for PR #322; it is temporary and should auto-delete after merge.
@@ -108,6 +109,7 @@ The complete branch inventory returned seven refs on page 1 and zero on page 2; 
 - The PR #315 branch remains because its divergent tree and commit history are not identical to main; its accepted policy content was ported, but the safe-delete guard is not satisfied.
 - The #120 and #123 branches remain linked to open evidence work. The #212 branch remains as historical divergent work; PR #223 was merged from a different branch.
 - No legacy branch was renamed, rewritten, force-pushed, or deleted for cosmetic consistency. No protected-branch or required-check bypass was used.
+- The obsolete `perf/issue-31-calibrate-github-hosted-baseline` branch created during parallel evidence preparation is redundant with the richer `docs/issue-31-publish-calibrated-baseline` branch and is not part of this PR. It is scheduled for exact-SHA guarded cleanup after the evidence PR is opened.
 - Re-enumerate refs, open PRs, and exact head SHAs before any later lifecycle mutation.
 
 ## Non-negotiable evidence and correctness boundaries
