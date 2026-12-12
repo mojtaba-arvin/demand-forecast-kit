@@ -145,8 +145,12 @@ def calibrate(
     if not isinstance(workload_sha256, str) or not workload_sha256:
         raise ValueError("artifacts must include workload_sha256")
 
-    if environment.get("reference_runner_label") != "demand-forecast-reference":
-        raise ValueError("calibration requires the demand-forecast-reference runner label")
+    accepted_runner_labels = {"github-hosted-linux-x64", "demand-forecast-reference"}
+    runner_label = environment.get("reference_runner_label")
+    if runner_label not in accepted_runner_labels:
+        raise ValueError("calibration requires a GitHub-hosted Linux x64 or explicitly configured reference runner")
+    if execution_mode == "github-actions" and runner_label != "github-hosted-linux-x64":
+        raise ValueError("GitHub Actions calibration must use the GitHub-hosted Linux x64 runner class")
     runner = environment.get("runner")
     if not isinstance(runner, dict):
         raise ValueError("artifacts must include runner identity metadata")
@@ -178,7 +182,20 @@ def calibrate(
     for index, artifact in enumerate(artifacts):
         if artifact.get("schema_version") != 2 or artifact.get("profile") != "full":
             raise ValueError(f"artifact {index} is not a schema version 2 full-profile run")
-        if artifact.get("environment") != environment:
+        candidate_environment = artifact.get("environment")
+        if not isinstance(candidate_environment, dict):
+            raise ValueError("artifact environment must be an object")
+        expected_environment = dict(environment)
+        observed_environment = dict(candidate_environment)
+        if runner_label == "github-hosted-linux-x64":
+            expected_runner = dict(expected_environment.get("runner", {}))
+            observed_runner = dict(observed_environment.get("runner", {}))
+            # Hosted runner instance names are ephemeral; retain them in raw reports.
+            expected_runner.pop("RUNNER_NAME", None)
+            observed_runner.pop("RUNNER_NAME", None)
+            expected_environment["runner"] = expected_runner
+            observed_environment["runner"] = observed_runner
+        if observed_environment != expected_environment:
             raise ValueError("benchmark environments differ; calibration is not valid")
         if artifact.get("source_revision") != source_revision:
             raise ValueError("source revisions differ; calibration is not valid")
