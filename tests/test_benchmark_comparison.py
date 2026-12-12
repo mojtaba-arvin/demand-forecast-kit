@@ -49,3 +49,53 @@ def test_benchmark_comparison_rejects_mismatched_workload_identity() -> None:
 def test_benchmark_comparison_rejects_invalid_tolerance() -> None:
     with pytest.raises(ValueError, match="tolerance"):
         compare(make_report(1.0), make_report(1.0), tolerance=1.0)
+
+
+def make_github_hosted_report(
+    seconds: float,
+    *,
+    memory_bytes: int = 16_000_000_000,
+    runner_name: str = "GitHub Actions 1",
+    cpu_model: str = "AMD EPYC 7763 64-Core Processor",
+    kernel_release: str = "7.0.0-1020-azure",
+) -> dict[str, object]:
+    report = make_report(seconds)
+    report["environment"] = {
+        "reference_runner_label": "github-hosted-linux-x64",
+        "memory_bytes": memory_bytes,
+        "cpu_model": cpu_model,
+        "cpu_count": 4,
+        "machine": "x86_64",
+        "python": "3.13.18",
+        "dependencies": {"polars": "1.44.2"},
+        "runner_image": {
+            "kernel_release": kernel_release,
+            "os_release": {"ID": "debian", "PRETTY_NAME": "Debian GNU/Linux 13 (trixie)"},
+        },
+        "runner": {"RUNNER_OS": "Linux", "RUNNER_ARCH": "X64", "RUNNER_NAME": runner_name},
+    }
+    return report
+
+
+def test_github_hosted_comparison_allows_memory_reservation_drift_and_runner_name() -> None:
+    current = make_github_hosted_report(1.0, memory_bytes=16_000_000_000, runner_name="runner-current")
+    baseline = make_github_hosted_report(1.0, memory_bytes=16_050_000_000, runner_name="runner-baseline")
+    result = compare(current, baseline)
+    assert result["regressions"] == []
+
+
+def test_github_hosted_comparison_rejects_memory_class_mismatch() -> None:
+    current = make_github_hosted_report(1.0, memory_bytes=16_200_000_000)
+    baseline = make_github_hosted_report(1.0, memory_bytes=16_000_000_000)
+    with pytest.raises(ValueError, match="1% compatibility tolerance"):
+        compare(current, baseline)
+
+
+def test_github_hosted_comparison_keeps_cpu_and_kernel_exact() -> None:
+    baseline = make_github_hosted_report(1.0)
+    cpu_mismatch = make_github_hosted_report(1.0, cpu_model="different-cpu")
+    with pytest.raises(ValueError, match="environments differ"):
+        compare(cpu_mismatch, baseline)
+    kernel_mismatch = make_github_hosted_report(1.0, kernel_release="6.9.0")
+    with pytest.raises(ValueError, match="environments differ"):
+        compare(kernel_mismatch, baseline)
