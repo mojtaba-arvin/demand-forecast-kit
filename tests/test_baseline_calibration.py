@@ -165,8 +165,8 @@ def test_github_hosted_calibration_allows_memory_reservation_drift_within_one_pe
     reports = [make_artifact(index) for index in range(10)]
     for index, report in enumerate(reports):
         report["environment"]["memory_bytes"] = (
-            16_000_000_000 + index * 1_000_000
-        )  # type: ignore[index]
+            16_000_000_000 + index * 1_000_000  # type: ignore[index]
+        )
     baseline = calibrate(reports)
     assert baseline["environment_compatibility"]["memory_relative_tolerance"] == 0.01
 
