@@ -35,6 +35,10 @@ Aggregate evidence: [GitHub Actions run #46975485984](https://github.com/mojtaba
 
 Mendeley inventory also contains 30 distinct supplier values. The maximum inventory `End Date` is `9999-12-31`; it is recorded as observed data, not interpreted as a real stock horizon.
 
+## Chronology against the frozen #75 protocol
+
+The Mendeley sales and inventory tables both cover **2025-06-01 through 2026-04-24** (328 calendar days inclusive). The frozen #75 protocol reserves 180 days for training and requires a 14-day purge before holdout scoring. Even if calibration consumed zero days, the theoretical remainder is only 134 days: at most **19 non-overlapping 7-day windows** or **9 non-overlapping 14-day windows**. This is below the protocol's minimum of 30 non-overlapping holdout windows per series and lead time. The dataset is therefore chronologically ineligible for #75's global-correction gate, independent of the unresolved stock semantics and missing PO/receipt fields. Do not truncate the training window, overlap holdout windows, or otherwise relax the frozen protocol to make this source eligible.
+
 ## Mendeley sales/inventory linkage
 
 - Candidate sales key `Transaction Date + Store + Product No`: 123,928 unique keys and 1,823 duplicate rows. This is not a verified semantic row grain.
