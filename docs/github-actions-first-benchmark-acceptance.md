@@ -43,9 +43,9 @@ Revisit only when a concrete acceptance claim cannot be tested on GitHub-hosted 
 
 Thirty-three successful Full Profile runs were screened across six CPU cohorts. The ten-run AMD EPYC 7763 cohort is the only observed cohort with ten compatible independent runs. Its source SHA, workload fingerprint, seed, workflow/ref, CPU model/count, architecture, kernel/OS, Python and dependencies match; reported memory varies by approximately 0.0000244%, within the 1% compatibility policy. The ten runs share base-image digest `sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7`.
 
-The versioned evidence is in [the 2026-12-12 calibration package](benchmarks/calibration/2026-12-12/README.md):
+The companion evidence is in [the 2026-12-12 calibration package](benchmarks/calibration/2026-12-12/README.md); the canonical baseline is stored under `benchmarks/baselines/`:
 
-- `calibrated-baseline.json` contains the per-workload median, within-run and between-run dispersion, calibrated tolerance, and selected run provenance.
+- The canonical baseline at `benchmarks/baselines/github-hosted-epyc-7763-2026-12-12.json` was merged in PR #323. It contains per-workload medians, within-run and between-run dispersion, calibrated tolerances, and build provenance for all ten selected workflow jobs.
 - `calibration-manifest.json` records all ten workflow/artifact IDs, run URLs, payload/archive SHA-256 values, source/workload/environment identity, the base-image digest, and the complete 33-run CPU-cohort inventory.
 - `cohort-internal-consistency.json` records the ten constituent run values and two out-of-cohort examples explicitly marked incompatible; incompatible hardware is not a regression.
 - `SHA256SUMS` binds the four evidence files.
