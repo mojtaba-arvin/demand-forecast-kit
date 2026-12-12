@@ -78,8 +78,12 @@ def make_github_hosted_report(
 
 
 def test_github_hosted_comparison_allows_memory_reservation_drift_and_runner_name() -> None:
-    current = make_github_hosted_report(1.0, memory_bytes=16_000_000_000, runner_name="runner-current")
-    baseline = make_github_hosted_report(1.0, memory_bytes=16_050_000_000, runner_name="runner-baseline")
+    current = make_github_hosted_report(
+        1.0, memory_bytes=16_000_000_000, runner_name="runner-current"
+    )
+    baseline = make_github_hosted_report(
+        1.0, memory_bytes=16_050_000_000, runner_name="runner-baseline"
+    )
     result = compare(current, baseline)
     assert result["regressions"] == []
 
