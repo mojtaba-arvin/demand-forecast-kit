@@ -28,7 +28,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 WORKDIR /opt/dfk
 COPY pyproject.toml README.md LICENSE ./
 COPY src/ src/
-COPY bench/__init__.py bench/run_benchmarks.py bench/calibrate_baseline.py bench/compare_baselines.py bench/external_acceptance.py bench/
+COPY bench/__init__.py bench/run_benchmarks.py bench/calibrate_baseline.py bench/compare_baselines.py bench/runner_compatibility.py bench/external_acceptance.py bench/
 RUN python -m pip install --no-cache-dir --disable-pip-version-check ".[api,api-test]" \
     && python -c "import polars, fastapi, httpx; import demand_forecast_kit"
 
