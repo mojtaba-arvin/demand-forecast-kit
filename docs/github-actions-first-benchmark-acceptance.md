@@ -32,8 +32,22 @@ GitHub-hosted runners are ephemeral and can vary in hardware or image. This is a
 - Issue #205 uses Actions for bounded load tests and disposable failure/recovery drills. A 24-hour soak and deployment-specific capacity statement are optional and separately scoped.
 - Issue #73 remains optional owner-controlled live-site validation, not a code or release blocker.
 - Legacy external-host launcher/image documentation is retained for traceability, not as the default acceptance path.
-- The performance regression gate remains disabled until a valid ten-run baseline is reviewed and committed.
+- The performance regression gate remains disabled until the versioned ten-run baseline is independently reviewed and accepted; calibration alone never enables enforcement.
 
 ## Reconsideration
 
 Revisit only when a concrete acceptance claim cannot be tested on GitHub-hosted Actions. "Independent host" alone is insufficient. The proposal must name the property being measured, explain why Actions cannot measure it, and identify the smallest safe environment required.
+
+
+## Calibrated GitHub-hosted cohort evidence — 2026-12-12
+
+Thirty-three successful Full Profile runs were screened across six CPU cohorts. The ten-run AMD EPYC 7763 cohort is the only observed cohort with ten compatible independent runs. Its source SHA, workload fingerprint, seed, workflow/ref, CPU model/count, architecture, kernel/OS, Python and dependencies match; reported memory varies by approximately 0.0000244%, within the 1% compatibility policy. The ten runs share base-image digest `sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7`.
+
+The companion evidence is in [the 2026-12-12 calibration package](benchmarks/calibration/2026-12-12/README.md); the canonical baseline is stored under `benchmarks/baselines/`:
+
+- The canonical baseline at `benchmarks/baselines/github-hosted-epyc-7763-2026-12-12.json` was merged in PR #323. It contains per-workload medians, within-run and between-run dispersion, calibrated tolerances, and build provenance for all ten selected workflow jobs.
+- `calibration-manifest.json` records all ten workflow/artifact IDs, run URLs, payload/archive SHA-256 values, source/workload/environment identity, the base-image digest, and the complete 33-run CPU-cohort inventory.
+- `cohort-internal-consistency.json` records the ten constituent run values and two out-of-cohort examples explicitly marked incompatible; incompatible hardware is not a regression.
+- `SHA256SUMS` binds the four evidence files.
+
+The internal cohort diagnostic identifies one high-side Parquet validation observation: run `48983921674` is 15.555% above the cohort median while the robust variance-derived tolerance is 10.914%. It is a constituent calibration sample, not an independent regression result. Do not widen the tolerance to hide it. Keep regression enforcement disabled pending independent maintainer review and a follow-up measurement on a compatible cohort.

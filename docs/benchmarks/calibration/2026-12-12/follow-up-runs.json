@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "baseline_reference": {
+    "path": "benchmarks/baselines/github-hosted-epyc-7763-2026-12-12.json",
+    "source_sha": "5d7606121ea72d739f4c770eacad8b9fec5063da",
+    "workload_sha256": "d140988deb2aaba703b6184188fe324d8398f91cc35409ecbf36b0bd512708e5",
+    "seed": 20261124,
+    "profile": "full"
+  },
+  "follow_up_runs": [
+    {
+      "workflow_run_id": "48993554437",
+      "run_url": "https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/48993554437",
+      "artifact_id": 16624887126,
+      "execution_id": "6de4cabb9bbb48d1b40bdf0bf7a37d02",
+      "artifact_json_sha256": "df652ed1c3a8113686c6689e845185396fa5875faca8e989bcc841930d21e1cd",
+      "artifact_zip_sha256": "fc4f7da8bf2abbafdee6adf060da4c863972e31f6e13b67d8132c6e65676862b",
+      "artifact_zip_size_bytes": 10631,
+      "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+      "cpu_count": 4,
+      "kernel_release": "7.0.0-1018-aws",
+      "memory_bytes": 16464277504,
+      "python": "3.13.18",
+      "parquet_scan_validation": {
+        "samples_seconds": [1.412056880999998, 1.4138796229999997, 1.4373242919999996],
+        "median_seconds": 1.4138796229999997
+      },
+      "classification": "incompatible_with_epyc_baseline",
+      "reason": "Different CPU model and kernel; this is a separate hardware cohort. The lower Parquet time is not a regression or improvement comparison against the EPYC baseline. This run completes a separate ten-run candidate cohort for Intel Xeon 6975P-C, but that cohort is not calibrated in this evidence package."
+    },
+    {
+      "workflow_run_id": "48993997917",
+      "run_url": "https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/48993997917",
+      "artifact_id": 16625106314,
+      "execution_id": "aff0c68eec784a4d8d6ae95df90983ec",
+      "artifact_json_sha256": "c7eb300fb790e425f00a2db83c68ebc1a9f05987ae942effe4f77a4908f3388e",
+      "artifact_zip_sha256": "0db4fe181485aeaa8a8e127f6041b3aa8b74397c314355b2d3988b5009e917e7",
+      "artifact_zip_size_bytes": 10541,
+      "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+      "cpu_count": 4,
+      "kernel_release": "7.0.0-1020-azure",
+      "memory_bytes": 16759283712,
+      "python": "3.13.18",
+      "parquet_scan_validation": {
+        "samples_seconds": [1.4428418680000021, 1.496242733999999, 1.4140961609999962],
+        "median_seconds": 1.4428418680000021
+      },
+      "classification": "incompatible_with_epyc_baseline",
+      "reason": "Different CPU model; this is a separate hardware cohort and is not comparable to the EPYC baseline. No regression or improvement classification is made."
+    }
+  ]
+}
