@@ -1,5 +1,7 @@
 # Decision: GitHub Actions-first benchmark acceptance
 
+The accepted architecture decision is recorded in [ADR 0010](adr/0010-github-actions-first-class-benchmark-acceptance.md).
+
 - **Status:** Accepted
 - **Date:** 2026-12-12
 
