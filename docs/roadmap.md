@@ -1,7 +1,7 @@
 # Project roadmap and evidence-gated execution plan
 
 **Status date:** 2026-12-12  
-**Status baseline:** `main` at `05f533ed058908ef300c71d1ce770e7e28cbff22` (PR #312 squash-merge commit).  
+**Status baseline:** `main` at `8048b48c95e2ef6a7a3cc4052558aed772fef693` (PR #314 squash-merge commit); pending PR #316 applies the accepted benchmark execution policy.  
 **Roadmap refresh:** Issue #313; post-PR #312 merge baseline and branch-lifecycle reconciliation, documentation-only.  
 **Prior source qualification:** Issue #120 / PR #301 (Dryad) and PR #305 (Mendeley V1); rights, provenance, chronology and evidence boundaries recorded.  
 **Branch-lifecycle refresh:** Issue #313; post-PR #312 refs, PR inventory, direct head SHAs, comparisons, and workflow outcomes re-enumerated.
@@ -43,7 +43,7 @@ This roadmap distinguishes implemented product capability, automated verificatio
    - Reconcile complete branch and PR inventories, direct-ref SHAs and active workflow state before each merge/cleanup decision.
    - Preserve legacy refs as required by `AGENTS.md`; no cosmetic deletion, force-push, history rewrite or protected-branch bypass.
 
-### P1 — external evidence and operational acceptance
+### P1 — independent data evidence and optional operational acceptance
 
 1. **Independent retail evidence (#120 → #75).**
    - Continue repository-owned public-source qualification in #120. The Avlijas et al. (2021) Dryad DOI `10.5061/dryad.dr7sqv9x7` is a potential stock-out outcome source, but its exact package, files, licence, README and row-level schema remain unverified. Its 365-day 2018 chronology cannot meet #75's frozen 30 non-overlapping holdout windows per series for 7/14-day horizons after the 180-day training window and 14-day purge (upper bounds 24/12 even before calibration). Mendeley V1 was acquired and inspected under #175 / PR #202: it has 125,751 sales rows and 284,755 inventory rows over 328 days, but no PO/physical-receipt event fields or verified stock semantics; its chronology allows at most 19 seven-day / 9 fourteen-day non-overlapping holdout windows after training and purge. Mendeley and Zenodo #140 have zero shared normalized Store/Product/Date keys, but common creator/title/license and unknown retailer lineage mean independence is unproven. Neither source qualifies for the #75 global-correction gate; keep Mendeley supplementary-only and Dryad unverified.
@@ -102,7 +102,7 @@ The live repository inventory was re-read after PR #312 merged. Protected `main`
 - The #212 aggregate branch is tied to work already delivered by PR #223 and contains older implementation variants; do not merge its divergent aggregate history.
 - All four legacy refs are preserved under the repository's explicit policy. No branch was deleted, renamed, rewritten, force-pushed, or cherry-picked. No protected-branch or required-check bypass was used.
 - The inventory is a point-in-time snapshot. Re-enumerate refs, PRs, and exact head SHAs before any later lifecycle mutation.
-- External evidence gates remain unchanged: #120 and #75 remain open; #123 and #205 require owner-operated native Linux x64 evidence; #31 cannot calibrate until #123 passes.
+- Data evidence gates remain unchanged: #120 and #75 remain open. Performance calibration #123 → #31 now uses GitHub-hosted Actions Linux x64; no external host is required. #205 uses bounded Actions drills, with deployment-specific host measurements only when the project makes a claim about that deployment. #73 remains optional owner-authorized live-site validation.
 
 ## Non-negotiable evidence and correctness boundaries
 
