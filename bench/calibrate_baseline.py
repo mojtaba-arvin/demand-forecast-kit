@@ -349,7 +349,7 @@ def calibrate(
             "kernel_release": "exact",
             "os_release": "exact",
             "python_and_dependencies": "exact",
-            "runner_name": "ignored_for_github_hosted",
+            "runner_name": "ignored" if runner_label == "github-hosted-linux-x64" else "exact",
         },
         "calibration_method": "median_of_independent_runs_with_scaled_mad",
         "minimum_tolerance": minimum_tolerance,
