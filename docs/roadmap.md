@@ -45,7 +45,7 @@ This roadmap distinguishes implemented product capability, automated verificatio
 ### P1 — external evidence and operational acceptance
 
 1. **Independent retail evidence (#120 → #75).**
-   - Continue repository-owned public-source qualification in #120. The Avlijas et al. (2021) Dryad DOI `10.5061/dryad.dr7sqv9x7` is a potential independent stock-out/replenishment-outcome candidate; verify the exact package, files, licence, README and row-level schema before use.
+   - Continue repository-owned public-source qualification in #120. The Avlijas et al. (2021) Dryad DOI `10.5061/dryad.dr7sqv9x7` is a potential stock-out outcome source, but its exact package, files, licence, README and row-level schema remain unverified. Its 365-day 2018 chronology cannot meet #75's frozen 30 non-overlapping holdout windows per series for 7/14-day horizons after the 180-day training window and 14-day purge (upper bounds 24/12 even before calibration). Do not count it toward the global-correction gate; any separate outcome replication must be scoped and reported independently.
    - Require written access/usage terms, source ownership, row-level schema, stable SKU/location/supplier/PO identity, observed stock snapshots, PO issue events, physical receipt timestamps/quantities, realized supplier lead time and eligible chronology for the full-chain gate.
    - Shanghai, MIT CTL, Rekik and Febelco access-only leads (#172, #181, #182, #226) are closed as not planned; no inquiry was sent and no third-party access is claimed. Preserve their evidence classification in the candidate register, not as active development blockers.
    - Do not combine unrelated datasets as if their keys or operational events were joined.
