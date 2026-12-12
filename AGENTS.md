@@ -18,6 +18,15 @@
 - Preserve dataset licensing/provenance and immutable holdouts. Default: CI does not download raw datasets or model weights. A dedicated issue-scoped acquisition workflow may perform a one-off ephemeral download only when owner-authorized and explicitly recorded in that issue; raw files must not be cached, uploaded, or committed, and only redacted aggregate diagnostics may be retained.
 - A merged PR is not proof of benchmark quality, independent retailer replication, ERPNext live validation, or production acceptance.
 
+## Benchmark and operational acceptance policy
+
+- Follow [the accepted GitHub Actions-first benchmark policy](docs/github-actions-first-benchmark-acceptance.md) and its issue criteria. GitHub-hosted Actions `ubuntu-24.04` Linux x64 is the default accepted environment for code-level benchmarks, Full Profile calibration, load tests, and disposable failure/recovery drills.
+- **Do not require a dedicated self-hosted or external host** for code-level benchmark acceptance. Ten-run calibration uses ten distinct successful workflow runs with compatible recorded source/workload/seed and CPU/memory/OS/kernel/Python/dependency provenance. Ephemeral runner names are recorded but are not an equality requirement.
+- A separate host is relevant only when the explicit acceptance claim concerns a named deployment's own hardware, storage, network, kernel, or hosting configuration. Such a deployment-specific measurement must not block code-level benchmark completion.
+- A 24-hour soak is optional operational evidence, not a prerequisite for code-level acceptance. Never infer production capacity/SLOs from hosted-runner measurements.
+- If an Issue or older document conflicts with this policy, update its acceptance criteria and mark the superseded contract clearly; do not silently reintroduce an external-host blocker. Reconsider only through a documented decision naming a property Actions cannot measure.
+
+
 ## Commit messages
 
 Follow [the canonical commit message policy](docs/governance/commit-message-policy.md). Do not rewrite existing public history; use the local validator and preserve the PR title and every commit subject contract.
