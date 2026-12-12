@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from typing import Any, cast
 
 import pytest
 
@@ -185,9 +186,9 @@ def test_github_hosted_calibration_rejects_hardware_or_image_mismatch() -> None:
         calibrate(reports)
 
     kernel_mismatch = [make_artifact(index) for index in range(10)]
-    kernel_mismatch[1]["environment"]["runner_image"]["kernel_release"] = (
-        "6.9.0"
-    )  # type: ignore[index]
+    environment = cast(dict[str, Any], kernel_mismatch[1]["environment"])
+    runner_image = cast(dict[str, Any], environment["runner_image"])
+    runner_image["kernel_release"] = "6.9.0"
     with pytest.raises(ValueError, match="environments differ"):
         calibrate(kernel_mismatch)
 
