@@ -1,8 +1,9 @@
 # Project roadmap and evidence-gated execution plan
 
-**Status date:** 2026-12-11  
-**Status baseline:** `main` at `4fb1491548465d256fffa2feb26b30eb7a2bd436` (PR #297 merge commit; baseline for this refresh).  
-**Roadmap refresh:** Issue #120; candidate-register and backlog reconciliation, documentation-only.
+**Status date:** 2026-12-12  
+**Status baseline:** `main` at `5b83dd9b7f7806c70207a5cc5f41cd6d82da214b` (PR #298 merge commit; baseline for this refresh).  
+**Roadmap refresh:** Issue #120; candidate-register and backlog reconciliation, documentation-only.  
+**Branch-lifecycle refresh:** Issue #299; live branch, PR, ref, and workflow reconciliation, documentation-only.
 
 This roadmap distinguishes implemented product capability, automated verification, external operational acceptance, and empirical evidence. A merged implementation or passing synthetic CI does not automatically satisfy an external acceptance or business-evidence gate.
 
@@ -79,22 +80,23 @@ This roadmap distinguishes implemented product capability, automated verificatio
 - **#175 Mendeley V1:** supplementary observed-stock candidate only, not independent full-chain evidence.
 - **#258 artifact-publication duplicate:** closed as duplicate after its full scope was already merged in PR #259.
 
-## Branch-lifecycle snapshot — 2026-12-11
+## Branch-lifecycle snapshot — 2026-12-12
 
-The live branch inventory was paginated to completion against `main` `4fb1491548465d256fffa2feb26b30eb7a2bd436`: page 1 returned three non-default refs plus `main`; page 2 was empty. The open-PR inventory contains zero PRs. Exact branch heads and comparisons were read independently; all three non-default refs are legacy branches covered by the preservation rule in `AGENTS.md`.
+The live inventory was reconciled against `main` at `5b83dd9b7f7806c70207a5cc5f41cd6d82da214b`. Branch enumeration returned four refs on page 1 (the three non-default refs plus `main`) and zero on page 2. Open-PR enumeration returned zero on both pages 1 and 2. Each non-default branch was independently resolved by exact ref and compared with the current default branch. Workflow-run inventories were paginated to completion; all observed runs are terminal.
 
-| Branch | Exact head SHA | Compare to main | Associated PR / Issue | Lifecycle disposition |
-| --- | --- | --- | --- | --- |
-| `feat/issue-123-external-host-acceptance` | `f3616a8333b18dbbe6011f10970a274471038aa4` | 5 ahead / 82 behind; 5 files differ | PR #289 closed without merge; Issue #123 remains open for physical-host acceptance | **Historical / PRESERVE.** The PR was superseded and the current `main` contains the accepted launcher hardening assertion via PR #290. No current workflow depends on this ref. Do not merge stale docs/tests or delete the legacy ref. |
-| `test/issue-123-external-host-acceptance` | `bb0c4f584e0a8580861479c1184854007695fdf0` | 81 ahead / 84 behind; 12 files differ | PR #241 closed without merge; Issue #123 remains open for physical-host acceptance | **Historical / PRESERVE.** This is the superseded runner/image architecture. Its PR was not merged; the current implementation on `main` is the newer minimal image and external launcher. Do not wholesale merge or cherry-pick the obsolete stack. |
-| `feat/issue-212-extended-policy-contract` | `5f089ae8f6e2ae2feeeccf67a9b34ec617addfe8` | 74 ahead / 96 behind; 21 files differ | Issue #212 closed by merged PR #223, whose head was a different branch | **Historical / PRESERVE.** The remaining branch uses the obsolete supplier MOQ/pack-size API and predates the merged `supplier_constraints` contract and later worker/telemetry changes. Do not merge or cherry-pick it. |
+| Branch | Exact head SHA | Compare to current main | Associated PR / Issue | Workflow evidence | Lifecycle disposition |
+| --- | --- | --- | --- | --- | --- |
+| `feat/issue-123-external-host-acceptance` | `f3616a8333b18dbbe6011f10970a274471038aa4` | 5 ahead / 89 behind; 5 files differ | PR #289 closed without merge; Issue #123 remains open for the dedicated physical-host batch | 33/33 runs observed; all terminal. Latest exact-head CI run #47541591739 failed; benchmark run #47541591731 and image workflow #47541591862 succeeded. | **Historical / PRESERVE.** The branch's launcher-authentication and failure-path work was checked against current `main`: the private Release-asset authorization is present, the interactive-terminal check is present, and current launcher tests cover login failure plus bounded pull retry/exhaustion. The branch's remaining test/docs differences are redundant or superseded by the current launcher contract and later tests. No unique unmerged behavior was identified for porting. Do not merge the stale PR or delete this legacy ref. |
+| `test/issue-123-external-host-acceptance` | `bb0c4f584e0a8580861479c1184854007695fdf0` | 81 ahead / 91 behind; 12 files differ | PR #241 closed without merge; Issue #123 remains open for physical-host acceptance | 130/130 runs observed; all terminal. Latest exact-head CI run #47539647163 failed; benchmark run #47539647162 and image workflow #47539647138 succeeded. | **Historical / PRESERVE.** This is the superseded runner/image architecture. Its ten-run, evidence-publication and image-execution design was replaced by the current pull-only, commit-pinned launcher and immutable image-lock path. Do not merge or cherry-pick the obsolete stack. |
+| `feat/issue-212-extended-policy-contract` | `5f089ae8f6e2ae2feeeccf67a9b34ec617addfe8` | 74 ahead / 103 behind; 21 files differ | Issue #212 closed by merged PR #223, whose head was `feat/issue-212-periodic-review-safety-stock-supplier-constraints` | No workflow runs returned for this exact branch. | **Historical / PRESERVE.** PR #223 already delivered periodic review, safety-stock scaling, and evidence-backed supplier constraints to `main`. The remaining branch uses the older supplier MOQ/pack-size representation; current `main` has the versioned `supplier_constraints` contract and subsequent worker/telemetry changes. Do not merge or cherry-pick the divergent aggregate branch. |
 
 ### Branch policy outcome
 
-- No non-default branch is eligible for merge: there are no open PRs, and the remaining divergent work is superseded or tied to already-closed work records.
-- No branch is eligible for deletion. Root `AGENTS.md` explicitly requires preserving legacy branches and open PR heads; this stronger target-local rule overrides cosmetic cleanup. The closed PR heads #241 and #289 remain preserved as legacy refs.
-- All branch-head workflow runs observed for the two Issue #123 branches are terminal; no active run was found for the Issue #212 branch. No protected default branch was modified.
-- Any future port must be a focused, current-main implementation with a real Issue, canonical branch name, targeted tests and exact-head CI. Do not merge a divergent aggregate branch wholesale.
+- No non-default branch is eligible for merge: there are no open PRs, and the branch-only work is already represented on `main` or superseded by later accepted implementations.
+- No branch is eligible for deletion. Root `AGENTS.md` and the canonical branch-naming migration policy explicitly require preserving legacy refs and historical PR heads; this target-local rule overrides cosmetic cleanup. All three refs remain intact at their observed SHAs.
+- All 163 workflow runs returned for the two Issue #123 branches are terminal (33 + 130); the Issue #212 branch has no run records. Failed historical CI runs are not treated as passing evidence.
+- No protected default branch was modified. No force-push, history rewrite, protection bypass, or required-check bypass was used.
+- Any future work must be a focused implementation against current `main`, linked to a real Issue, using the canonical branch name and exact-head CI. Do not revive a stale aggregate branch merely to reduce branch count.
 
 ## Non-negotiable evidence and correctness boundaries
 
