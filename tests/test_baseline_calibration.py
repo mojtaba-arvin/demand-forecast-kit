@@ -164,7 +164,9 @@ def test_github_hosted_calibration_ignores_ephemeral_runner_instance_name() -> N
 def test_github_hosted_calibration_allows_memory_reservation_drift_within_one_percent() -> None:
     reports = [make_artifact(index) for index in range(10)]
     for index, report in enumerate(reports):
-        report["environment"]["memory_bytes"] = 16_000_000_000 + index * 1_000_000  # type: ignore[index]
+        report["environment"]["memory_bytes"] = (
+            16_000_000_000 + index * 1_000_000
+        )  # type: ignore[index]
     baseline = calibrate(reports)
     assert baseline["environment_compatibility"]["memory_relative_tolerance"] == 0.01
 
@@ -183,7 +185,9 @@ def test_github_hosted_calibration_rejects_hardware_or_image_mismatch() -> None:
         calibrate(reports)
 
     kernel_mismatch = [make_artifact(index) for index in range(10)]
-    kernel_mismatch[1]["environment"]["runner_image"]["kernel_release"] = "6.9.0"  # type: ignore[index]
+    kernel_mismatch[1]["environment"]["runner_image"]["kernel_release"] = (
+        "6.9.0"
+    )  # type: ignore[index]
     with pytest.raises(ValueError, match="environments differ"):
         calibrate(kernel_mismatch)
 
