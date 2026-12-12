@@ -91,7 +91,7 @@ def test_github_hosted_comparison_allows_memory_reservation_drift_and_runner_nam
 def test_github_hosted_comparison_rejects_memory_class_mismatch() -> None:
     current = make_github_hosted_report(1.0, memory_bytes=16_200_000_000)
     baseline = make_github_hosted_report(1.0, memory_bytes=16_000_000_000)
-    with pytest.raises(ValueError, match="1% compatibility tolerance"):
+    with pytest.raises(ValueError, match="1% GitHub-hosted compatibility tolerance"):
         compare(current, baseline)
 
 
