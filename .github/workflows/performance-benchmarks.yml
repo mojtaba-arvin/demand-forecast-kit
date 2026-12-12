@@ -1,6 +1,6 @@
 name: Reproducible performance benchmarks
 
-run-name: Reproducible performance benchmarks / ${{ inputs.gateway_request_id || github.run_id }}
+run-name: Reproducible performance benchmarks / ${{ inputs.gateway_request_id }} / ${{ github.run_id }}
 
 on:
   pull_request:
