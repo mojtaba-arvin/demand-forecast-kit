@@ -1,8 +1,12 @@
-# External-host reference benchmark acceptance
+# Benchmark execution environments
+
+> **Current policy (2026-12-12):** GitHub-hosted Actions `ubuntu-24.04` Linux x64 is the default and supported reference environment for code-level benchmarks, repeated Full Profile calibration, load tests, and disposable failure/recovery drills. A dedicated self-hosted machine is not a prerequisite. See [ADR: GitHub Actions-first benchmark acceptance](adr/0010-github-actions-first-benchmark-acceptance.md).
+
+# Legacy external-host reference benchmark acceptance
 
 The reference benchmark image is a complete Linux/amd64 executable artifact. Its Python runtime, API and HTTP test-client dependencies, project source, and only the benchmark runner/calibration modules required by the external entrypoint are installed or copied during the image build. It deliberately does not install the general benchmark extra (StatsForecast/FastExcel and their transitive stack), because the external Full Profile currently exercises Polars, FastAPI, and httpx rather than those optional backends. Container startup does not install packages, download a runner, clone source, compile code, build another image, or contact a Docker socket.
 
-## CI contract
+## Legacy external-host CI contract
 
 The `Build, execute, and publish external acceptance image` workflow:
 
@@ -15,7 +19,7 @@ The `Build, execute, and publish external acceptance image` workflow:
 
 The lock records the full source SHA, image digest, base image digest, platform, Dockerfile, and exact build workflow run URL. The external runner independently verifies the successful main-branch workflow run and downloads/checks the source-SHA image-lock before any full experiment starts. A mutable tag is never an accepted external-run input. The external runner verifies that the embedded build run completed successfully on main for the exact source SHA, downloads the matching image-lock Release asset, and checks its image/base digests plus SBOM/provenance references before starting. CI runtime success and external-host acceptance are separate evidence classes.
 
-## Host contract
+## Legacy external-host contract
 
 - Native Linux x86_64; no ARM emulation.
 - Docker Engine/CLI, Bash 3.2+, curl, and standard `sed` (used only to extract the image digest from the published lock).
@@ -30,7 +34,7 @@ The GHCR package is private unless the owner explicitly changes its visibility. 
 
 Do not paste tokens into chat, shell command arguments, or command history. The launcher reads them without echo through `/dev/tty`, authenticates with `docker login --password-stdin`, and logs out on completion or failure. For automation, inject both values through a secret manager; do not put them in a command line.
 
-## One-command external execution
+## Legacy one-command external execution
 
 Current published image for source SHA `ac44052a27b232b51706acb9d395b6afc6aec18b`:
 
@@ -56,7 +60,7 @@ This command executes the launcher in a child Bash process, so a failed run does
 
 `curl | bash` executes the reviewed remote script. The URL is pinned to a commit, not a branch. For higher-assurance environments, verify the pinned commit's GitHub signature and inspect the exact launcher blob through the GitHub API before execution. The raw URL is immutable because it names a full commit SHA.
 
-## External run and evidence
+## Legacy external run and evidence
 
 The image performs ten separate Full Profile benchmark processes. Each has a distinct execution UUID and all ten must share:
 - the same embedded source SHA and immutable image digest;
@@ -73,11 +77,11 @@ The runner creates a unique draft GitHub Release at the embedded source SHA. It 
 
 GitHub's Release API must report every uploaded asset as `uploaded` with the exact local byte size. The Release is published only after all ten runs, calibration, upload, and remote asset verification succeed. A failed/incomplete experiment or failed upload returns nonzero and leaves diagnostic evidence in a draft Release where GitHub is reachable.
 
-The calibrator accepts external-host artifacts only when all ten execution IDs are distinct and the source, workload, seed, runner environment, and batch identity match. This is separate from the legacy GitHub Actions calibration path, which continues to require ten distinct manually dispatched workflow run IDs. No CI smoke, retry, or shared Bencher run is counted as external-host evidence.
+The external-host launcher and acceptance path are retained only for historical/reproducibility use; they are not required for current benchmark acceptance. Current GitHub-hosted calibration uses ten distinct manually dispatched workflow run IDs. No smoke, retry, or shared Bencher run is counted as an independent calibration sample.
 
 ## What success proves—and does not prove
 
-A successful CI run proves the exact final image executes the smoke workload in GitHub Actions. A successful external run additionally proves the exact published digest was pulled and executed on a separate native Linux x86_64 host and that its raw evidence was uploaded and verified.
+A successful CI run proves the exact final image executes the smoke workload in GitHub Actions. A successful GitHub-hosted Full Profile run proves the workload executed in the documented hosted Linux x64 runner environment and preserves its raw provenance. An external-host run is only relevant when the claim explicitly concerns a separate named deployment host.
 
 Neither result establishes production SLOs, retailer demand accuracy, ERPNext live integration, or a regression threshold suitable for enforcement. Performance enforcement remains disabled until the calibrated baseline is reviewed.
 
