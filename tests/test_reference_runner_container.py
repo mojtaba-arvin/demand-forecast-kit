@@ -99,7 +99,11 @@ def test_reference_workflow_uploads_run_scoped_artifact() -> None:
         encoding="utf-8"
     )
     assert "actions/upload-artifact@" in workflow
-    assert "name: performance-${{ github.event_name == 'workflow_dispatch' && inputs.profile || 'smoke' }}-${{ github.sha }}" in workflow
+    artifact_name = (
+        "name: performance-${{ github.event_name == 'workflow_dispatch' "
+        "&& inputs.profile || 'smoke' }}-${{ github.sha }}"
+    )
+    assert artifact_name in workflow
     assert "path: artifacts/performance-baseline.json" in workflow
     assert "if-no-files-found: error" in workflow
     assert "retention-days: 90" in workflow
