@@ -32,7 +32,7 @@ def make_artifact(index: int, *, seconds: float = 1.0) -> dict[str, object]:
                 "os_release": {"ID": "ubuntu", "PRETTY_NAME": "Ubuntu 24.04"},
                 "kernel_release": "6.8.0",
             },
-            "reference_runner_label": "demand-forecast-reference",
+            "reference_runner_label": "github-hosted-linux-x64",
             "runner": {
                 "RUNNER_OS": "Linux",
                 "RUNNER_ARCH": "X64",
@@ -142,12 +142,29 @@ def test_calibration_rejects_missing_within_run_samples() -> None:
         calibrate(reports)
 
 
-def test_calibration_rejects_non_reference_runner() -> None:
+def test_calibration_rejects_unsupported_runner_class() -> None:
     reports = [make_artifact(index) for index in range(10)]
     reports[0]["environment"]["reference_runner_label"] = None  # type: ignore[index]
-    with pytest.raises(ValueError, match="demand-forecast-reference"):
+    with pytest.raises(ValueError, match="GitHub-hosted Linux x64"):
         calibrate(reports)
 
+
+
+
+def test_github_hosted_calibration_ignores_ephemeral_runner_instance_name() -> None:
+    reports = [make_artifact(index) for index in range(10)]
+    for index, report in enumerate(reports):
+        report["environment"]["runner"]["RUNNER_NAME"] = f"GitHub Actions {index}"  # type: ignore[index]
+    baseline = calibrate(reports)
+    assert baseline["sample_count"] == 10
+    assert baseline["execution_mode"] == "github-actions"
+
+
+def test_github_hosted_calibration_rejects_hardware_or_image_mismatch() -> None:
+    reports = [make_artifact(index) for index in range(10)]
+    reports[1]["environment"]["cpu_model"] = "different-cpu"  # type: ignore[index]
+    with pytest.raises(ValueError, match="environments differ"):
+        calibrate(reports)
 
 def test_calibration_rejects_duplicate_run_ids() -> None:
     reports = [make_artifact(index) for index in range(10)]
