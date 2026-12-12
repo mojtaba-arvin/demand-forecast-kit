@@ -137,6 +137,9 @@ The complete branch inventory returned seven refs on page 1 and zero on page 2; 
 - PR #300: reconcile the branch-lifecycle evidence and close Issue #299; merged as `c655cbaaac0121d45a58f1a753c74f44f99ef7ef`.  
 - PR #301: qualify the Avlijas/Dryad article-versus-data rights boundary and #75 chronology limit; merged as `ecbb5c252260c9b0db6b7048f3a5f4c2c496d013`.  
 - PR #302 (this refresh): update the roadmap baseline and exact legacy-branch comparisons after the two documentation merges.
+- PR #320: refresh branch-lifecycle evidence and merge the exact-head documentation update as `9461a69fa6ec0df1efee12c17199e9ab360bf5a6`.
+- PR #321: share runner compatibility across calibration and comparison, add memory-drift/CPU/kernel tests, and fix the external acceptance image context; merged as `c4e1fd49c522cdde454d380bb5af9e062a069cbb`.
+- PR #322 (prepared): publish the ten-run Full Profile baseline, 33-run cohort inventory, artifact checksums, and variance/incompatibility diagnostics; regression enforcement remains disabled pending independent review.
 - PR #285: pure branch/PR inventory reconciliation helper and schema.
 - PR #286: non-interactive external-acceptance launcher terminal detection.
 - PR #267 merge baseline: `ac44052a27b232b51706acb9d395b6afc6aec18b`.
