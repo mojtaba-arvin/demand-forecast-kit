@@ -27,6 +27,8 @@ def make_artifact(index: int, *, seconds: float = 1.0) -> dict[str, object]:
             "python": "3.13.1",
             "machine": "x86_64",
             "cpu_model": "reference-cpu",
+            "cpu_count": 4,
+            "memory_bytes": 16_000_000_000,
             "dependencies": {"polars": "1.0.0", "fastapi": "0.115.0"},
             "runner_image": {
                 "os_release": {"ID": "ubuntu", "PRETTY_NAME": "Ubuntu 24.04"},
@@ -159,11 +161,31 @@ def test_github_hosted_calibration_ignores_ephemeral_runner_instance_name() -> N
     assert baseline["execution_mode"] == "github-actions"
 
 
+def test_github_hosted_calibration_allows_memory_reservation_drift_within_one_percent() -> None:
+    reports = [make_artifact(index) for index in range(10)]
+    for index, report in enumerate(reports):
+        report["environment"]["memory_bytes"] = 16_000_000_000 + index * 1_000_000  # type: ignore[index]
+    baseline = calibrate(reports)
+    assert baseline["environment_compatibility"]["memory_relative_tolerance"] == 0.01
+
+
+def test_github_hosted_calibration_rejects_memory_class_mismatch() -> None:
+    reports = [make_artifact(index) for index in range(10)]
+    reports[1]["environment"]["memory_bytes"] = 16_200_000_000  # type: ignore[index]
+    with pytest.raises(ValueError, match="1% GitHub-hosted compatibility tolerance"):
+        calibrate(reports)
+
+
 def test_github_hosted_calibration_rejects_hardware_or_image_mismatch() -> None:
     reports = [make_artifact(index) for index in range(10)]
     reports[1]["environment"]["cpu_model"] = "different-cpu"  # type: ignore[index]
     with pytest.raises(ValueError, match="environments differ"):
         calibrate(reports)
+
+    kernel_mismatch = [make_artifact(index) for index in range(10)]
+    kernel_mismatch[1]["environment"]["runner_image"]["kernel_release"] = "6.9.0"  # type: ignore[index]
+    with pytest.raises(ValueError, match="environments differ"):
+        calibrate(kernel_mismatch)
 
 
 def test_calibration_rejects_duplicate_run_ids() -> None:
