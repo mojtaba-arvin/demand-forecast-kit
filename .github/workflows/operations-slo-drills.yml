@@ -238,7 +238,7 @@ jobs:
           evidence.mkdir(parents=True, exist_ok=True)
           store = OperationalStore(state / "operations.sqlite")
           store.create_warehouse("operations-drill", "RECOVERY-WH", "Recovery drill", "recovery")
-          start = datetime(2026, 1, 1, tzinfo=UTC)
+          start = datetime.now(UTC) - timedelta(days=21)
           for index in range(21):
               store.record_demand(
                   "operations-drill",
