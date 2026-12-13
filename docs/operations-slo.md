@@ -143,23 +143,45 @@ and an ephemeral API key whose SHA-256 digest is stored only in the runner's
 temporary Compose environment; the raw key is masked and is not uploaded.
 
 The workflow seeds 10,000 deterministic SKU demand-series identifiers (one
-synthetic observation per series), records a fixture fingerprint, and runs
-either a 5-minute smoke or a 1-hour steady-state GET-only readiness probe with
-eight concurrent clients and a shared aggregate rate cap (50 requests/second
-for smoke; 100 requests/second for steady) while collecting host CPU, memory,
-disk and filesystem telemetry. These are diagnostic harness caps, not approved
-product SLOs or capacity claims. It captures read-only SQLite diagnostics, restarts the
-API, pauses the worker long enough to cross the documented 90-second stale
-threshold, verifies outage detection, resumes the worker, and verifies its
-heartbeat recovers. Machine-readable reports, runner/image provenance and
-bounded Compose diagnostics are retained as a 14-day Actions artifact.
+synthetic observation per series) and records a fixture fingerprint. Its
+profiles are: 5-minute smoke (50 requests/second, 8 concurrent clients),
+1-hour steady (100 requests/second, 8 clients), 5-minute stress
+(200 requests/second, 16 clients), and faults (no load probe). Smoke, steady,
+and stress collect host CPU, memory, disk and filesystem telemetry. These are
+diagnostic harness caps, not approved product SLOs or capacity claims.
 
-Dispatch the workflow from the Actions tab with profile `smoke` or `steady`. Gateway GH-001 dispatch injects a reserved `request_id`; the run provenance and artifact name retain that correlation ID.
+Every profile captures read-only SQLite diagnostics, restarts the API, pauses
+the worker long enough to cross the documented 90-second stale threshold,
+verifies outage detection, resumes the worker, and verifies its heartbeat
+recovers. The faults profile additionally simulates an abrupt worker process
+exit after a forecast run/artifact is persisted but before schedule
+acknowledgement, then waits for lease expiry and verifies idempotent recovery
+without a duplicate run. It exercises SQLite busy/locked detection and
+post-lock recovery, artifact-store unavailability with readiness failing
+closed and recovering after restoration, and ENOSPC on a bounded 16-MiB tmpfs
+with atomic artifact-write cleanup and retry. Machine-readable reports,
+runner/image provenance and bounded Compose diagnostics are retained as a
+14-day Actions artifact.
+
+Dispatch the workflow from the Actions tab with profile `smoke`, `steady`,
+`stress`, or `faults`. Gateway GH-001 dispatch injects a reserved
+`request_id`; the run provenance and artifact name retain that correlation ID.
 The workflow has no production credentials, uses only disposable local state,
-and destroys its Compose services and disposable state at the end. Candidate SLOs remain
-unenforced; this workflow is measurement evidence, not a capacity claim.
+and destroys its Compose services and disposable state at the end. Candidate
+SLOs remain unenforced; these profiles are measurement evidence, not capacity
+claims.
 
-This first automated slice does **not** yet prove acknowledged scheduled work
-survives restart without loss/duplication, nor does it inject SQLite busy/locked,
-disk-full, or external dependency failures. Those remain explicit #205 follow-up
-drills. It also does not constitute a 24-hour soak or a forecast-accuracy test.
+The one-hour steady profile completed as run
+[#49062528046](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49062528046)
+on main SHA `314ffb581474a2e0d79b30986becd29c546aa3f3`: 360,000/360,000 HTTP
+200 responses over 3,599.994 seconds, zero failed requests, 100 requests/second,
+p95 3.499 ms and p99 4.718 ms. API restart and worker stale/recovery checks
+passed. Artifact #16656731200 has SHA-256
+`a7212b01daab648ff8866cd8abccd981a8e4839ceaa9315cd3c2f732bfeb880d`.
+The measurement used synthetic series and a GitHub-hosted runner; it is not an
+approved SLO, production-capacity claim, or forecast-accuracy result.
+
+The faults and stress profiles are now available for explicit execution. The
+supported single-host Compose topology has no external service dependency, so
+the faults profile tests the local artifact-store dependency rather than
+claiming an external network outage. A 24-hour soak remains optional.
