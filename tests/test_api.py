@@ -3,6 +3,7 @@ from datetime import date, timedelta
 
 import pytest
 
+from demand_forecast_kit import __version__
 from demand_forecast_kit.api import create_app
 from demand_forecast_kit.run_service import RunService
 
@@ -19,6 +20,11 @@ def test_health_endpoint(client: TestClient) -> None:
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
+    assert response.json()["version"] == __version__
+
+
+def test_openapi_distribution_version_tracks_package_version(client: TestClient) -> None:
+    assert client.app.openapi()["info"]["version"] == __version__
 
 
 def test_liveness_and_readiness_report_operational_dependencies(client: TestClient) -> None:
