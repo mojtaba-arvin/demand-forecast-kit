@@ -12,6 +12,8 @@ on:
         options:
           - smoke
           - steady
+          - faults
+          - stress
       request_id:
         description: Gateway-injected request correlation ID
         type: string
@@ -128,6 +130,7 @@ jobs:
           cp state/operations-drill-seed.json artifacts/operations-drill/series-fixture.json
 
       - name: Run bounded HTTP load and host telemetry together
+        if: inputs.profile != 'faults'
         env:
           PROFILE: ${{ inputs.profile }}
         shell: bash
@@ -137,6 +140,10 @@ jobs:
           if [[ "$PROFILE" == "steady" ]]; then
             duration=3600
             requests_per_second=100
+          elif [[ "$PROFILE" == "stress" ]]; then
+            duration=300
+            requests_per_second=200
+            concurrency=16
           else
             duration=300
             requests_per_second=50
@@ -213,6 +220,319 @@ jobs:
           wait_for_worker
           worker_status > artifacts/operations-drill/worker-recovery.json
 
+      - name: Verify durable scheduled-job recovery after abrupt worker process exit
+        if: inputs.profile == 'faults'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          docker compose stop worker
+          docker compose exec -T api python - <<'PY'
+          import json
+          from datetime import UTC, datetime, timedelta
+          from pathlib import Path
+
+          from demand_forecast_kit.operations import OperationalStore
+
+          state = Path("/var/lib/demand-forecast-kit")
+          evidence = state / "operations-drill"
+          evidence.mkdir(parents=True, exist_ok=True)
+          store = OperationalStore(state / "operations.sqlite")
+          store.create_warehouse("operations-drill", "RECOVERY-WH", "Recovery drill", "recovery")
+          start = datetime(2026, 1, 1, tzinfo=UTC)
+          for index in range(21):
+              store.record_demand(
+                  "operations-drill",
+                  "RECOVERY-WH",
+                  "RECOVERY-SKU",
+                  float(index % 7 + 1),
+                  observed_at=start + timedelta(days=index),
+                  source="github-actions-fault-drill",
+              )
+          job = store.create_schedule(
+              "operations-drill",
+              job_type="forecast_refresh",
+              payload={"warehouse_id": "RECOVERY-WH", "sku_id": "RECOVERY-SKU", "horizon": 3},
+              interval_seconds=300,
+              first_run_at=datetime.now(UTC) - timedelta(seconds=1),
+          )
+          (evidence / "job.json").write_text(
+              json.dumps({"job_id": job["job_id"]}, sort_keys=True) + "\n",
+              encoding="utf-8",
+          )
+          PY
+          set +e
+          docker compose run --rm --no-deps -T worker python - <<'PY'
+          import json
+          from pathlib import Path
+
+          from demand_forecast_kit.operations import OperationalStore
+          from demand_forecast_kit.operations_worker import OperationalWorker
+          from demand_forecast_kit.run_service import RunService
+
+          service = RunService.from_environment()
+          store = OperationalStore(service.state_dir / "operations.sqlite")
+          claim = store.claim_due_schedules
+
+          def short_lease(tenant_id: str, *, limit: int = 20):
+              return claim(tenant_id, lease_seconds=1, limit=limit)
+
+          store.claim_due_schedules = short_lease
+          worker = OperationalWorker(service, store)
+          execute = worker._execute
+
+          def capture(tenant_id: str, job: dict):
+              result = execute(tenant_id, job)
+              Path("/var/lib/demand-forecast-kit/operations-drill/first-attempt.json").write_text(
+                  json.dumps(
+                      {
+                          "run_id": result["run"]["run_id"],
+                          "artifact_sha256": result["run"]["artifact_sha256"],
+                      },
+                      sort_keys=True,
+                  ) + "\n",
+                  encoding="utf-8",
+              )
+              return result
+
+          def crash(*_args, **_kwargs):
+              raise SystemExit(86)
+
+          worker._execute = capture
+          store.complete_schedule = crash
+          worker.run_once("operations-drill")
+          raise SystemExit("expected crash boundary was not reached")
+          PY
+          crash_status=$?
+          set -e
+          if [[ "$crash_status" -ne 86 ]]; then
+            printf 'expected injected worker exit 86, got %s\n' "$crash_status" >&2
+            exit 1
+          fi
+          sleep 2
+          docker compose run --rm --no-deps -T worker python - <<'PY'
+          import json
+          import sqlite3
+          from pathlib import Path
+
+          from demand_forecast_kit.operations import OperationalStore
+          from demand_forecast_kit.operations_worker import OperationalWorker
+          from demand_forecast_kit.run_service import RunService
+
+          service = RunService.from_environment()
+          store = OperationalStore(service.state_dir / "operations.sqlite")
+          claim = store.claim_due_schedules
+
+          def short_lease(tenant_id: str, *, limit: int = 20):
+              return claim(tenant_id, lease_seconds=1, limit=limit)
+
+          store.claim_due_schedules = short_lease
+          report = OperationalWorker(service, store).run_once("operations-drill")
+          if report["claimed"] != 1 or report["failed"] or len(report["completed"]) != 1:
+              raise SystemExit(f"scheduled job did not recover cleanly: {report}")
+          recovered = report["completed"][0]["result"]["run"]
+          first = json.loads(
+              Path("/var/lib/demand-forecast-kit/operations-drill/first-attempt.json").read_text()
+          )
+          if recovered["run_id"] != first["run_id"]:
+              raise SystemExit("retry created a duplicate forecast run instead of reusing its idempotency key")
+          if recovered["artifact_sha256"] != first["artifact_sha256"]:
+              raise SystemExit("retry changed the persisted forecast artifact")
+          with sqlite3.connect(service.registry.database) as connection:
+              run_count = connection.execute("SELECT COUNT(*) FROM forecast_runs").fetchone()[0]
+          history = store.list_scheduler_runs("operations-drill")
+          statuses = sorted(item["status"] for item in history)
+          schedule = store.list_schedules("operations-drill")[0]
+          if run_count != 1 or statuses != ["completed", "expired"]:
+              raise SystemExit("durable recovery did not produce one run and expired/completed lease history")
+          if schedule["lease_until"] is not None or schedule["current_run_id"] is not None:
+              raise SystemExit("recovered schedule retained an active lease")
+          report = {
+              "schema_version": 1,
+              "crash_exit_code": 86,
+              "first_run_id": first["run_id"],
+              "recovered_run_id": recovered["run_id"],
+              "forecast_run_count": run_count,
+              "scheduler_run_statuses": statuses,
+              "lease_cleared": True,
+              "idempotent_recovery": True,
+          }
+          Path("/var/lib/demand-forecast-kit/operations-drill/durable-job-recovery.json").write_text(
+              json.dumps(report, indent=2, sort_keys=True) + "\n",
+              encoding="utf-8",
+          )
+          PY
+          cp state/operations-drill/durable-job-recovery.json artifacts/operations-drill/durable-job-recovery.json
+
+      - name: Verify SQLite busy-lock detection and recovery
+        if: inputs.profile == 'faults'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          docker compose exec -T api python - <<'PY'
+          import json
+          import sqlite3
+          from pathlib import Path
+
+          from demand_forecast_kit.sqlite_health import PROCESS_SQLITE_METRICS, tracked_connection
+
+          database = Path("/var/lib/demand-forecast-kit/operations.sqlite")
+          PROCESS_SQLITE_METRICS.reset()
+          with sqlite3.connect(database, timeout=1.0) as blocker:
+              blocker.execute(
+                  "CREATE TABLE IF NOT EXISTS operations_busy_probe "
+                  "(probe_id INTEGER PRIMARY KEY, payload TEXT NOT NULL)"
+              )
+              blocker.execute("BEGIN IMMEDIATE")
+              try:
+                  try:
+                      with tracked_connection(database, "operations", timeout=0.01) as connection:
+                          connection.execute(
+                              "INSERT INTO operations_busy_probe(payload) VALUES ('blocked')"
+                          )
+                  except sqlite3.OperationalError as exc:
+                      if "locked" not in str(exc).lower() and "busy" not in str(exc).lower():
+                          raise
+                      blocked_error = str(exc)
+                  else:
+                      raise SystemExit("SQLite write unexpectedly bypassed the held writer lock")
+              finally:
+                  blocker.rollback()
+          with tracked_connection(database, "operations", timeout=1.0) as connection:
+              connection.execute(
+                  "INSERT INTO operations_busy_probe(payload) VALUES ('recovered')"
+              )
+              recovered_rows = connection.execute(
+                  "SELECT COUNT(*) FROM operations_busy_probe"
+              ).fetchone()[0]
+          counters = PROCESS_SQLITE_METRICS.snapshot()["operations"]["counters"]
+          if counters["busy_errors"] != 1 or recovered_rows != 1:
+              raise SystemExit("SQLite busy detection or post-lock recovery did not match expectations")
+          report = {
+              "schema_version": 1,
+              "blocked_error": blocked_error,
+              "busy_errors": counters["busy_errors"],
+              "recovered_rows": recovered_rows,
+              "recovered_after_lock_release": True,
+          }
+          Path("artifacts/operations-drill/sqlite-busy-recovery.json").write_text(
+              json.dumps(report, indent=2, sort_keys=True) + "\n",
+              encoding="utf-8",
+          )
+          PY
+
+      - name: Verify artifact-store dependency outage and recovery
+        if: inputs.profile == 'faults'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          docker compose stop worker
+          mv state/artifacts state/artifacts.offline
+          status="$(curl --silent --show-error -o artifacts/operations-drill/artifact-store-outage-response.json -w '%{http_code}' http://127.0.0.1:8000/health/ready)"
+          if [[ "$status" != "503" ]]; then
+            mv state/artifacts.offline state/artifacts
+            printf 'expected readiness 503 while artifact store is unavailable, got %s\n' "$status" >&2
+            exit 1
+          fi
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          response = json.loads(Path("artifacts/operations-drill/artifact-store-outage-response.json").read_text())
+          dependencies = response.get("detail", {}).get("dependencies", {})
+          if dependencies.get("artifact_store") is not False:
+              raise SystemExit("readiness did not identify the unavailable artifact store")
+          if dependencies.get("run_registry") is not True or dependencies.get("operational_store") is not True:
+              raise SystemExit("unrelated local dependencies were not healthy during the artifact-store outage")
+          PY
+          mv state/artifacts.offline state/artifacts
+          curl --silent --show-error --fail http://127.0.0.1:8000/health/ready > artifacts/operations-drill/artifact-store-recovery-response.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          response = json.loads(Path("artifacts/operations-drill/artifact-store-recovery-response.json").read_text())
+          if response.get("status") != "ready" or response.get("dependencies", {}).get("artifact_store") is not True:
+              raise SystemExit("readiness did not recover after restoring artifact storage")
+          report = {
+              "schema_version": 1,
+              "outage_status": 503,
+              "artifact_store_unavailable": True,
+              "recovery_status": 200,
+              "artifact_store_recovered": True,
+          }
+          Path("artifacts/operations-drill/artifact-store-recovery.json").write_text(
+              json.dumps(report, indent=2, sort_keys=True) + "\n",
+              encoding="utf-8",
+          )
+          PY
+
+      - name: Verify bounded disk-full artifact write and recovery
+        if: inputs.profile == 'faults'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          disk_full_dir="$RUNNER_TEMP/demand-forecast-disk-full"
+          mkdir -p "$disk_full_dir"
+          sudo mount -t tmpfs -o size=16m tmpfs "$disk_full_dir"
+          chmod 0777 "$disk_full_dir"
+          docker compose run --rm --no-deps -T -v "$disk_full_dir:/tmp/disk-full" api python - <<'PY'
+          import errno
+          import json
+          import os
+          from pathlib import Path
+
+          from demand_forecast_kit.artifacts import ArtifactStore
+
+          root = Path("/tmp/disk-full")
+          filler = root / "filler.bin"
+          with filler.open("wb") as stream:
+              stream.write(b"x" * (14 * 1024 * 1024))
+              stream.flush()
+              os.fsync(stream.fileno())
+          store = ArtifactStore(root / "artifacts")
+          payload = b"recovery-payload-" * 200_000
+          try:
+              store.put(payload)
+          except OSError as exc:
+              if exc.errno != errno.ENOSPC:
+                  raise
+              failure_errno = exc.errno
+          else:
+              raise SystemExit("bounded tmpfs did not reject the oversized artifact write")
+          partial_files = list((root / "artifacts").rglob(".artifact-*"))
+          if partial_files:
+              raise SystemExit("failed artifact write left a partial temporary file")
+          filler.unlink()
+          stored = store.put(payload)
+          if store.get(stored.sha256) != payload:
+              raise SystemExit("artifact store did not recover after disk space was restored")
+          report = {
+              "schema_version": 1,
+              "tmpfs_limit_bytes": 16 * 1024 * 1024,
+              "filler_bytes": 14 * 1024 * 1024,
+              "payload_bytes": len(payload),
+              "failure_errno": failure_errno,
+              "partial_files_after_failure": len(partial_files),
+              "recovered": True,
+              "artifact_sha256": stored.sha256,
+          }
+          (root / "report.json").write_text(
+              json.dumps(report, indent=2, sort_keys=True) + "\n",
+              encoding="utf-8",
+          )
+          PY
+          cp "$disk_full_dir/report.json" artifacts/operations-drill/disk-full-recovery.json
+
+      - name: Unmount bounded disk-full filesystem
+        if: always()
+        shell: bash
+        run: |
+          disk_full_dir="$RUNNER_TEMP/demand-forecast-disk-full"
+          if mountpoint -q "$disk_full_dir"; then
+            sudo umount "$disk_full_dir"
+          fi
+          rm -rf "$disk_full_dir"
+
       - name: Record runner, image, and state provenance
         if: always()
         env:
@@ -277,5 +597,10 @@ jobs:
       - name: Destroy disposable services and state
         if: always()
         run: |
+          disk_full_dir="$RUNNER_TEMP/demand-forecast-disk-full"
+          if mountpoint -q "$disk_full_dir"; then
+            sudo umount "$disk_full_dir"
+          fi
+          rm -rf "$disk_full_dir"
           docker compose down --volumes --remove-orphans
           rm -rf state .env
