@@ -414,11 +414,12 @@ jobs:
               "recovered_rows": recovered_rows,
               "recovered_after_lock_release": True,
           }
-          Path("artifacts/operations-drill/sqlite-busy-recovery.json").write_text(
+          Path("/var/lib/demand-forecast-kit/operations-drill/sqlite-busy-recovery.json").write_text(
               json.dumps(report, indent=2, sort_keys=True) + "\n",
               encoding="utf-8",
           )
           PY
+          cp state/operations-drill/sqlite-busy-recovery.json artifacts/operations-drill/sqlite-busy-recovery.json
 
       - name: Verify artifact-store dependency outage and recovery
         if: inputs.profile == 'faults'
