@@ -260,6 +260,7 @@ jobs:
           ref: ${{ github.sha }}
           path: workflow-source
       - name: Prepare immutable source and reference constraints
+        id: source
         env:
           REQUESTED_SOURCE_REF: ${{ inputs.source_ref }}
         run: |
@@ -275,6 +276,7 @@ jobs:
           cp workflow-source/bench/reference-constraints.txt source/bench/reference-constraints.txt
           echo "SOURCE_SHA=$SOURCE_SHA" >> "$GITHUB_ENV"
           echo "SOURCE_REF=$SOURCE_REF" >> "$GITHUB_ENV"
+          echo "source_sha=$SOURCE_SHA" >> "$GITHUB_OUTPUT"
       - name: Build isolated benchmark image
         run: |
           docker version
@@ -312,7 +314,7 @@ jobs:
       - name: Upload benchmark evidence
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: performance-${{ github.event_name == 'workflow_dispatch' && inputs.profile || 'smoke' }}-${{ github.sha }}
+          name: performance-${{ github.event_name == 'workflow_dispatch' && inputs.profile || 'smoke' }}-${{ steps.source.outputs.source_sha }}
           path: artifacts/performance-baseline.json
           if-no-files-found: error
           retention-days: 90
