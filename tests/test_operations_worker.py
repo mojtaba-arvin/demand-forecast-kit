@@ -1,3 +1,4 @@
+import sqlite3
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -722,3 +723,76 @@ def test_worker_requires_versioned_policy_for_extended_dimensions(
 
     assert report["completed"] == []
     assert "require an active versioned policy" in report["failed"][0]["error"]
+
+
+
+def test_worker_recovers_crashed_scheduled_job_without_duplicate_run(tmp_path, monkeypatch) -> None:
+    service = RunService(tmp_path / "state")
+    store = OperationalStore(service.state_dir / "operations.sqlite")
+    store.create_warehouse("tenant-a", "WH-1", "Main", "main")
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    for index in range(21):
+        store.record_demand(
+            "tenant-a",
+            "WH-1",
+            "SKU-1",
+            float(index % 7),
+            observed_at=start + timedelta(days=index),
+        )
+    job = store.create_schedule(
+        "tenant-a",
+        job_type="forecast_refresh",
+        payload={"warehouse_id": "WH-1", "sku_id": "SKU-1", "horizon": 3},
+        interval_seconds=300,
+        first_run_at=datetime.now(UTC) - timedelta(seconds=1),
+    )
+
+    first_worker = OperationalWorker(service, store)
+    first_execution: dict[str, Any] = {}
+    original_execute = first_worker._execute
+
+    def capture_execution(tenant_id: str, claimed_job: dict[str, Any]) -> dict[str, Any]:
+        result = original_execute(tenant_id, claimed_job)
+        first_execution.update(result)
+        return result
+
+    def crash_before_acknowledgement(*_args: Any, **_kwargs: Any) -> None:
+        raise SystemExit("simulated worker process crash before schedule acknowledgement")
+
+    monkeypatch.setattr(first_worker, "_execute", capture_execution)
+    monkeypatch.setattr(store, "complete_schedule", crash_before_acknowledgement)
+
+    with pytest.raises(SystemExit, match="simulated worker process crash"):
+        first_worker.run_once("tenant-a")
+
+    first_run_id = first_execution["run"]["run_id"]
+    assert service.registry.get_run(first_run_id).status == "completed"
+    leased = store.list_schedules("tenant-a")[0]
+    assert leased["job_id"] == job["job_id"]
+    assert leased["lease_until"] is not None
+    assert leased["current_run_id"] is not None
+
+    expired_at = (datetime.now(UTC) - timedelta(seconds=1)).isoformat()
+    with sqlite3.connect(store.database) as connection:
+        connection.execute(
+            "UPDATE scheduled_jobs SET lease_until=? WHERE tenant_id=? AND job_id=?",
+            (expired_at, "tenant-a", job["job_id"]),
+        )
+
+    retry_report = OperationalWorker(service, store).run_once("tenant-a")
+
+    assert retry_report["claimed"] == 1
+    assert retry_report["failed"] == []
+    second_run_id = retry_report["completed"][0]["result"]["run"]["run_id"]
+    assert second_run_id == first_run_id
+    assert service.registry.get_run(second_run_id).status == "completed"
+
+    with sqlite3.connect(service.registry.database) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM forecast_runs").fetchone() == (1,)
+
+    history = store.list_scheduler_runs("tenant-a")
+    assert sorted(item["status"] for item in history) == ["completed", "expired"]
+    recovered = store.list_schedules("tenant-a")[0]
+    assert recovered["lease_until"] is None
+    assert recovered["current_run_id"] is None
+    assert recovered["last_completed_at"] is not None
