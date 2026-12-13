@@ -9,7 +9,6 @@ import json
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urljoin
-
 import requests
 
 
