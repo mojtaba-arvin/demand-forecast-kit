@@ -264,4 +264,6 @@ jobs:
 
       - name: Destroy disposable services and state
         if: always()
-        run: docker compose down --volumes --remove-orphans
+        run: |
+          docker compose down --volumes --remove-orphans
+          rm -rf state .env
