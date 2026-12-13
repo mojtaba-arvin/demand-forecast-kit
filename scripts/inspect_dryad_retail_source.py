@@ -6,10 +6,7 @@ from __future__ import annotations
 
 import argparse
 import csv
-import hashlib
 import json
-import tempfile
-import zipfile
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urljoin
@@ -21,7 +18,6 @@ BASE = "https://datadryad.org/api/v2"
 USER_AGENT = "demand-forecast-kit/1.0 (bounded public Dryad qualification)"
 MAX_FILE_BYTES = 25 * 1024 * 1024
 MAX_TOTAL_BYTES = 50 * 1024 * 1024
-SUPPORTED = {".csv", ".tsv", ".parquet", ".zip"}
 
 
 def get_json(session: requests.Session, url: str) -> tuple[dict[str, Any], int]:
