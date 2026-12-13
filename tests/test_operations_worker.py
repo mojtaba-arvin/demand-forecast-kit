@@ -725,7 +725,6 @@ def test_worker_requires_versioned_policy_for_extended_dimensions(
     assert "require an active versioned policy" in report["failed"][0]["error"]
 
 
-
 def test_worker_recovers_crashed_scheduled_job_without_duplicate_run(tmp_path, monkeypatch) -> None:
     service = RunService(tmp_path / "state")
     store = OperationalStore(service.state_dir / "operations.sqlite")
