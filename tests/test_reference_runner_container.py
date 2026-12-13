@@ -177,6 +177,9 @@ def test_reference_benchmark_workflow_checks_out_immutable_source_ref() -> None:
     assert "ref: ${{ inputs.source_ref || github.sha }}" in workflow
     assert "path: source" in workflow
     assert "path: workflow-source" in workflow
-    assert "cp workflow-source/bench/reference-constraints.txt source/bench/reference-constraints.txt" in workflow
+    assert (
+        "cp workflow-source/bench/reference-constraints.txt "
+        "source/bench/reference-constraints.txt"
+    ) in workflow
     assert '--env "GITHUB_SHA=$SOURCE_SHA"' in workflow
     assert '--env "GITHUB_REF=$SOURCE_REF"' in workflow
