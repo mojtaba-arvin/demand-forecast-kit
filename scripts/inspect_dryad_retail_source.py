@@ -9,12 +9,12 @@ import json
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urljoin
+
 import requests
-
-
 DOI = "10.5061/dryad.dr7sqv9x7"
 BASE = "https://datadryad.org/api/v2"
 USER_AGENT = "demand-forecast-kit/1.0 (bounded public Dryad qualification)"
+
 
 def get_json(session: requests.Session, url: str) -> tuple[dict[str, Any], int]:
     response = session.get(url, timeout=(15, 45))
