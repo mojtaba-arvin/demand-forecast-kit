@@ -68,7 +68,6 @@ def test_sqlite_status_capture_uses_admin_token_without_recording_it(monkeypatch
     assert "admin-secret" not in json.dumps(report)
 
 
-
 def test_rate_limiter_schedules_shared_slots_and_stops_at_deadline(monkeypatch) -> None:
     clock = {"now": 0.0}
     sleeps: list[float] = []
