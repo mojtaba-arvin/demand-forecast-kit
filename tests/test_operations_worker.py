@@ -758,12 +758,14 @@ def test_worker_recovers_crashed_scheduled_job_without_duplicate_run(tmp_path, m
     def crash_before_acknowledgement(*_args: Any, **_kwargs: Any) -> None:
         raise SystemExit("simulated worker process crash before schedule acknowledgement")
 
+    original_complete = store.complete_schedule
     monkeypatch.setattr(first_worker, "_execute", capture_execution)
     monkeypatch.setattr(store, "complete_schedule", crash_before_acknowledgement)
 
     with pytest.raises(SystemExit, match="simulated worker process crash"):
         first_worker.run_once("tenant-a")
 
+    monkeypatch.setattr(store, "complete_schedule", original_complete)
     first_run_id = first_execution["run"]["run_id"]
     assert service.registry.get_run(first_run_id).status == "completed"
     leased = store.list_schedules("tenant-a")[0]
