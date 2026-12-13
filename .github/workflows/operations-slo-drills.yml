@@ -80,6 +80,48 @@ jobs:
           docker compose ps
           exit 1
 
+      - name: Seed 10,000 deterministic tenant-scoped demand series
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          docker compose exec -T api python - <<'PY'
+          import hashlib
+          import json
+          from datetime import UTC, datetime
+          from pathlib import Path
+
+          from demand_forecast_kit.operations import OperationalStore
+
+          store = OperationalStore(Path("/var/lib/demand-forecast-kit/operations.sqlite"))
+          store.create_warehouse("operations-drill", "DRILL-WH", "Operations drill", "drill")
+          identifiers = [f"SKU-{index:05d}" for index in range(10_000)]
+          observed_at = datetime(2026, 1, 1, tzinfo=UTC)
+          for index, sku_id in enumerate(identifiers):
+              store.record_demand(
+                  "operations-drill",
+                  "DRILL-WH",
+                  sku_id,
+                  float(index % 17 + 1),
+                  observed_at=observed_at,
+                  source="github-actions-operations-drill",
+              )
+          fingerprint = hashlib.sha256("\\n".join(identifiers).encode()).hexdigest()
+          manifest = {
+              "schema_version": 1,
+              "tenant_count": 1,
+              "warehouse_count": 1,
+              "series_count": len(identifiers),
+              "observations_per_series": 1,
+              "total_observations": len(identifiers),
+              "series_id_sha256": fingerprint,
+              "fixture_only": True,
+          }
+          Path("/var/lib/demand-forecast-kit/operations-drill-seed.json").write_text(
+              json.dumps(manifest, indent=2, sort_keys=True) + "\\n", encoding="utf-8"
+          )
+          PY
+          cp state/operations-drill-seed.json artifacts/operations-drill/series-fixture.json
+
       - name: Run bounded HTTP load and host telemetry together
         env:
           PROFILE: ${{ inputs.profile }}
