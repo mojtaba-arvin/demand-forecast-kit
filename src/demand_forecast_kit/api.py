@@ -10,6 +10,7 @@ from typing import Any
 
 import polars as pl
 
+from demand_forecast_kit import __version__
 from demand_forecast_kit.run_service import RunService
 
 
@@ -124,14 +125,14 @@ def create_app(run_service: RunService | None = None) -> Any:
 
     app = FastAPI(
         title="Demand Forecast Kit",
-        version="0.1.0",
+        version=__version__,
         description="Probabilistic demand forecasting and replenishment primitives.",
     )
 
     @app.get("/health")
     def health() -> dict[str, str]:
         """Backward-compatible process liveness endpoint."""
-        return {"status": "ok", "version": "0.1.0"}
+        return {"status": "ok", "version": __version__}
 
     @app.get("/health/live")
     def liveness() -> dict[str, str]:
