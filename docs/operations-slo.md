@@ -132,3 +132,32 @@ justifies them.
 ## Evidence boundaries
 
 GitHub-hosted CI is the default reproducible environment for code-level benchmarks, load tests, and disposable failure/recovery drills. Its measurements characterize the hosted runner class and the tested workload; they do not establish the capacity or SLO of a different production host, multi-host support, or business forecasting quality. Claims about a particular deployment must be measured on that deployment. Performance enforcement remains disabled until repeated measurements justify environment-matched thresholds.
+
+
+## GitHub Actions disposable drill workflow
+
+The manually dispatched `.github/workflows/operations-slo-drills.yml` workflow runs on
+GitHub-hosted `ubuntu-24.04` Linux x64 and builds the repository's Compose API
+and worker from the exact workflow source SHA. It creates a disposable tenant
+and an ephemeral API key whose SHA-256 digest is stored only in the runner's
+temporary Compose environment; the raw key is masked and is not uploaded.
+
+The workflow seeds 10,000 deterministic SKU demand-series identifiers (one
+synthetic observation per series), records a fixture fingerprint, and runs
+either a 5-minute smoke or a 1-hour steady-state GET-only readiness probe with
+eight concurrent clients while collecting host CPU, memory, disk and
+filesystem telemetry. It captures read-only SQLite diagnostics, restarts the
+API, stops the worker long enough to cross the documented 90-second stale
+threshold, verifies outage detection, restarts the worker, and verifies its
+heartbeat recovers. Machine-readable reports, runner/image provenance and
+bounded Compose diagnostics are retained as a 14-day Actions artifact.
+
+Dispatch the workflow from the Actions tab with profile `smoke` or `steady`.
+The workflow has no production credentials, uses only disposable local state,
+and destroys its Compose services and volumes at the end. Candidate SLOs remain
+unenforced; this workflow is measurement evidence, not a capacity claim.
+
+This first automated slice does **not** yet prove acknowledged scheduled work
+survives restart without loss/duplication, nor does it inject SQLite busy/locked,
+disk-full, or external dependency failures. Those remain explicit #205 follow-up
+drills. It also does not constitute a 24-hour soak or a forecast-accuracy test.
