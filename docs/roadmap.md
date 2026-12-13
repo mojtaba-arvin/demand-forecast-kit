@@ -242,3 +242,19 @@ The superseded `work/dryad-doi-source-inspection` ref was deleted through the qu
 - PR #347's post-merge CI [#49140305165](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49140305165) and Release candidate [#49140305148](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49140305148) both succeeded on that exact main SHA.
 
 This supersedes the immediately preceding note that the stale branch remained pending deletion. The archived commit is retained for audit/recovery; it is not a release tag and is not an active development branch.
+
+
+## Branch-lifecycle and roadmap checkpoint — 2026-12-13 (post PR #350)
+
+PR #350 merged the Issue #349 roadmap baseline reconciliation by squash merge. The protected default branch is now `main` at `868de383a4a6e344aa7178130e844393258f9cba`. Post-merge CI [#49150260523](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49150260523) and Release candidate [#49150260522](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49150260522) both completed successfully on that exact SHA. CI passed the applicable Python 3.13 lint, formatting, strict typing, coverage, synthetic end-to-end evaluation, distribution build/install, and Restic backup/restore integration jobs. Release candidate compatibility tests passed on Python 3.13 and 3.14.
+
+The live one-page branch inventory contains exactly the protected `main` ref at this SHA; the open-PR inventory is empty. PR #350's head branch was removed after merge. There are no remaining non-default branches or open PRs to integrate. No direct write to protected `main`, force-push, history rewrite, or required-check bypass occurred.
+
+### Remaining evidence gates — post PR #350
+
+- **Issue #31 — performance calibration:** the ten-run baseline, provenance/checksum manifest, and compatible three-repeat Parquet follow-up are published. The compatible follow-up is within the calibrated tolerance and did not reproduce the original high-side in-sample observation. A genuinely independent maintainer review remains outstanding. Keep regression enforcement disabled; do not widen tolerance or self-approve the baseline.
+- **Issue #120 — independent observed retail source:** the bounded anonymous Dryad DOI metadata workflow returned HTTP 404 for the canonical public API record and retrieved no package/version, files, README, file-level licence, or schema. This does not prove the dataset is absent. No public source currently qualifies for the full sales + on-hand + PO + physical-receipt + realized-supplier-lead-time chain. Continue only through a publisher-confirmed public metadata route or another authorized rights-cleared source; do not infer fields or promote synthetic/sales-only data.
+- **Issue #75 — retail lead-time calibration:** retain NO-GO for global correction. Independent rights-cleared row-level outcome evidence, frozen chronological windows, cohort minima, and the separate full-chain supplier lead-time evidence are still required. Keep daily marginal coverage, cumulative lead-time demand, and inventory/service outcomes as separate evidence lanes.
+- **Issue #73 — live ERPNext validation:** repository-owned disposable integration is complete. Live-site validation remains optional and non-blocking, requiring explicit site-owner authorization, a disposable synthetic-only site, a dedicated read-only credential via protected secret handling, a five-resource manifest, and an owner-supervised quiet window.
+
+The current remaining work is independent review and external data/owner evidence qualification, not an unmerged code branch. These gates must not be bypassed by changing thresholds, inventing evidence, or treating optional live validation as a release blocker.
