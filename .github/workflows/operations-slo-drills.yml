@@ -11,6 +11,10 @@ on:
         options:
           - smoke
           - steady
+      request_id:
+        description: Gateway-injected request correlation ID
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -207,6 +211,7 @@ jobs:
         if: always()
         env:
           PROFILE: ${{ inputs.profile }}
+          REQUEST_ID: ${{ inputs.request_id }}
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -233,6 +238,7 @@ jobs:
               "schema_version": 1,
               "source_sha": os.environ.get("GITHUB_SHA"),
               "workflow_run_id": os.environ.get("GITHUB_RUN_ID"),
+              "request_id": os.environ.get("REQUEST_ID") or None,
               "profile": os.environ.get("PROFILE", "unknown"),
               "runner": {
                   "os": platform.platform(),
@@ -257,7 +263,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: operations-slo-drill-${{ github.run_id }}
+          name: operations-slo-drill-${{ github.run_id }}-${{ inputs.request_id }}
           path: artifacts/operations-drill/
           if-no-files-found: warn
           retention-days: 14
