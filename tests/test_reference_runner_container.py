@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
 from pathlib import Path
@@ -101,9 +102,11 @@ def test_reference_workflow_uploads_run_scoped_artifact() -> None:
     assert "actions/upload-artifact@" in workflow
     artifact_name = (
         "name: performance-${{ github.event_name == 'workflow_dispatch' "
-        "&& inputs.profile || 'smoke' }}-${{ github.sha }}"
+        "&& inputs.profile || 'smoke' }}-${{ steps.source.outputs.source_sha }}"
     )
     assert artifact_name in workflow
+    assert "id: source" in workflow
+    assert "source_sha=$SOURCE_SHA" in workflow
     assert "path: artifacts/performance-baseline.json" in workflow
     assert "if-no-files-found: error" in workflow
     assert "retention-days: 90" in workflow
@@ -138,3 +141,42 @@ def test_private_image_lock_download_uses_authenticated_release_request() -> Non
     assert 'lock_asset["browser_download_url"]' in verify_block
     assert '"Authorization": f"Bearer {token}"' in verify_block
     assert '"Accept": "application/octet-stream"' in verify_block
+
+
+def test_reference_benchmark_environment_is_locked_to_canonical_cohort() -> None:
+    dockerfile = (ROOT / "bench" / "reference.Dockerfile").read_text(encoding="utf-8")
+    constraints = (ROOT / "bench" / "reference-constraints.txt").read_text(encoding="utf-8")
+    assert (
+        "FROM python:3.13-slim@sha256:"
+        "168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7"
+    ) in dockerfile
+    assert "--constraint bench/reference-constraints.txt" in dockerfile
+    assert "filelock==4.5.1" in constraints
+    assert "pip==26.2.2" in constraints
+    pinned = [line for line in constraints.splitlines() if line and not line.startswith("#")]
+    baseline = json.loads(
+        (ROOT / "benchmarks" / "baselines" / "github-hosted-epyc-7763-2026-12-12.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    expected = {
+        f"{name}=={version}" for name, version in baseline["environment"]["dependencies"].items()
+    }
+    assert len(pinned) == 87
+    assert len(pinned) == len(set(pinned))
+    assert set(pinned) == expected
+
+
+def test_reference_benchmark_workflow_checks_out_immutable_source_ref() -> None:
+    workflow = (ROOT / ".github" / "workflows" / "performance-benchmarks.yml").read_text(
+        encoding="utf-8"
+    )
+    assert "source_ref:" in workflow
+    assert "ref: ${{ inputs.source_ref || github.sha }}" in workflow
+    assert "path: source" in workflow
+    assert "path: workflow-source" in workflow
+    assert (
+        "cp workflow-source/bench/reference-constraints.txt source/bench/reference-constraints.txt"
+    ) in workflow
+    assert '--env "GITHUB_SHA=$SOURCE_SHA"' in workflow
+    assert '--env "GITHUB_REF=$SOURCE_REF"' in workflow
