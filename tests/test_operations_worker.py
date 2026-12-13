@@ -13,7 +13,7 @@ def test_worker_executes_scheduled_forecast_and_persists_run(tmp_path) -> None:
     service = RunService(tmp_path / "state")
     store = OperationalStore(service.state_dir / "operations.sqlite")
     store.create_warehouse("tenant-a", "WH-1", "Main", "main")
-    start = datetime(2026, 1, 1, tzinfo=UTC)
+    start = datetime.now(UTC) - timedelta(days=21)
     for index in range(21):
         store.record_demand(
             "tenant-a",
