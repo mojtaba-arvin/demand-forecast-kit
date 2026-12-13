@@ -1,4 +1,5 @@
 name: Operations SLO drills
+run-name: Operations SLO drill ${{ inputs.request_id }}
 
 on:
   workflow_dispatch:
