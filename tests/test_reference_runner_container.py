@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
 from pathlib import Path
@@ -154,8 +155,18 @@ def test_reference_benchmark_environment_is_locked_to_canonical_cohort() -> None
     assert "filelock==4.5.1" in constraints
     assert "pip==26.2.2" in constraints
     pinned = [line for line in constraints.splitlines() if line and not line.startswith("#")]
+    baseline = json.loads(
+        (
+            ROOT / "benchmarks" / "baselines" / "github-hosted-epyc-7763-2026-12-12.json"
+        ).read_text(encoding="utf-8")
+    )
+    expected = {
+        f"{name}=={version}"
+        for name, version in baseline["environment"]["dependencies"].items()
+    }
     assert len(pinned) == 87
     assert len(pinned) == len(set(pinned))
+    assert set(pinned) == expected
 
 
 def test_reference_benchmark_workflow_checks_out_immutable_source_ref() -> None:
