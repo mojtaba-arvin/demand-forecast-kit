@@ -475,7 +475,7 @@ jobs:
           disk_full_dir="$RUNNER_TEMP/demand-forecast-disk-full"
           mkdir -p "$disk_full_dir"
           sudo mount -t tmpfs -o size=16m tmpfs "$disk_full_dir"
-          chmod 0777 "$disk_full_dir"
+          sudo chmod 0777 "$disk_full_dir"
           docker compose run --rm --no-deps -T -v "$disk_full_dir:/tmp/disk-full" api python - <<'PY'
           import errno
           import json
@@ -604,4 +604,4 @@ jobs:
           fi
           rm -rf "$disk_full_dir"
           docker compose down --volumes --remove-orphans
-          rm -rf state .env
+          sudo rm -rf state .env
