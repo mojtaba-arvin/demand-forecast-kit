@@ -22,7 +22,11 @@
       "memory_bytes": 16464277504,
       "python": "3.13.18",
       "parquet_scan_validation": {
-        "samples_seconds": [1.412056880999998, 1.4138796229999997, 1.4373242919999996],
+        "samples_seconds": [
+          1.412056880999998,
+          1.4138796229999997,
+          1.4373242919999996
+        ],
         "median_seconds": 1.4138796229999997
       },
       "classification": "incompatible_with_epyc_baseline",
@@ -42,11 +46,94 @@
       "memory_bytes": 16759283712,
       "python": "3.13.18",
       "parquet_scan_validation": {
-        "samples_seconds": [1.4428418680000021, 1.496242733999999, 1.4140961609999962],
+        "samples_seconds": [
+          1.4428418680000021,
+          1.496242733999999,
+          1.4140961609999962
+        ],
         "median_seconds": 1.4428418680000021
       },
       "classification": "incompatible_with_epyc_baseline",
       "reason": "Different CPU model; this is a separate hardware cohort and is not comparable to the EPYC baseline. No regression or improvement classification is made."
+    },
+    {
+      "workflow_run_id": "49062827317",
+      "run_url": "https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49062827317",
+      "artifact_id": 16654587116,
+      "artifact_json_sha256": "7973987b5f8ddab84afa1037cc35238181eb14476679f8db4a74d4ebb4611719",
+      "artifact_zip_sha256": "a9f0ebf7cceddf870e0beaad193a7e328cf898889a4f626e711917db322bebb8",
+      "artifact_zip_size_bytes": 10660,
+      "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+      "cpu_count": 4,
+      "kernel_release": "7.0.0-1020-azure",
+      "memory_bytes": 16760320000,
+      "python": "3.13.18",
+      "filelock_version": "4.5.2",
+      "dependency_count": 87,
+      "parquet_scan_validation": {
+        "samples_seconds": [
+          1.2604401749999994,
+          1.340350602000001,
+          1.2940542519999951
+        ],
+        "median_seconds": 1.2940542519999951
+      },
+      "classification": "incompatible_with_epyc_baseline",
+      "reason": "The CPU model is AMD EPYC 9V45 rather than the baseline AMD EPYC 7763, and filelock 4.5.2 differs from baseline 4.5.1. This run is not comparable to the EPYC baseline; its lower Parquet time is not evidence of improvement or regression."
+    },
+    {
+      "workflow_run_id": "49124249782",
+      "run_url": "https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49124249782",
+      "artifact_id": 16680089354,
+      "artifact_json_sha256": "8fd360211ba94c2db6b22313f5c25bf94e5e62f95fee83a1c5d8fc93193e8a79",
+      "artifact_zip_sha256": "e25bcb4f015f987f96a6292b5ce483bcd75044800f1329ead366a8b37988b42e",
+      "artifact_zip_size_bytes": 10666,
+      "cpu_model": "AMD EPYC 7763 64-Core Processor",
+      "cpu_count": 4,
+      "kernel_release": "7.0.0-1020-azure",
+      "memory_bytes": 16760320000,
+      "python": "3.13.18",
+      "filelock_version": "4.5.3",
+      "dependency_count": 87,
+      "base_image_digest": "sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7",
+      "parquet_scan_validation": {
+        "samples_seconds": [
+          2.604733639999992,
+          2.476632522999992,
+          2.553642415999988
+        ],
+        "median_seconds": 2.553642415999988
+      },
+      "classification": "incompatible_with_epyc_baseline",
+      "reason": "CPU model, kernel, Python, memory and base image matched the baseline, but filelock 4.5.3 differs from baseline 4.5.1. The dependency-cohort rule is strict; do not compare this result or clear the in-sample outlier from it."
+    },
+    {
+      "workflow_run_id": "49126466371",
+      "run_url": "https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49126466371",
+      "artifact_id": 16680959099,
+      "artifact_json_sha256": "5ac29f483213c937b2588036ac33a2e9332f8c56ab341aae722abcd04b807271",
+      "artifact_zip_sha256": "861a75d6a23f7e198bc31ad8f1422b69deef1f07aa46560f030859dac9ce5651",
+      "artifact_zip_size_bytes": 10993,
+      "cpu_model": "AMD EPYC 7763 64-Core Processor",
+      "cpu_count": 4,
+      "kernel_release": "7.0.0-1020-azure",
+      "memory_bytes": 16760315904,
+      "python": "3.13.18",
+      "filelock_version": "4.5.1",
+      "dependency_count": 87,
+      "dependency_set_fingerprint_fnv1a32": "615e91c2",
+      "base_image_digest": "sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7",
+      "parquet_scan_validation": {
+        "samples_seconds": [
+          2.316499226000019,
+          2.286884778000058,
+          2.2594059059999836
+        ],
+        "median_seconds": 2.286884778000058,
+        "p95_seconds": 2.316499226000019
+      },
+      "classification": "compatible_follow_up_within_tolerance",
+      "reason": "Exact source SHA, workload SHA, seed, profile, AMD EPYC 7763/4-vCPU CPU cohort, memory, Linux kernel, Python 3.13.18, base-image digest, and all 87 dependency versions match the canonical baseline. The 10M-row Parquet median is 1.8040% below the 2.3288987975 s baseline and inside the 10.9139% tolerance. The +15.5545% in-sample observation was not reproduced. Independent maintainer review remains outstanding; enforcement stays disabled."
     }
   ]
 }
