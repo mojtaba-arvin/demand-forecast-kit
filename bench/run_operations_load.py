@@ -55,7 +55,6 @@ def summarize(samples: Sequence[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-
 class _RateLimiter:
     """Schedule a shared aggregate request rate across all probe workers."""
 
@@ -79,6 +78,7 @@ class _RateLimiter:
         if delay > 0:
             time.sleep(delay)
         return time.monotonic() < self._deadline
+
 
 def _request(url: str, token: str | None, timeout: float) -> dict[str, Any]:
     headers = {"Accept": "application/json", "User-Agent": "demand-forecast-kit-slo-probe/1"}
@@ -192,11 +192,7 @@ def run_probe(
         sqlite_status_start = capture_sqlite_status(base_url, token, timeout_seconds)
     started_at = datetime.now(UTC)
     deadline = time.monotonic() + duration_seconds
-    rate_limiter = (
-        _RateLimiter(requests_per_second, deadline)
-        if requests_per_second is not None
-        else None
-    )
+    rate_limiter = _RateLimiter(requests_per_second, deadline) if requests_per_second is not None else None
     samples: list[dict[str, Any]] = []
     lock = threading.Lock()
 
