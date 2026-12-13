@@ -145,8 +145,10 @@ temporary Compose environment; the raw key is masked and is not uploaded.
 The workflow seeds 10,000 deterministic SKU demand-series identifiers (one
 synthetic observation per series), records a fixture fingerprint, and runs
 either a 5-minute smoke or a 1-hour steady-state GET-only readiness probe with
-eight concurrent clients while collecting host CPU, memory, disk and
-filesystem telemetry. It captures read-only SQLite diagnostics, restarts the
+eight concurrent clients and a shared aggregate rate cap (50 requests/second
+for smoke; 100 requests/second for steady) while collecting host CPU, memory,
+disk and filesystem telemetry. These are diagnostic harness caps, not approved
+product SLOs or capacity claims. It captures read-only SQLite diagnostics, restarts the
 API, pauses the worker long enough to cross the documented 90-second stale
 threshold, verifies outage detection, resumes the worker, and verifies its
 heartbeat recovers. Machine-readable reports, runner/image provenance and
@@ -154,7 +156,7 @@ bounded Compose diagnostics are retained as a 14-day Actions artifact.
 
 Dispatch the workflow from the Actions tab with profile `smoke` or `steady`. Gateway GH-001 dispatch injects a reserved `request_id`; the run provenance and artifact name retain that correlation ID.
 The workflow has no production credentials, uses only disposable local state,
-and destroys its Compose services and volumes at the end. Candidate SLOs remain
+and destroys its Compose services and disposable state at the end. Candidate SLOs remain
 unenforced; this workflow is measurement evidence, not a capacity claim.
 
 This first automated slice does **not** yet prove acknowledged scheduled work
