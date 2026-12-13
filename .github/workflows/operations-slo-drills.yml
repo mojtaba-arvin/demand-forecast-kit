@@ -190,8 +190,9 @@ jobs:
             return 1
           }
           wait_for_worker
-          docker compose stop worker
+          docker compose pause worker
           sleep 100
+          curl --silent --show-error --fail http://127.0.0.1:8000/health/ready >/dev/null
           worker_status > artifacts/operations-drill/worker-outage.json
           python - <<'PY'
           import json
@@ -201,7 +202,7 @@ jobs:
           if status.get("healthy") is not False:
               raise SystemExit("worker outage was not detected after the documented 90-second stale threshold")
           PY
-          docker compose start worker
+          docker compose unpause worker
           wait_for_worker
           worker_status > artifacts/operations-drill/worker-recovery.json
 
