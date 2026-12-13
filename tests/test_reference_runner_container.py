@@ -156,13 +156,12 @@ def test_reference_benchmark_environment_is_locked_to_canonical_cohort() -> None
     assert "pip==26.2.2" in constraints
     pinned = [line for line in constraints.splitlines() if line and not line.startswith("#")]
     baseline = json.loads(
-        (
-            ROOT / "benchmarks" / "baselines" / "github-hosted-epyc-7763-2026-12-12.json"
-        ).read_text(encoding="utf-8")
+        (ROOT / "benchmarks" / "baselines" / "github-hosted-epyc-7763-2026-12-12.json").read_text(
+            encoding="utf-8"
+        )
     )
     expected = {
-        f"{name}=={version}"
-        for name, version in baseline["environment"]["dependencies"].items()
+        f"{name}=={version}" for name, version in baseline["environment"]["dependencies"].items()
     }
     assert len(pinned) == 87
     assert len(pinned) == len(set(pinned))
@@ -178,8 +177,7 @@ def test_reference_benchmark_workflow_checks_out_immutable_source_ref() -> None:
     assert "path: source" in workflow
     assert "path: workflow-source" in workflow
     assert (
-        "cp workflow-source/bench/reference-constraints.txt "
-        "source/bench/reference-constraints.txt"
+        "cp workflow-source/bench/reference-constraints.txt source/bench/reference-constraints.txt"
     ) in workflow
     assert '--env "GITHUB_SHA=$SOURCE_SHA"' in workflow
     assert '--env "GITHUB_REF=$SOURCE_REF"' in workflow
