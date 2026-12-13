@@ -192,7 +192,9 @@ def run_probe(
         sqlite_status_start = capture_sqlite_status(base_url, token, timeout_seconds)
     started_at = datetime.now(UTC)
     deadline = time.monotonic() + duration_seconds
-    rate_limiter = _RateLimiter(requests_per_second, deadline) if requests_per_second is not None else None
+    rate_limiter = None
+    if requests_per_second is not None:
+        rate_limiter = _RateLimiter(requests_per_second, deadline)
     samples: list[dict[str, Any]] = []
     lock = threading.Lock()
 
