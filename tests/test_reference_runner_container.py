@@ -143,7 +143,6 @@ def test_private_image_lock_download_uses_authenticated_release_request() -> Non
     assert '"Accept": "application/octet-stream"' in verify_block
 
 
-
 def test_reference_benchmark_environment_is_locked_to_canonical_cohort() -> None:
     dockerfile = (ROOT / "bench" / "reference.Dockerfile").read_text(encoding="utf-8")
     constraints = (ROOT / "bench" / "reference-constraints.txt").read_text(encoding="utf-8")
