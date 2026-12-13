@@ -1,0 +1,220 @@
+name: Operations SLO drills
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Bounded hosted-runner profile
+        type: choice
+        required: true
+        default: smoke
+        options:
+          - smoke
+          - steady
+
+permissions:
+  contents: read
+
+concurrency:
+  group: operations-slo-drill
+  cancel-in-progress: false
+
+jobs:
+  disposable-single-host:
+    name: Disposable Linux x64 load and recovery drill
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - name: Check out exact source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d4954a3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+
+      - name: Prepare disposable state and ephemeral API identity
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p state artifacts/operations-drill
+          chmod 0777 state
+          token="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+          digest="$(printf '%s' "$token" | sha256sum | cut -d' ' -f1)"
+          echo "::add-mask::$token"
+          echo "DEMAND_FORECAST_API_TOKEN=$token" >> "$GITHUB_ENV"
+          python - "$digest" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          key = {
+              "key_id": "github-actions-operations-drill",
+              "token_sha256": sys.argv[1],
+              "tenant_id": "operations-drill",
+              "scopes": ["ops:read", "ops:admin"],
+          }
+          Path(".env").write_text(
+              "DEMAND_FORECAST_TENANT_ID=operations-drill\n"
+              + "DEMAND_FORECAST_API_KEYS='"
+              + json.dumps([key], separators=(",", ":"))
+              + "'\n",
+              encoding="utf-8",
+          )
+          PY
+          chmod 0600 .env
+
+      - name: Build and start disposable API and worker
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          docker compose up --build --detach
+          for attempt in $(seq 1 60); do
+            if curl --silent --show-error --fail http://127.0.0.1:8000/health/ready >/dev/null; then
+              exit 0
+            fi
+            sleep 5
+          done
+          docker compose ps
+          exit 1
+
+      - name: Run bounded HTTP load and host telemetry together
+        env:
+          PROFILE: ${{ inputs.profile }}
+          DEMAND_FORECAST_API_TOKEN: ${{ env.DEMAND_FORECAST_API_TOKEN }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          if [[ "$PROFILE" == "steady" ]]; then
+            duration=3600
+          else
+            duration=300
+          fi
+          python bench/collect_host_metrics.py \
+            --state-dir ./state \
+            --duration-seconds "$duration" \
+            --interval-seconds 5 \
+            --output artifacts/operations-drill/host-resource-metrics.json &
+          metrics_pid=$!
+          probe_status=0
+          python bench/run_operations_load.py \
+            --base-url http://127.0.0.1:8000 \
+            --path /health/ready \
+            --duration-seconds "$duration" \
+            --concurrency 8 \
+            --timeout-seconds 5 \
+            --token-env DEMAND_FORECAST_API_TOKEN \
+            --include-sqlite-status \
+            --output artifacts/operations-drill/http-load.json || probe_status=$?
+          metrics_status=0
+          wait "$metrics_pid" || metrics_status=$?
+          [[ "$probe_status" -eq 0 && "$metrics_status" -eq 0 ]]
+
+      - name: Verify API restart recovery
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          docker compose restart api
+          for attempt in $(seq 1 60); do
+            if curl --silent --show-error --fail http://127.0.0.1:8000/health/ready >/dev/null; then
+              printf '{"api_restart":"recovered","attempts":%s}\n' "$attempt" > artifacts/operations-drill/api-restart.json
+              exit 0
+            fi
+            sleep 5
+          done
+          docker compose ps
+          exit 1
+
+      - name: Verify worker outage detection and restart recovery
+        env:
+          DEMAND_FORECAST_API_TOKEN: ${{ env.DEMAND_FORECAST_API_TOKEN }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          endpoint=http://127.0.0.1:8000/v1/ops/worker/status
+          headers=(-H "Authorization: Bearer $DEMAND_FORECAST_API_TOKEN")
+          worker_status() {
+            curl --silent --show-error --fail "${headers[@]}" "$endpoint"
+          }
+          wait_for_worker() {
+            for attempt in $(seq 1 60); do
+              if worker_status | python -c 'import json,sys; raise SystemExit(0 if json.load(sys.stdin).get("healthy") is True else 1)'; then
+                return 0
+              fi
+              sleep 5
+            done
+            return 1
+          }
+          wait_for_worker
+          docker compose stop worker
+          sleep 100
+          worker_status > artifacts/operations-drill/worker-outage.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          status = json.loads(Path("artifacts/operations-drill/worker-outage.json").read_text())
+          if status.get("healthy") is not False:
+              raise SystemExit("worker outage was not detected after the documented 90-second stale threshold")
+          PY
+          docker compose start worker
+          wait_for_worker
+          worker_status > artifacts/operations-drill/worker-recovery.json
+
+      - name: Record runner, image, and state provenance
+        if: always()
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python - <<'PY'
+          import json
+          import os
+          import platform
+          import subprocess
+          from pathlib import Path
+
+          image = subprocess.run(
+              ["docker", "image", "inspect", "demand-forecast-kit-api", "--format", "{{.Id}}"],
+              check=False, capture_output=True, text=True,
+          )
+          state_bytes = sum(
+              path.stat().st_size for path in Path("state").rglob("*") if path.is_file()
+          ) if Path("state").exists() else 0
+          report = {
+              "schema_version": 1,
+              "source_sha": os.environ.get("GITHUB_SHA"),
+              "workflow_run_id": os.environ.get("GITHUB_RUN_ID"),
+              "profile": os.environ.get("PROFILE", "unknown"),
+              "runner": {
+                  "os": platform.platform(),
+                  "kernel": platform.release(),
+                  "architecture": platform.machine(),
+                  "processor": platform.processor() or "unknown",
+                  "cpu_count": os.cpu_count(),
+                  "python": platform.python_version(),
+              },
+              "container_image_id": image.stdout.strip() or None,
+              "state_file_bytes": state_bytes,
+              "thresholds_enforced": False,
+          }
+          Path("artifacts/operations-drill/provenance.json").write_text(
+              json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+          )
+          PY
+          docker compose ps > artifacts/operations-drill/compose-ps.txt 2>&1 || true
+          docker compose logs --no-color > artifacts/operations-drill/compose.log 2>&1 || true
+
+      - name: Upload redacted operational evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: operations-slo-drill-${{ github.run_id }}
+          path: artifacts/operations-drill/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Destroy disposable services and state
+        if: always()
+        run: docker compose down --volumes --remove-orphans
