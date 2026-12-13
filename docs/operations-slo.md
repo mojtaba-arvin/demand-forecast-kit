@@ -181,7 +181,16 @@ passed. Artifact #16656731200 has SHA-256
 The measurement used synthetic series and a GitHub-hosted runner; it is not an
 approved SLO, production-capacity claim, or forecast-accuracy result.
 
-The faults and stress profiles are now available for explicit execution. The
-supported single-host Compose topology has no external service dependency, so
-the faults profile tests the local artifact-store dependency rather than
-claiming an external network outage. A 24-hour soak remains optional.
+The first faults execution, [run #49112534934](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49112534934),
+passed API restart, worker stale/recovery, durable scheduled-job crash/retry
+(with one forecast-run row and the same run/artifact ID), SQLite busy/locked
+recovery, and artifact-store readiness outage/recovery. Its retained evidence
+is [artifact #16674954045](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49112534934/artifacts/16674954045).
+The disk-full step did not execute: the hosted runner could not change
+permissions on the root-owned tmpfs mount, and cleanup could not remove
+container-owned state files. PR #337 changes those two operations to use
+`sudo`; disk-full remains unverified until the faults profile is rerun.
+The stress profile is also not yet executed. The supported single-host Compose
+topology has no external service dependency, so the faults profile tests the
+local artifact-store dependency rather than claiming an external network
+outage. A 24-hour soak remains optional.
