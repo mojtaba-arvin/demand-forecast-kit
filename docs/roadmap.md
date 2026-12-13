@@ -226,3 +226,19 @@ Do not infer the Dryad data-file licence from the article's CC BY 4.0 licence, a
 - **Issue #73 — live ERPNext validation:** optional and non-blocking. Proceed only after explicit owner confirmation of a disposable synthetic-only site, dedicated read-only credential via protected secret handling, independently generated five-resource manifest, and owner-supervised quiet window.
 
 The current actionable work remains external evidence/review qualification and cleanup of the one stale superseded branch, not unmerged application-code work. No synthetic, sales-only, assumed-lead-time or inaccessible-source evidence may be promoted to observed full-chain retail validation.
+
+
+
+## Post-GH-005 stale branch cleanup — 2026-12-13
+
+The superseded `work/dryad-doi-source-inspection` ref was deleted through the qualified central Gateway GH-005 operation after its exact commit was preserved as an annotated, non-release archive tag:
+
+- Deleted branch ref: `refs/heads/work/dryad-doi-source-inspection`
+- Previous branch SHA: `a07f9e3fb5991c325c7f7b4514ff60500a2b3d49`
+- Archive tag: `archive/branch-lifecycle-2026-12-13/work-dryad-doi-source-inspection-a07f9e3`
+- Annotated tag object SHA: `2bc7dc1d120d08e9761d04f711a5d641e2955798`; it targets the exact previous branch commit and explicitly states `Disposition: archive` and `Release: false`.
+- Gateway request [#5172](https://github.com/mojtaba-arvin/github-agent-gateway/issues/5172) completed with status `ok` in workflow [#49140928130](https://github.com/mojtaba-arvin/github-agent-gateway/actions/runs/49140928130). The independent lifecycle preflight confirmed complete branch, open-Issue, and active-workflow inventories; no unique content was discarded.
+- Read-back verification confirms the archive tag exists at the expected annotated tag-object SHA and the complete branch inventory now contains only protected `main` at `f7eb63fb24444208b32243a4ac7efc6b6e98d055`. The open-PR inventory is empty.
+- PR #347's post-merge CI [#49140305165](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49140305165) and Release candidate [#49140305148](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49140305148) both succeeded on that exact main SHA.
+
+This supersedes the immediately preceding note that the stale branch remained pending deletion. The archived commit is retained for audit/recovery; it is not a release tag and is not an active development branch.
