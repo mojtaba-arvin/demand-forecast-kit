@@ -3,7 +3,7 @@ name: Inspect public Dryad retail source
 on:
   push:
     branches:
-      - work/dryad-doi-source-inspection
+      - feat/issue-120-dryad-metadata-inspection
     paths:
       - ".github/workflows/inspect-dryad-retail-source.yml"
       - "scripts/inspect_dryad_retail_source.py"
