@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 from pathlib import Path
 from typing import Any
@@ -16,9 +15,6 @@ import requests
 DOI = "10.5061/dryad.dr7sqv9x7"
 BASE = "https://datadryad.org/api/v2"
 USER_AGENT = "demand-forecast-kit/1.0 (bounded public Dryad qualification)"
-MAX_FILE_BYTES = 25 * 1024 * 1024
-MAX_TOTAL_BYTES = 50 * 1024 * 1024
-
 
 def get_json(session: requests.Session, url: str) -> tuple[dict[str, Any], int]:
     response = session.get(url, timeout=(15, 45))
@@ -50,46 +46,6 @@ def nested_items(value: Any) -> list[dict[str, Any]]:
     return list(unique.values())
 
 
-def hrefs(value: Any) -> list[str]:
-    result: list[str] = []
-    if isinstance(value, dict):
-        for key, child in value.items():
-            if key in {"download", "content", "stash:download"} and isinstance(child, dict):
-                href = child.get("href")
-                if isinstance(href, str):
-                    result.append(href)
-            result.extend(hrefs(child))
-    elif isinstance(value, list):
-        for child in value:
-            result.extend(hrefs(child))
-    return list(dict.fromkeys(result))
-
-
-def inspect_table(path: Path, name: str) -> dict[str, Any]:
-    if path.suffix.lower() == ".parquet":
-        import polars as pl
-
-        frame = pl.read_parquet(path)
-        return {
-            "name": name,
-            "rows": frame.height,
-            "columns": frame.width,
-            "schema": {key: str(value) for key, value in frame.schema.items()},
-        }
-    with path.open("r", encoding="utf-8-sig", errors="replace", newline="") as stream:
-        sample = stream.read(8192)
-        stream.seek(0)
-        delimiter = "\t" if path.suffix.lower() == ".tsv" else ","
-        try:
-            delimiter = csv.Sniffer().sniff(sample, delimiters=",;\t|").delimiter
-        except csv.Error:
-            pass
-        reader = csv.reader(stream, delimiter=delimiter)
-        header = next(reader, [])
-        rows = sum(1 for _ in reader)
-    return {"name": name, "rows": rows, "columns": len(header), "schema": header}
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=Path("artifacts/dryad-qualification.json"))
@@ -107,8 +63,6 @@ def main() -> None:
         "files": [],
         "tables": [],
         "limits": {
-            "max_file_bytes": MAX_FILE_BYTES,
-            "max_total_download_bytes": MAX_TOTAL_BYTES,
             "raw_files_committed": False,
             "raw_files_uploaded": False,
         },
