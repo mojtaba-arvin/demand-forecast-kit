@@ -12,6 +12,7 @@ from urllib.parse import quote, urljoin
 
 import requests
 
+
 DOI = "10.5061/dryad.dr7sqv9x7"
 BASE = "https://datadryad.org/api/v2"
 USER_AGENT = "demand-forecast-kit/1.0 (bounded public Dryad qualification)"
@@ -82,9 +83,19 @@ def main() -> None:
     report["dataset"] = {
         key: dataset.get(key)
         for key in (
-            "identifier", "title", "publicationDate", "lastModificationDate",
-            "versionNumber", "versionStatus", "curationStatus", "visibility",
-            "license", "storageSize", "abstract", "methods", "usageNotes",
+            "identifier",
+            "title",
+            "publicationDate",
+            "lastModificationDate",
+            "versionNumber",
+            "versionStatus",
+            "curationStatus",
+            "visibility",
+            "license",
+            "storageSize",
+            "abstract",
+            "methods",
+            "usageNotes",
         )
         if dataset.get(key) is not None
     }
@@ -92,7 +103,8 @@ def main() -> None:
         (
             child.get("href")
             for key, child in (dataset.get("_links") or {}).items()
-            if key in {"stash:version", "version"} and isinstance(child, dict)
+            if key in {"stash:version", "version"}
+            and isinstance(child, dict)
             and isinstance(child.get("href"), str)
         ),
         None,
@@ -121,7 +133,8 @@ def main() -> None:
                 (
                     child.get("href")
                     for key, child in (version.get("_links") or {}).items()
-                    if key in {"stash:files", "files"} and isinstance(child, dict)
+                    if key in {"stash:files", "files"}
+                    and isinstance(child, dict)
                     and isinstance(child.get("href"), str)
                 ),
                 None,
@@ -133,14 +146,18 @@ def main() -> None:
             if files_url:
                 file_listing, _ = get_json(session, urljoin("https://datadryad.org", files_url))
                 for item in nested_items(file_listing):
-                    report["files"].append({
-                        "id": item.get("id"),
-                        "name": item.get("path") or item.get("fileName") or item.get("filename"),
-                        "size_bytes": item.get("size"),
-                        "mime_type": item.get("mimeType"),
-                        "digest": item.get("digest"),
-                        "digest_type": item.get("digestType"),
-                    })
+                    report["files"].append(
+                        {
+                            "id": item.get("id"),
+                            "name": item.get("path")
+                            or item.get("fileName")
+                            or item.get("filename"),
+                            "size_bytes": item.get("size"),
+                            "mime_type": item.get("mimeType"),
+                            "digest": item.get("digest"),
+                            "digest_type": item.get("digestType"),
+                        }
+                    )
             else:
                 report["stop_reason"] = "public file inventory link not available"
         except requests.RequestException as error:
@@ -167,16 +184,21 @@ def main() -> None:
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2, default=str) + "\n", encoding="utf-8")
-    print(json.dumps({
-        "doi": DOI,
-        "title": (report.get("dataset") or {}).get("title"),
-        "license": (report.get("dataset") or {}).get("license"),
-        "version": (report.get("dataset") or {}).get("versionNumber"),
-        "file_count": len(report["files"]),
-        "files": report["files"],
-        "stop_reason": report.get("stop_reason"),
-        "report": str(args.output),
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "doi": DOI,
+                "title": (report.get("dataset") or {}).get("title"),
+                "license": (report.get("dataset") or {}).get("license"),
+                "version": (report.get("dataset") or {}).get("versionNumber"),
+                "file_count": len(report["files"]),
+                "files": report["files"],
+                "stop_reason": report.get("stop_reason"),
+                "report": str(args.output),
+            },
+            indent=2,
+        )
+    )
 
 
 if __name__ == "__main__":
