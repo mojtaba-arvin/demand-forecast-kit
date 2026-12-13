@@ -165,6 +165,8 @@ jobs:
 
       - name: Record runner, image, and state provenance
         if: always()
+        env:
+          PROFILE: ${{ inputs.profile }}
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -175,10 +177,15 @@ jobs:
           import subprocess
           from pathlib import Path
 
-          image = subprocess.run(
-              ["docker", "image", "inspect", "demand-forecast-kit-api", "--format", "{{.Id}}"],
+          image_list = subprocess.run(
+              ["docker", "compose", "images", "-q", "api"],
               check=False, capture_output=True, text=True,
           )
+          image_id = image_list.stdout.strip().splitlines()[0] if image_list.stdout.strip() else ""
+          image = subprocess.run(
+              ["docker", "image", "inspect", image_id, "--format", "{{.Id}}"],
+              check=False, capture_output=True, text=True,
+          ) if image_id else None
           state_bytes = sum(
               path.stat().st_size for path in Path("state").rglob("*") if path.is_file()
           ) if Path("state").exists() else 0
@@ -195,7 +202,7 @@ jobs:
                   "cpu_count": os.cpu_count(),
                   "python": platform.python_version(),
               },
-              "container_image_id": image.stdout.strip() or None,
+              "container_image_id": image.stdout.strip() or None if image else None,
               "state_file_bytes": state_bytes,
               "thresholds_enforced": False,
           }
