@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import platform
 import socket
@@ -52,6 +53,31 @@ def summarize(samples: Sequence[dict[str, Any]]) -> dict[str, Any]:
             "max": max(latencies) if latencies else None,
         },
     }
+
+
+class _RateLimiter:
+    """Schedule a shared aggregate request rate across all probe workers."""
+
+    def __init__(self, requests_per_second: float, deadline: float) -> None:
+        if not math.isfinite(requests_per_second) or requests_per_second <= 0:
+            raise ValueError("requests_per_second must be a finite positive number")
+        self._interval = 1.0 / requests_per_second
+        self._deadline = deadline
+        self._next_request_at = time.monotonic()
+        self._lock = threading.Lock()
+
+    def wait(self) -> bool:
+        """Wait for the next shared slot, returning false after the probe deadline."""
+        with self._lock:
+            now = time.monotonic()
+            scheduled = max(now, self._next_request_at)
+            if scheduled >= self._deadline:
+                return False
+            self._next_request_at = scheduled + self._interval
+        delay = scheduled - now
+        if delay > 0:
+            time.sleep(delay)
+        return time.monotonic() < self._deadline
 
 
 def _request(url: str, token: str | None, timeout: float) -> dict[str, Any]:
@@ -129,6 +155,7 @@ def run_probe(
     duration_seconds: float,
     concurrency: int,
     timeout_seconds: float,
+    requests_per_second: float | None = None,
     token: str | None = None,
     include_sqlite_status: bool = False,
 ) -> dict[str, Any]:
@@ -154,6 +181,10 @@ def run_probe(
         raise ValueError("duration_seconds must be between 1 and 86400")
     if not 0.1 <= timeout_seconds <= 300:
         raise ValueError("timeout_seconds must be between 0.1 and 300")
+    if requests_per_second is not None and (
+        not math.isfinite(requests_per_second) or requests_per_second <= 0
+    ):
+        raise ValueError("requests_per_second must be a finite positive number")
 
     url = base_url.rstrip("/") + path
     sqlite_status_start = None
@@ -161,12 +192,17 @@ def run_probe(
         sqlite_status_start = capture_sqlite_status(base_url, token, timeout_seconds)
     started_at = datetime.now(UTC)
     deadline = time.monotonic() + duration_seconds
+    rate_limiter = None
+    if requests_per_second is not None:
+        rate_limiter = _RateLimiter(requests_per_second, deadline)
     samples: list[dict[str, Any]] = []
     lock = threading.Lock()
 
     def worker() -> None:
         local: list[dict[str, Any]] = []
         while time.monotonic() < deadline:
+            if rate_limiter is not None and not rate_limiter.wait():
+                break
             local.append(_request(url, token, timeout_seconds))
         with lock:
             samples.extend(local)
@@ -193,6 +229,7 @@ def run_probe(
             "duration_seconds": duration_seconds,
             "concurrency": concurrency,
             "request_timeout_seconds": timeout_seconds,
+            "target_requests_per_second": requests_per_second,
         },
         "environment": {
             "python": platform.python_version(),
@@ -222,6 +259,12 @@ def main() -> int:
     parser.add_argument("--duration-seconds", type=float, default=60)
     parser.add_argument("--concurrency", type=int, default=4)
     parser.add_argument("--timeout-seconds", type=float, default=5)
+    parser.add_argument(
+        "--requests-per-second",
+        type=float,
+        default=None,
+        help="optional aggregate request-rate ceiling shared across all workers",
+    )
     parser.add_argument("--token-env", default="DEMAND_FORECAST_API_TOKEN")
     parser.add_argument("--include-sqlite-status", action="store_true")
     parser.add_argument("--output", default="artifacts/operations-load-report.json")
@@ -235,6 +278,7 @@ def main() -> int:
         duration_seconds=args.duration_seconds,
         concurrency=args.concurrency,
         timeout_seconds=args.timeout_seconds,
+        requests_per_second=args.requests_per_second,
         token=os.environ.get(args.token_env) or None,
         include_sqlite_status=args.include_sqlite_status,
     )

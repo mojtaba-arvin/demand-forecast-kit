@@ -133,11 +133,15 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
+          concurrency=8
           if [[ "$PROFILE" == "steady" ]]; then
             duration=3600
+            requests_per_second=100
           else
             duration=300
+            requests_per_second=50
           fi
+          printf 'profile=%s duration=%s concurrency=%s requests_per_second=%s\n' "$PROFILE" "$duration" "$concurrency" "$requests_per_second"
           python bench/collect_host_metrics.py \
             --state-dir ./state \
             --duration-seconds "$duration" \
@@ -149,8 +153,9 @@ jobs:
             --base-url http://127.0.0.1:8000 \
             --path /health/ready \
             --duration-seconds "$duration" \
-            --concurrency 8 \
+            --concurrency "$concurrency" \
             --timeout-seconds 5 \
+            --requests-per-second "$requests_per_second" \
             --token-env DEMAND_FORECAST_API_TOKEN \
             --include-sqlite-status \
             --output artifacts/operations-drill/http-load.json || probe_status=$?
