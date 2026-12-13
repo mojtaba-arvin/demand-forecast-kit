@@ -147,7 +147,7 @@ synthetic observation per series), records a fixture fingerprint, and runs
 either a 5-minute smoke or a 1-hour steady-state GET-only readiness probe with
 eight concurrent clients while collecting host CPU, memory, disk and
 filesystem telemetry. It captures read-only SQLite diagnostics, restarts the
-API, stops the worker long enough to cross the documented 90-second stale
+API, pauses the worker long enough to cross the documented 90-second stale
 threshold, verifies outage detection, restarts the worker, and verifies its
 heartbeat recovers. Machine-readable reports, runner/image provenance and
 bounded Compose diagnostics are retained as a 14-day Actions artifact.
