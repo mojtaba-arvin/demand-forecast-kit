@@ -198,3 +198,31 @@ The live default branch is protected `main` at `cf73ab390e04a7caf90c1828de7338fa
 - **Issue #73 — live ERPNext validation:** optional and non-blocking. Proceed only with explicit owner confirmation of a disposable synthetic-only site, a dedicated read-only credential delivered through protected secret handling, an independently generated five-resource manifest, and an owner-supervised quiet window. Otherwise preserve the open issue without inventing access or treating it as a release blocker.
 
 The current actionable work is therefore external evidence/review qualification, not an unmerged code branch. No synthetic, sales-only, assumed-lead-time, or inaccessible-source evidence may be promoted to observed full-chain retail validation.
+
+
+
+## Branch-lifecycle snapshot — 2026-12-13 (post PR #346)
+
+The protected default branch is `main` at `7395253079aabdd807a3ece3ba7258e1cbd808be`. PR #346 merged the anonymous Dryad DOI metadata qualification workflow and redacted report script by squash merge. Its exact-head CI run #49139934423 and reproducible benchmark reference-image build #49139934443 succeeded. The post-merge CI run #49140141640 was triggered on this exact main SHA and its result is being tracked separately.
+
+The live branch inventory contains protected `main` and one stale non-default ref, `work/dryad-doi-source-inspection` at `a07f9e3fb5991c325c7f7b4514ff60500a2b3d49`. That ref belongs to superseded, unmerged PR #345 and its changes are subsumed by merged PR #346; it contains no remaining unique work. The current connector cannot delete a Git ref, so the stale ref is recorded for cleanup through the branch-delete operation rather than rewritten or force-updated. The successfully merged `feat/issue-120-dryad-metadata-inspection` branch is absent from the live inventory. There are zero open PRs. No protected default branch rewrite, force-push, or required-check bypass occurred.
+
+## Retail source qualification — canonical Dryad API re-check
+
+The bounded, anonymous inspection workflow was run repeatedly for DOI `10.5061/dryad.dr7sqv9x7`:
+
+- Workflow #49139234430 and repeat #49139929650 both completed successfully as inspection jobs.
+- The canonical anonymous Dryad dataset metadata endpoint returned HTTP 404. Metadata-only artifact #16687280316 records the stop result.
+- No dataset version, file inventory, dataset licence, README, row-level schema, or raw data was retrieved. No credentials or reviewer-share URL was used.
+- This is not proof that the dataset does not exist; it means its canonical public API record was not retrievable in the bounded run. Issue #120 records the result and remains open pending a publisher-confirmed public DOI/version or another authorized public metadata route.
+
+Do not infer the Dryad data-file licence from the article's CC BY 4.0 licence, and do not mark the candidate accepted or advance it into empirical replication without the exact package, rights, privacy and schema evidence.
+
+## Remaining roadmap gates — post PR #346
+
+- **Issue #31 — performance calibration:** the compatible three-repeat Parquet follow-up remains recorded and checksummed. A genuinely independent maintainer review is still outstanding. Keep regression enforcement disabled until that review is recorded; do not widen tolerance or treat the original in-sample outlier as erased.
+- **Issue #120 — independent retail source:** the Avlijas/Dryad article remains a potential store-level stock-out/outcome source only. Canonical package metadata returned 404 in the anonymous API re-check; exact files, README, dataset licence and row-level schema are unavailable. Full PO/physical-receipt/realized-lead-time evidence remains absent.
+- **Issue #75 — retail calibration:** remain NO-GO for global correction. Advance only after rights-cleared row-level independent evidence satisfies frozen chronological windows, cohort minima and the outcome protocol. Keep daily marginal coverage, cumulative lead-time demand, and inventory/service outcomes separate.
+- **Issue #73 — live ERPNext validation:** optional and non-blocking. Proceed only after explicit owner confirmation of a disposable synthetic-only site, dedicated read-only credential via protected secret handling, independently generated five-resource manifest, and owner-supervised quiet window.
+
+The current actionable work remains external evidence/review qualification and cleanup of the one stale superseded branch, not unmerged application-code work. No synthetic, sales-only, assumed-lead-time or inaccessible-source evidence may be promoted to observed full-chain retail validation.
