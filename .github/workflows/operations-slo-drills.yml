@@ -482,7 +482,7 @@ jobs:
           import os
           from pathlib import Path
 
-          from demand_forecast_kit.artifacts import ArtifactStore
+          from demand_forecast_kit.artifacts import FileArtifactStore
 
           root = Path("/tmp/disk-full")
           filler = root / "filler.bin"
@@ -490,7 +490,7 @@ jobs:
               stream.write(b"x" * (14 * 1024 * 1024))
               stream.flush()
               os.fsync(stream.fileno())
-          store = ArtifactStore(root / "artifacts")
+          store = FileArtifactStore(root / "artifacts")
           payload = b"recovery-payload-" * 200_000
           try:
               store.put(payload)
