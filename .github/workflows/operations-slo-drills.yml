@@ -125,7 +125,6 @@ jobs:
       - name: Run bounded HTTP load and host telemetry together
         env:
           PROFILE: ${{ inputs.profile }}
-          DEMAND_FORECAST_API_TOKEN: ${{ env.DEMAND_FORECAST_API_TOKEN }}
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -170,8 +169,6 @@ jobs:
           exit 1
 
       - name: Verify worker outage detection and restart recovery
-        env:
-          DEMAND_FORECAST_API_TOKEN: ${{ env.DEMAND_FORECAST_API_TOKEN }}
         shell: bash
         run: |
           set -Eeuo pipefail
