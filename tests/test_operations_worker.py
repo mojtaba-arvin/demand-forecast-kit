@@ -730,7 +730,7 @@ def test_worker_recovers_crashed_scheduled_job_without_duplicate_run(tmp_path, m
     service = RunService(tmp_path / "state")
     store = OperationalStore(service.state_dir / "operations.sqlite")
     store.create_warehouse("tenant-a", "WH-1", "Main", "main")
-    start = datetime(2026, 1, 1, tzinfo=UTC)
+    start = datetime.now(UTC) - timedelta(days=21)
     for index in range(21):
         store.record_demand(
             "tenant-a",
