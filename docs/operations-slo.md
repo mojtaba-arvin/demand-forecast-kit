@@ -152,7 +152,7 @@ threshold, verifies outage detection, resumes the worker, and verifies its
 heartbeat recovers. Machine-readable reports, runner/image provenance and
 bounded Compose diagnostics are retained as a 14-day Actions artifact.
 
-Dispatch the workflow from the Actions tab with profile `smoke` or `steady`.
+Dispatch the workflow from the Actions tab with profile `smoke` or `steady`. Gateway GH-001 dispatch injects a reserved `request_id`; the run provenance and artifact name retain that correlation ID.
 The workflow has no production credentials, uses only disposable local state,
 and destroys its Compose services and volumes at the end. Candidate SLOs remain
 unenforced; this workflow is measurement evidence, not a capacity claim.
