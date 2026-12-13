@@ -105,7 +105,7 @@ jobs:
                   observed_at=observed_at,
                   source="github-actions-operations-drill",
               )
-          fingerprint = hashlib.sha256("\\n".join(identifiers).encode()).hexdigest()
+          fingerprint = hashlib.sha256("\n".join(identifiers).encode()).hexdigest()
           manifest = {
               "schema_version": 1,
               "tenant_count": 1,
@@ -117,7 +117,7 @@ jobs:
               "fixture_only": True,
           }
           Path("/var/lib/demand-forecast-kit/operations-drill-seed.json").write_text(
-              json.dumps(manifest, indent=2, sort_keys=True) + "\\n", encoding="utf-8"
+              json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
           )
           PY
           cp state/operations-drill-seed.json artifacts/operations-drill/series-fixture.json
