@@ -11,6 +11,7 @@ from typing import Any
 from urllib.parse import quote, urljoin
 
 import requests
+
 DOI = "10.5061/dryad.dr7sqv9x7"
 BASE = "https://datadryad.org/api/v2"
 USER_AGENT = "demand-forecast-kit/1.0 (bounded public Dryad qualification)"
