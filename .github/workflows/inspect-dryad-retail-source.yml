@@ -1,13 +1,21 @@
 name: Inspect public Dryad retail source
+run-name: Dryad public source qualification / ${{ inputs.gateway_request_id || github.run_number }}
 
 on:
   push:
     branches:
       - feat/issue-120-dryad-metadata-inspection
+      - feat/issue-120-dryad-search-fallback
     paths:
       - ".github/workflows/inspect-dryad-retail-source.yml"
       - "scripts/inspect_dryad_retail_source.py"
+      - "tests/test_dryad_source_inspection.py"
   workflow_dispatch:
+    inputs:
+      gateway_request_id:
+        description: Correlation ID injected by the protected Gateway
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -32,6 +40,9 @@ jobs:
 
       - name: Install metadata inspection dependency
         run: python -m pip install requests
+
+      - name: Test exact-DOI lookup and public-search fallback
+        run: python -m unittest discover -s tests -p 'test_dryad_source_inspection.py' -v
 
       - name: Inspect public Dryad DOI metadata
         run: python scripts/inspect_dryad_retail_source.py --output artifacts/dryad-qualification.json

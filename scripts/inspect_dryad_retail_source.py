@@ -13,6 +13,14 @@ from urllib.parse import quote, urljoin
 import requests
 
 DOI = "10.5061/dryad.dr7sqv9x7"
+DATASET_TITLE = " ".join(
+    (
+        "Measuring the Effects of Automatic Replenishment on Product Availability",
+        "in Retail Stores",
+    )
+)
+DATASET_AUTHOR = "Avlijas"
+ARTICLE_DOI = "10.3390/su13031391"
 BASE = "https://datadryad.org/api/v2"
 USER_AGENT = "demand-forecast-kit/1.0 (bounded public Dryad qualification)"
 
@@ -25,6 +33,137 @@ def get_json(session: requests.Session, url: str) -> tuple[dict[str, Any], int]:
     if not isinstance(value, dict):
         raise ValueError(f"Expected JSON object from {url}")
     return value, status
+
+
+def identifier_matches(value: Any, doi: str) -> bool:
+    """Match a Dryad search result only when its canonical identifier is exact."""
+    identifier = str(value or "").strip()
+    if identifier.casefold().startswith("doi:"):
+        identifier = identifier[4:]
+    return identifier.casefold() == doi.casefold()
+
+
+def resolve_public_dataset(
+    session: requests.Session, doi: str
+) -> tuple[dict[str, Any] | None, dict[str, Any]]:
+    """Try the canonical DOI endpoint, then Dryad's anonymous DOI search filter."""
+    encoded = quote(f"doi:{doi}", safe="")
+    dataset_url = f"{BASE}/datasets/{encoded}"
+    lookup: dict[str, Any] = {
+        "direct_api_url": dataset_url,
+        "lookup_method": "direct",
+    }
+
+    try:
+        dataset, status = get_json(session, dataset_url)
+        lookup["direct_api_status"] = status
+        return dataset, lookup
+    except requests.HTTPError as error:
+        status = error.response.status_code if error.response is not None else None
+        lookup["direct_api_status"] = status
+        if status != 404:
+            lookup["stop_reason"] = "direct DOI metadata request failed"
+            return None, lookup
+
+    # Dryad's public Search API accepts the doi filter. Keep the query exact:
+    # never promote a title/author-only or fuzzy match to the requested DOI.
+    search_url = f"{BASE}/search?doi={quote(doi, safe='')}&per_page=10"
+    lookup["search_api_url"] = search_url
+    lookup["lookup_method"] = "public_doi_search"
+
+    try:
+        search, status = get_json(session, search_url)
+    except requests.HTTPError as error:
+        status = error.response.status_code if error.response is not None else None
+        lookup["search_api_status"] = status
+        lookup["stop_reason"] = "public DOI search request failed"
+        return None, lookup
+
+    lookup["search_api_status"] = status
+    embedded = search.get("_embedded")
+    candidates = embedded.get("stash:datasets", []) if isinstance(embedded, dict) else []
+    if not isinstance(candidates, list):
+        candidates = []
+
+    exact = [
+        item
+        for item in candidates
+        if isinstance(item, dict) and identifier_matches(item.get("identifier"), doi)
+    ]
+    lookup["search_result_count"] = len(candidates)
+    lookup["exact_doi_match_count"] = len(exact)
+
+    if len(exact) == 1:
+        return exact[0], lookup
+    if len(exact) > 1:
+        lookup["stop_reason"] = "public DOI search returned multiple exact matches"
+    else:
+        lookup["stop_reason"] = "DOI not found in public search results"
+    return None, lookup
+
+
+def discover_related_datasets(
+    session: requests.Session, title: str, author: str, article_doi: str
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Find possible alternate records without treating them as the requested DOI."""
+    searches = {
+        "exact_title_and_author": (
+            f"{BASE}/search?q={quote(chr(34) + title + chr(34), safe='')}"
+            f"&author={quote(author, safe='')}&per_page=10"
+        ),
+        "author_only": f"{BASE}/search?author={quote(author, safe='')}&per_page=10",
+        "related_article_doi": (
+            f"{BASE}/search?relatedId={quote(article_doi, safe='')}&per_page=10"
+        ),
+        "related_work_identifier": (
+            f"{BASE}/search?relatedWorkIdentifier={quote(article_doi, safe='')}"
+            "&relatedWorkRelationship=article&per_page=10"
+        ),
+    }
+    by_identifier: dict[str, dict[str, Any]] = {}
+    evidence: dict[str, Any] = {}
+
+    for search_name, url in searches.items():
+        try:
+            search, status = get_json(session, url)
+        except requests.HTTPError as error:
+            status = error.response.status_code if error.response is not None else None
+            evidence[search_name] = {
+                "url": url,
+                "status": status,
+                "error": "related search request failed",
+            }
+            continue
+
+        embedded = search.get("_embedded")
+        results = embedded.get("stash:datasets", []) if isinstance(embedded, dict) else []
+        if not isinstance(results, list):
+            results = []
+        evidence[search_name] = {
+            "url": url,
+            "status": status,
+            "result_count": len(results),
+        }
+        for item in results:
+            if not isinstance(item, dict):
+                continue
+            candidate = {
+                key: item.get(key)
+                for key in (
+                    "identifier",
+                    "title",
+                    "publicationDate",
+                    "license",
+                    "curationStatus",
+                    "versionNumber",
+                )
+                if item.get(key) is not None
+            }
+            identity = str(candidate.get("identifier") or candidate.get("title") or "")
+            if identity:
+                by_identifier[identity] = candidate
+
+    return list(by_identifier.values()), evidence
 
 
 def nested_items(value: Any) -> list[dict[str, Any]]:
@@ -47,6 +186,11 @@ def nested_items(value: Any) -> list[dict[str, Any]]:
     return list(unique.values())
 
 
+def write_report(path: Path, report: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(report, indent=2, default=str) + "\n", encoding="utf-8")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=Path("artifacts/dryad-qualification.json"))
@@ -61,6 +205,7 @@ def main() -> None:
         "dataset_url": f"https://datadryad.org/dataset/doi:{DOI}",
         "api_url": dataset_url,
         "status": "unqualified",
+        "lookup": {},
         "files": [],
         "tables": [],
         "limits": {
@@ -69,13 +214,26 @@ def main() -> None:
         },
     }
 
-    try:
-        dataset, _ = get_json(session, dataset_url)
-    except requests.HTTPError as error:
-        status = error.response.status_code if error.response is not None else None
-        report.update({"api_status": status, "stop_reason": "dataset metadata unavailable"})
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    dataset, lookup = resolve_public_dataset(session, DOI)
+    report["lookup"] = lookup
+    report["api_status"] = lookup.get("direct_api_status")
+    if dataset is None:
+        candidates, related_search = discover_related_datasets(
+            session, DATASET_TITLE, DATASET_AUTHOR, ARTICLE_DOI
+        )
+        report["related_title_author_search"] = related_search
+        report["related_candidates"] = candidates
+        if candidates:
+            report["stop_reason"] = (
+                "exact DOI unavailable; related title/author candidates require "
+                "independent identity verification"
+            )
+        else:
+            report["stop_reason"] = (
+                "DOI not found by direct lookup or exact DOI search; "
+                "no related title/author record was found"
+            )
+        write_report(args.output, report)
         print(json.dumps(report, indent=2))
         return
 
@@ -110,7 +268,7 @@ def main() -> None:
         None,
     )
     if not version_href:
-        versions_url = f"{dataset_url}/versions"
+        versions_url = f"{BASE}/datasets/{encoded}/versions"
         try:
             versions, _ = get_json(session, versions_url)
             candidates = nested_items(versions)
@@ -182,8 +340,7 @@ def main() -> None:
             "download URL was established by the metadata response"
         )
 
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(report, indent=2, default=str) + "\n", encoding="utf-8")
+    write_report(args.output, report)
     print(
         json.dumps(
             {
@@ -191,6 +348,7 @@ def main() -> None:
                 "title": (report.get("dataset") or {}).get("title"),
                 "license": (report.get("dataset") or {}).get("license"),
                 "version": (report.get("dataset") or {}).get("versionNumber"),
+                "lookup": report["lookup"],
                 "file_count": len(report["files"]),
                 "files": report["files"],
                 "stop_reason": report.get("stop_reason"),
