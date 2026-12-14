@@ -111,6 +111,10 @@ def discover_related_datasets(
         "related_article_doi": (
             f"{BASE}/search?relatedId={quote(article_doi, safe='')}&per_page=10"
         ),
+        "related_work_identifier": (
+            f"{BASE}/search?relatedWorkIdentifier={quote(article_doi, safe='')}"
+            "&relatedWorkRelationship=article&per_page=10"
+        ),
     }
     by_identifier: dict[str, dict[str, Any]] = {}
     evidence: dict[str, Any] = {}
