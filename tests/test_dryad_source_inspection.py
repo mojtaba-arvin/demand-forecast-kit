@@ -12,8 +12,8 @@ import requests
 from scripts.inspect_dryad_retail_source import (
     BASE,
     discover_related_datasets,
-    resolve_public_dataset,
     identifier_matches,
+    resolve_public_dataset,
 )
 
 
