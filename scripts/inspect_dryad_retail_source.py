@@ -13,6 +13,8 @@ from urllib.parse import quote, urljoin
 import requests
 
 DOI = "10.5061/dryad.dr7sqv9x7"
+DATASET_TITLE = "Measuring the Effects of Automatic Replenishment on Product Availability in Retail Stores"
+DATASET_AUTHOR = "Avlijas"
 BASE = "https://datadryad.org/api/v2"
 USER_AGENT = "demand-forecast-kit/1.0 (bounded public Dryad qualification)"
 
@@ -94,6 +96,46 @@ def resolve_public_dataset(
     return None, lookup
 
 
+
+def discover_related_datasets(
+    session: requests.Session, title: str, author: str
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Find possible alternate records without treating them as the requested DOI."""
+    url = (
+        f"{BASE}/search?q={quote(chr(34) + title + chr(34), safe='')}"
+        f"&author={quote(author, safe='')}&per_page=10"
+    )
+    try:
+        search, status = get_json(session, url)
+    except requests.HTTPError as error:
+        status = error.response.status_code if error.response is not None else None
+        return [], {"url": url, "status": status, "error": "related search request failed"}
+
+    embedded = search.get("_embedded")
+    results = embedded.get("stash:datasets", []) if isinstance(embedded, dict) else []
+    if not isinstance(results, list):
+        results = []
+    candidates = []
+    for item in results:
+        if not isinstance(item, dict):
+            continue
+        candidates.append(
+            {
+                key: item.get(key)
+                for key in (
+                    "identifier",
+                    "title",
+                    "publicationDate",
+                    "license",
+                    "curationStatus",
+                    "versionNumber",
+                )
+                if item.get(key) is not None
+            }
+        )
+    return candidates, {"url": url, "status": status, "result_count": len(candidates)}
+
+
 def nested_items(value: Any) -> list[dict[str, Any]]:
     """Extract file-like records from HAL and list-style Dryad responses."""
     found: list[dict[str, Any]] = []
@@ -146,7 +188,21 @@ def main() -> None:
     report["lookup"] = lookup
     report["api_status"] = lookup.get("direct_api_status")
     if dataset is None:
-        report["stop_reason"] = lookup.get("stop_reason", "public dataset metadata unavailable")
+        candidates, related_search = discover_related_datasets(
+            session, DATASET_TITLE, DATASET_AUTHOR
+        )
+        report["related_title_author_search"] = related_search
+        report["related_candidates"] = candidates
+        if candidates:
+            report["stop_reason"] = (
+                "exact DOI unavailable; related title/author candidates require "
+                "independent identity verification"
+            )
+        else:
+            report["stop_reason"] = (
+                "DOI not found by direct lookup or exact DOI search; "
+                "no related title/author record was found"
+            )
         write_report(args.output, report)
         print(json.dumps(report, indent=2))
         return
