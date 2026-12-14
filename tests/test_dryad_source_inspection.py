@@ -8,7 +8,6 @@ import unittest
 from urllib.parse import quote
 
 import requests
-
 import scripts.inspect_dryad_retail_source as dryad
 
 
@@ -66,7 +65,8 @@ class DryadPublicLookupTests(unittest.TestCase):
         self.assertEqual(lookup["exact_doi_match_count"], 1)
         self.assertIn(f"doi={quote(DOI, safe='')}", session.urls[1])
         self.assertIn("per_page=10", session.urls[1])
-        self.assertEqual(session.urls[0], f"{dryad.BASE}/datasets/{quote(f'doi:{DOI}', safe='')}")
+        expected_dataset_url = f"{dryad.BASE}/datasets/{quote(f'doi:{DOI}', safe='')}"
+        self.assertEqual(session.urls[0], expected_dataset_url)
 
     def test_search_does_not_accept_a_similar_but_different_doi(self) -> None:
         other = {"identifier": "doi:10.5061/dryad.dr7sqvbcd", "title": "Different dataset"}
