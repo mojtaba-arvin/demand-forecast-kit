@@ -93,7 +93,12 @@ class DryadPublicLookupTests(unittest.TestCase):
         empty = {"_embedded": {"stash:datasets": []}}
         related = {"_embedded": {"stash:datasets": [candidate]}}
         session = FakeSession(
-            [FakeResponse(200, empty), FakeResponse(200, empty), FakeResponse(200, related)]
+            [
+                FakeResponse(200, empty),
+                FakeResponse(200, empty),
+                FakeResponse(200, empty),
+                FakeResponse(200, related),
+            ]
         )
 
         candidates, lookup = discover_related_datasets(
@@ -106,11 +111,14 @@ class DryadPublicLookupTests(unittest.TestCase):
         self.assertEqual(candidates[0]["identifier"], candidate["identifier"])
         self.assertEqual(lookup["exact_title_and_author"]["result_count"], 0)
         self.assertEqual(lookup["author_only"]["result_count"], 0)
-        self.assertEqual(lookup["related_article_doi"]["result_count"], 1)
+        self.assertEqual(lookup["related_article_doi"]["result_count"], 0)
+        self.assertEqual(lookup["related_work_identifier"]["result_count"], 1)
         self.assertFalse(identifier_matches(candidates[0]["identifier"], DOI))
         self.assertIn("q=", session.urls[0])
         self.assertIn("author=Avlijas", session.urls[0])
         self.assertIn("relatedId=10.3390%2Fsu13031391", session.urls[2])
+        self.assertIn("relatedWorkIdentifier=10.3390%2Fsu13031391", session.urls[3])
+        self.assertIn("relatedWorkRelationship=article", session.urls[3])
 
 
 if __name__ == "__main__":
