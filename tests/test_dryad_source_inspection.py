@@ -9,7 +9,12 @@ from urllib.parse import quote
 
 import requests
 
-from scripts.inspect_dryad_retail_source import BASE, resolve_public_dataset
+from scripts.inspect_dryad_retail_source import (
+    BASE,
+    discover_related_datasets,
+    resolve_public_dataset,
+    identifier_matches,
+)
 
 
 DOI = "10.5061/dryad.dr7sqv9x7"
@@ -78,6 +83,27 @@ class DryadPublicLookupTests(unittest.TestCase):
         self.assertIsNone(result)
         self.assertEqual(lookup["exact_doi_match_count"], 0)
         self.assertEqual(lookup["stop_reason"], "DOI not found in public search results")
+
+    def test_related_title_author_candidates_are_reported_not_promoted(self) -> None:
+        candidate = {
+            "identifier": "doi:10.5061/dryad.other123",
+            "title": "Related retail dataset",
+            "license": "CC0-1.0",
+        }
+        search = {"_embedded": {"stash:datasets": [candidate]}}
+        session = FakeSession([FakeResponse(200, search)])
+
+        candidates, lookup = discover_related_datasets(
+            session,
+            "Measuring the Effects of Automatic Replenishment on Product Availability in Retail Stores",
+            "Avlijas",
+        )
+
+        self.assertEqual(candidates[0]["identifier"], candidate["identifier"])
+        self.assertEqual(lookup["result_count"], 1)
+        self.assertFalse(identifier_matches(candidates[0]["identifier"], DOI))
+        self.assertIn("q=", session.urls[0])
+        self.assertIn("author=Avlijas", session.urls[0])
 
 
 if __name__ == "__main__":
