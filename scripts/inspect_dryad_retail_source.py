@@ -13,7 +13,10 @@ from urllib.parse import quote, urljoin
 import requests
 
 DOI = "10.5061/dryad.dr7sqv9x7"
-DATASET_TITLE = "Measuring the Effects of Automatic Replenishment on Product Availability in Retail Stores"
+DATASET_TITLE = (
+    "Measuring the Effects of Automatic Replenishment on Product Availability in Retail "
+    "Stores"
+)
 DATASET_AUTHOR = "Avlijas"
 ARTICLE_DOI = "10.3390/su13031391"
 BASE = "https://datadryad.org/api/v2"
