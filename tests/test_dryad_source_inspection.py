@@ -9,12 +9,7 @@ from urllib.parse import quote
 
 import requests
 
-from scripts.inspect_dryad_retail_source import (
-    BASE,
-    discover_related_datasets,
-    identifier_matches,
-    resolve_public_dataset,
-)
+import scripts.inspect_dryad_retail_source as dryad
 
 
 DOI = "10.5061/dryad.dr7sqv9x7"
@@ -50,7 +45,7 @@ class DryadPublicLookupTests(unittest.TestCase):
         dataset = {"identifier": f"doi:{DOI}", "title": "Verified dataset"}
         session = FakeSession([FakeResponse(200, dataset)])
 
-        result, lookup = resolve_public_dataset(session, DOI)
+        result, lookup = dryad.resolve_public_dataset(session, DOI)
 
         self.assertEqual(result, dataset)
         self.assertEqual(lookup["lookup_method"], "direct")
@@ -62,7 +57,7 @@ class DryadPublicLookupTests(unittest.TestCase):
         search = {"_embedded": {"stash:datasets": [dataset]}}
         session = FakeSession([FakeResponse(404, {}), FakeResponse(200, search)])
 
-        result, lookup = resolve_public_dataset(session, DOI)
+        result, lookup = dryad.resolve_public_dataset(session, DOI)
 
         self.assertEqual(result, dataset)
         self.assertEqual(lookup["lookup_method"], "public_doi_search")
@@ -71,14 +66,14 @@ class DryadPublicLookupTests(unittest.TestCase):
         self.assertEqual(lookup["exact_doi_match_count"], 1)
         self.assertIn(f"doi={quote(DOI, safe='')}", session.urls[1])
         self.assertIn("per_page=10", session.urls[1])
-        self.assertEqual(session.urls[0], f"{BASE}/datasets/{quote(f'doi:{DOI}', safe='')}")
+        self.assertEqual(session.urls[0], f"{dryad.BASE}/datasets/{quote(f'doi:{DOI}', safe='')}")
 
     def test_search_does_not_accept_a_similar_but_different_doi(self) -> None:
         other = {"identifier": "doi:10.5061/dryad.dr7sqvbcd", "title": "Different dataset"}
         search = {"_embedded": {"stash:datasets": [other]}}
         session = FakeSession([FakeResponse(404, {}), FakeResponse(200, search)])
 
-        result, lookup = resolve_public_dataset(session, DOI)
+        result, lookup = dryad.resolve_public_dataset(session, DOI)
 
         self.assertIsNone(result)
         self.assertEqual(lookup["exact_doi_match_count"], 0)
@@ -101,9 +96,9 @@ class DryadPublicLookupTests(unittest.TestCase):
             ]
         )
 
-        candidates, lookup = discover_related_datasets(
+        candidates, lookup = dryad.discover_related_datasets(
             session,
-            "Measuring the Effects of Automatic Replenishment on Product Availability in Retail Stores",
+            dryad.DATASET_TITLE,
             "Avlijas",
             "10.3390/su13031391",
         )
@@ -113,7 +108,7 @@ class DryadPublicLookupTests(unittest.TestCase):
         self.assertEqual(lookup["author_only"]["result_count"], 0)
         self.assertEqual(lookup["related_article_doi"]["result_count"], 0)
         self.assertEqual(lookup["related_work_identifier"]["result_count"], 1)
-        self.assertFalse(identifier_matches(candidates[0]["identifier"], DOI))
+        self.assertFalse(dryad.identifier_matches(candidates[0]["identifier"], DOI))
         self.assertIn("q=", session.urls[0])
         self.assertIn("author=Avlijas", session.urls[0])
         self.assertIn("relatedId=10.3390%2Fsu13031391", session.urls[2])
