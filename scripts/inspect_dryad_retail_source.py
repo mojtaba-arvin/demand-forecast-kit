@@ -97,7 +97,6 @@ def resolve_public_dataset(
     return None, lookup
 
 
-
 def discover_related_datasets(
     session: requests.Session, title: str, author: str, article_doi: str
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
@@ -298,9 +297,7 @@ def main() -> None:
                 if version_id is not None:
                     files_url = f"/api/v2/versions/{version_id}/files"
             if files_url:
-                file_listing, _ = get_json(
-                    session, urljoin("https://datadryad.org", files_url)
-                )
+                file_listing, _ = get_json(session, urljoin("https://datadryad.org", files_url))
                 for item in nested_items(file_listing):
                     report["files"].append(
                         {
