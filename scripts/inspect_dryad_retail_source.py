@@ -15,6 +15,7 @@ import requests
 DOI = "10.5061/dryad.dr7sqv9x7"
 DATASET_TITLE = "Measuring the Effects of Automatic Replenishment on Product Availability in Retail Stores"
 DATASET_AUTHOR = "Avlijas"
+ARTICLE_DOI = "10.3390/su13031391"
 BASE = "https://datadryad.org/api/v2"
 USER_AGENT = "demand-forecast-kit/1.0 (bounded public Dryad qualification)"
 
@@ -98,29 +99,47 @@ def resolve_public_dataset(
 
 
 def discover_related_datasets(
-    session: requests.Session, title: str, author: str
+    session: requests.Session, title: str, author: str, article_doi: str
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Find possible alternate records without treating them as the requested DOI."""
-    url = (
-        f"{BASE}/search?q={quote(chr(34) + title + chr(34), safe='')}"
-        f"&author={quote(author, safe='')}&per_page=10"
-    )
-    try:
-        search, status = get_json(session, url)
-    except requests.HTTPError as error:
-        status = error.response.status_code if error.response is not None else None
-        return [], {"url": url, "status": status, "error": "related search request failed"}
+    searches = {
+        "exact_title_and_author": (
+            f"{BASE}/search?q={quote(chr(34) + title + chr(34), safe='')}"
+            f"&author={quote(author, safe='')}&per_page=10"
+        ),
+        "author_only": f"{BASE}/search?author={quote(author, safe='')}&per_page=10",
+        "related_article_doi": (
+            f"{BASE}/search?relatedId={quote(article_doi, safe='')}&per_page=10"
+        ),
+    }
+    by_identifier: dict[str, dict[str, Any]] = {}
+    evidence: dict[str, Any] = {}
 
-    embedded = search.get("_embedded")
-    results = embedded.get("stash:datasets", []) if isinstance(embedded, dict) else []
-    if not isinstance(results, list):
-        results = []
-    candidates = []
-    for item in results:
-        if not isinstance(item, dict):
+    for search_name, url in searches.items():
+        try:
+            search, status = get_json(session, url)
+        except requests.HTTPError as error:
+            status = error.response.status_code if error.response is not None else None
+            evidence[search_name] = {
+                "url": url,
+                "status": status,
+                "error": "related search request failed",
+            }
             continue
-        candidates.append(
-            {
+
+        embedded = search.get("_embedded")
+        results = embedded.get("stash:datasets", []) if isinstance(embedded, dict) else []
+        if not isinstance(results, list):
+            results = []
+        evidence[search_name] = {
+            "url": url,
+            "status": status,
+            "result_count": len(results),
+        }
+        for item in results:
+            if not isinstance(item, dict):
+                continue
+            candidate = {
                 key: item.get(key)
                 for key in (
                     "identifier",
@@ -132,8 +151,11 @@ def discover_related_datasets(
                 )
                 if item.get(key) is not None
             }
-        )
-    return candidates, {"url": url, "status": status, "result_count": len(candidates)}
+            identity = str(candidate.get("identifier") or candidate.get("title") or "")
+            if identity:
+                by_identifier[identity] = candidate
+
+    return list(by_identifier.values()), evidence
 
 
 def nested_items(value: Any) -> list[dict[str, Any]]:
@@ -189,7 +211,7 @@ def main() -> None:
     report["api_status"] = lookup.get("direct_api_status")
     if dataset is None:
         candidates, related_search = discover_related_datasets(
-            session, DATASET_TITLE, DATASET_AUTHOR
+            session, DATASET_TITLE, DATASET_AUTHOR, ARTICLE_DOI
         )
         report["related_title_author_search"] = related_search
         report["related_candidates"] = candidates
