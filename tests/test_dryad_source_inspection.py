@@ -8,6 +8,7 @@ import unittest
 from urllib.parse import quote
 
 import requests
+
 import scripts.inspect_dryad_retail_source as dryad
 
 
