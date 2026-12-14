@@ -90,20 +90,27 @@ class DryadPublicLookupTests(unittest.TestCase):
             "title": "Related retail dataset",
             "license": "CC0-1.0",
         }
-        search = {"_embedded": {"stash:datasets": [candidate]}}
-        session = FakeSession([FakeResponse(200, search)])
+        empty = {"_embedded": {"stash:datasets": []}}
+        related = {"_embedded": {"stash:datasets": [candidate]}}
+        session = FakeSession(
+            [FakeResponse(200, empty), FakeResponse(200, empty), FakeResponse(200, related)]
+        )
 
         candidates, lookup = discover_related_datasets(
             session,
             "Measuring the Effects of Automatic Replenishment on Product Availability in Retail Stores",
             "Avlijas",
+            "10.3390/su13031391",
         )
 
         self.assertEqual(candidates[0]["identifier"], candidate["identifier"])
-        self.assertEqual(lookup["result_count"], 1)
+        self.assertEqual(lookup["exact_title_and_author"]["result_count"], 0)
+        self.assertEqual(lookup["author_only"]["result_count"], 0)
+        self.assertEqual(lookup["related_article_doi"]["result_count"], 1)
         self.assertFalse(identifier_matches(candidates[0]["identifier"], DOI))
         self.assertIn("q=", session.urls[0])
         self.assertIn("author=Avlijas", session.urls[0])
+        self.assertIn("relatedId=10.3390%2Fsu13031391", session.urls[2])
 
 
 if __name__ == "__main__":
