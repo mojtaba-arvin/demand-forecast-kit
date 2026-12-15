@@ -30,12 +30,20 @@ from demand_forecast_kit.models.statistical import (
     TSBAdapter,
 )
 from demand_forecast_kit.retail_benchmark import sha256_file
-from evals.cold_start_cohorts import COHORTS, build_cold_start_panel
-from evals.run_mlforecast_panel_comparison import (
-    _build_paired_comparisons,
-    _run_global_mlforecast,
-    _summarize_backtest,
-)
+try:
+    from .cold_start_cohorts import COHORTS, build_cold_start_panel
+    from .run_mlforecast_panel_comparison import (
+        _build_paired_comparisons,
+        _run_global_mlforecast,
+        _summarize_backtest,
+    )
+except ImportError:
+    from cold_start_cohorts import COHORTS, build_cold_start_panel
+    from run_mlforecast_panel_comparison import (
+        _build_paired_comparisons,
+        _run_global_mlforecast,
+        _summarize_backtest,
+    )
 
 HORIZON_DAYS = 7
 ORIGIN_STEP_DAYS = 90
