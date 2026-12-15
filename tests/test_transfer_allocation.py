@@ -121,6 +121,7 @@ def inventory(
     *,
     lot_id: str | None = None,
     expires_at: str | None = None,
+    handling_class: str = "ambient",
 ) -> WarehouseInventory:
     return WarehouseInventory(
         warehouse_id=warehouse,
@@ -130,6 +131,7 @@ def inventory(
         available_units=units,
         protection_floor_units=protection,
         expires_at=expires_at,
+        handling_class=handling_class,
     )
 
 
@@ -856,3 +858,34 @@ def test_inventory_expiry_requires_timezone_aware_timestamp() -> None:
             (WarehouseDemand("B", "sku-1", 5),),
             planning_timestamp="2026-01-01T00:00:00Z",
         )
+
+
+def test_handling_class_mismatch_makes_lane_ineligible() -> None:
+    plan = allocate_greedy_interwarehouse_transfers(
+        (inventory("A", 5, handling_class="chilled"),),
+        (_lane("A", "B", 1, 5, 1, handling_class="ambient"),),
+        (WarehouseDemand("B", "sku-1", 5, handling_class="ambient"),),
+        planning_timestamp="2026-01-01T00:00:00Z",
+    )
+
+    assert plan.total_transferred_units == 0
+    assert plan.total_unmet_units == 5
+
+
+def test_service_priority_weights_unmet_demand_before_equal_cost_destinations() -> None:
+    pytest.importorskip("ortools")
+    plan = allocate_interwarehouse_transfers(
+        (inventory("A", 5),),
+        (
+            _lane("A", "B", 1, 5, 1, lane_id="lane-priority-b"),
+            _lane("A", "C", 1, 5, 1, lane_id="lane-priority-c"),
+        ),
+        (
+            WarehouseDemand("B", "sku-1", 5, priority=10),
+            WarehouseDemand("C", "sku-1", 5, priority=0),
+        ),
+        planning_timestamp="2026-01-01T00:00:00Z",
+    )
+
+    assert {row.destination_warehouse_id for row in plan.allocations} == {"B"}
+    assert plan.unmet_by_warehouse == {"C": 5}
