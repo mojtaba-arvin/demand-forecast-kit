@@ -214,7 +214,7 @@ def _run_global_mlforecast(
                     force_col_wise=True,
                 )
             },
-            freq="D",
+            freq="1d",
             lags=[1, 7, 14, 28],
             date_features=["dayofweek"],
             num_threads=1,
