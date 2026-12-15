@@ -1,5 +1,7 @@
 # Safety-stock and Stockpyl comparison
 
+See the [research comparison protocol](research/stockpyl-safety-stock-comparison.md) for the parameter grid, metric definitions, and evidence boundaries.
+
 ## Decision question
 
 The current `reorder_point` selects a cumulative lead-time demand quantile for a declared service target. `safety_stock` reports the non-negative buffer above expected cumulative lead-time demand. Stockpyl's `r_q_optimal_r_for_q` instead chooses a cost-optimal reorder point for a fixed order quantity Q; `r_q_cost` evaluates expected cost per unit time.
