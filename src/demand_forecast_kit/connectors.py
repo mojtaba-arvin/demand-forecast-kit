@@ -73,9 +73,7 @@ EVENT_REQUIRED_FIELDS: dict[EventType, frozenset[str]] = {
             "destination",
         }
     ),
-    EventType.SHIPMENT_ESTIMATED_ARRIVAL_UPDATED: frozenset(
-        {"shipment_id", "estimated_arrival"}
-    ),
+    EventType.SHIPMENT_ESTIMATED_ARRIVAL_UPDATED: frozenset({"shipment_id", "estimated_arrival"}),
     EventType.GOODS_RECEIPT_RECORDED: frozenset(
         {
             "receipt_record_id",
@@ -384,9 +382,7 @@ class CanonicalEventEnvelope:
         if not isinstance(self.payload, Mapping):
             raise ValueError("payload must be a JSON object")
         try:
-            copied = json.loads(
-                json.dumps(dict(self.payload), sort_keys=True, allow_nan=False)
-            )
+            copied = json.loads(json.dumps(dict(self.payload), sort_keys=True, allow_nan=False))
         except (TypeError, ValueError) as exc:
             raise ValueError("payload must contain finite JSON-compatible values") from exc
         if not isinstance(copied, dict):
@@ -420,9 +416,7 @@ class CanonicalEventEnvelope:
         for field in EVENT_NONNEGATIVE_QUANTITY_FIELDS.get(event_type, ()):
             quantity = copied[field]
             if isinstance(quantity, bool) or not isinstance(quantity, (int, float)):
-                raise ValueError(
-                    f"{event_type.value} payload field {field} must be numeric"
-                )
+                raise ValueError(f"{event_type.value} payload field {field} must be numeric")
             if not isfinite(float(quantity)) or float(quantity) < 0:
                 raise ValueError(
                     f"{event_type.value} payload field {field} must be finite and non-negative"
@@ -475,9 +469,7 @@ class CanonicalEventEnvelope:
         try:
             canonical_event_type = EventType(event_type)
         except ValueError as exc:
-            raise ValueError(
-                f"{event_type!r} is not part of canonical schema 1.0.0"
-            ) from exc
+            raise ValueError(f"{event_type!r} is not part of canonical schema 1.0.0") from exc
         key = build_idempotency_key(
             tenant_id=tenant_id,
             provider=provider,
