@@ -290,8 +290,10 @@ def allocate_interwarehouse_transfers(
     """
     if not inventory or not demands:
         raise ValueError("inventory and destination demands are required")
-    if not planning_timestamp.strip():
+    if type(planning_timestamp) is not str or not planning_timestamp.strip():
         raise ValueError("planning_timestamp must be non-blank")
+    if type(inbound_shipments) is not tuple:
+        raise ValueError("inbound_shipments must be an immutable tuple")
     sku_ids = {row.sku_id for row in inventory} | {row.sku_id for row in demands}
     if len(sku_ids) != 1:
         raise ValueError("one planning run may contain exactly one SKU")
@@ -559,8 +561,10 @@ def allocate_greedy_interwarehouse_transfers(
     """
     if not inventory or not demands:
         raise ValueError("inventory and destination demands are required")
-    if not planning_timestamp.strip():
+    if type(planning_timestamp) is not str or not planning_timestamp.strip():
         raise ValueError("planning_timestamp must be non-blank")
+    if type(inbound_shipments) is not tuple:
+        raise ValueError("inbound_shipments must be an immutable tuple")
     sku_ids = {row.sku_id for row in inventory} | {row.sku_id for row in demands}
     if len(sku_ids) != 1:
         raise ValueError("one planning run may contain exactly one SKU")
