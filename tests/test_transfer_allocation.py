@@ -149,7 +149,6 @@ def _lane(
     handling_class: str = "ambient",
     min_remaining_shelf_life_days: int = 0,
     allowed_handling_classes: tuple[str, ...] = (),
-
 ) -> TransferLane:
     handling_key = "-".join(allowed_handling_classes) or handling_class
     return TransferLane(
