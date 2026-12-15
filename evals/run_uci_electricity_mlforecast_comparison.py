@@ -32,11 +32,18 @@ from demand_forecast_kit.models.statistical import (
     TSBAdapter,
 )
 from demand_forecast_kit.retail_benchmark import COHORTS, sha256_file
-from evals.run_mlforecast_panel_comparison import (
-    _build_paired_comparisons,
-    _run_global_mlforecast,
-    _summarize_backtest,
-)
+try:
+    from .run_mlforecast_panel_comparison import (
+        _build_paired_comparisons,
+        _run_global_mlforecast,
+        _summarize_backtest,
+    )
+except ImportError:
+    from run_mlforecast_panel_comparison import (
+        _build_paired_comparisons,
+        _run_global_mlforecast,
+        _summarize_backtest,
+    )
 
 INITIAL_TRAIN_DAYS = 365
 HORIZON_DAYS = 7
@@ -230,8 +237,10 @@ def run_comparison(
         ),
         "limitations": [
             "The 365-day initial window, 7-day horizon and 90-day origin step are specific "
-            "to this daily electricity dataset and are not directly pooled with the retail protocol.",
-            "Only observed energy consumption is evaluated; no exogenous future covariates are used.",
+            "to this daily electricity dataset and are not directly pooled with the retail "
+            "protocol.",
+            "Only observed energy consumption is evaluated; no exogenous future covariates "
+            "are used.",
             "Process-wide memory and production-scale resource claims are outside this benchmark.",
         ],
     }
