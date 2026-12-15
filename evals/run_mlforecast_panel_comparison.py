@@ -29,8 +29,8 @@ from demand_forecast_kit.models.seasonal_naive import SeasonalNaiveAdapter
 from demand_forecast_kit.models.statistical import (
     AutoETSAdapter,
     CrostonAdapter,
-    TSBAdapter,
     ThetaAdapter,
+    TSBAdapter,
 )
 from demand_forecast_kit.retail_benchmark import (
     COHORTS,
@@ -216,7 +216,7 @@ def _run_global_mlforecast(
             },
             freq="1d",
             lags=[1, 7, 14, 28],
-            date_features=["dayofweek"],
+            date_features=["weekday"],
             num_threads=1,
         )
         forecaster.fit(training_panel)
