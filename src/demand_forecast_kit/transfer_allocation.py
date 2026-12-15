@@ -168,6 +168,7 @@ def _net_destination_demands(
     demand_handling = {row.warehouse_id: row.handling_class for row in demands}
     inventory_lots = {(row.warehouse_id, row.lot_id): row for row in inventory}
     seen_shipments: set[str] = set()
+    outstanding_by_warehouse: dict[str, int] = {}
     valid_statuses = {"planned", "in_transit", "partially_received", "received", "cancelled"}
     for shipment in inbound_shipments:
         if (
@@ -236,16 +237,10 @@ def _net_destination_demands(
             and start <= eta <= horizon_end
         ):
             outstanding = shipment.expected_units - shipment.received_units
-            demand_by_warehouse[shipment.destination_warehouse_id] = (
-                demand_by_warehouse[shipment.destination_warehouse_id]
-            )
-            seen_shipments.add(shipment.shipment_id)
-            outstanding_by_warehouse = locals().get("outstanding_by_warehouse", {})
             outstanding_by_warehouse[shipment.destination_warehouse_id] = (
                 outstanding_by_warehouse.get(shipment.destination_warehouse_id, 0)
                 + outstanding
             )
-    outstanding_by_warehouse = locals().get("outstanding_by_warehouse", {})
     inbound_coverage = {
         warehouse: min(required, outstanding_by_warehouse.get(warehouse, 0))
         for warehouse, required in demand_by_warehouse.items()
