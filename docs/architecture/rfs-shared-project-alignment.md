@@ -99,6 +99,14 @@ The Stage 1 source inspection confirms the following starting point; it is a sna
 3. **Promotion causal boundary:** current price/promotion driver diagnostics are associative. The RFS-065 research (historical folder now cross-referenced to current #005) says incremental sales, cannibalization and pull-forward require randomized holdouts or defensible quasi-experimental designs with margin and stockout controls. Keep the existing output labelled association unless such a design is implemented and validated.
 4. **Industrial customer forecast boundary:** if B2B next-order prediction is added, create a separate target and event contract for customer × product × time, with inquiries/quotes/orders and event-time cutoffs. Do not treat SKU aggregate demand, Croston point forecasts or APS schedules as calibrated probability that a named customer will order.
 
+### MinT differential protocol
+
+The current `MinTReconciler` estimates covariance from aligned out-of-sample residuals, applies fixed diagonal shrinkage (0.2) and ridge regularization (1e-8), solves the unconstrained GLS projection, clips bottom-level forecasts at zero, and rebuilds aggregate forecasts. This is not equivalent to a constrained nonnegative optimum.
+
+The comparison uses Nixtla HierarchicalForecast 1.5.3 (`MinTrace`, Apache-2.0) as an optional research dependency. It compares `mint_cov` and Schäfer-Strimmer `mint_shrink`, each with nonnegative constraints enabled and disabled, using identical residual observations and base forecast samples. Fixtures cover both a simple tree and the grouped SKU/location DAG. The report separates covariance-estimator differences from nonnegative-solver differences.
+
+The dependency is isolated in the `reconciliation-research` extra and a dedicated workflow. No production algorithm or base installation changes. Synthetic fixtures validate coherence, numerical behavior, and constraint handling only; they do not prove forecast accuracy or operational benefit.
+
 ## 4. Shared-project decision
 
 The internal shared-product register contains the following relevant projects. Its planned-consumer map is not proof of implementation or adoption.
