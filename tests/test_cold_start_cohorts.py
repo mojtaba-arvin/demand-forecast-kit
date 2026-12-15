@@ -47,7 +47,9 @@ def test_mase_scale_denominator_is_explicit_for_short_histories() -> None:
 
 def test_short_history_cohorts_use_only_initial_window() -> None:
     daily = _daily_panel()
-    panel, counts = build_cold_start_panel(daily, history_days=7, horizon_days=7)
+    panel, counts, eligibility = build_cold_start_panel(
+        daily, history_days=7, horizon_days=7
+    )
 
     assert _cohorts(panel) == {
         "sku-dense": "dense",
@@ -55,6 +57,11 @@ def test_short_history_cohorts_use_only_initial_window() -> None:
         "sku-zero": "very-intermittent",
     }
     assert counts == {"dense": 1, "intermittent": 1, "very-intermittent": 1}
+    assert eligibility["total_series_count"] == 4
+    assert eligibility["complete_calendar_series_count"] == 3
+    assert eligibility["eligible_series_count"] == 3
+    assert eligibility["excluded_incomplete_calendar_count"] == 1
+    assert eligibility["selected_series_count"] == 3
     assert panel.get_column("cohort").is_not_null().all()
 
 
@@ -62,13 +69,14 @@ def test_short_history_cohorts_use_only_initial_window() -> None:
 def test_all_declared_cold_start_history_boundaries_are_selectable(
     history_days: int,
 ) -> None:
-    panel, counts = build_cold_start_panel(
+    panel, counts, eligibility = build_cold_start_panel(
         _daily_panel(),
         history_days=history_days,
         horizon_days=7,
     )
 
     assert sum(counts.values()) >= 2
+    assert eligibility["required_observations"] == history_days + 7
     assert panel.get_column("cohort").is_not_null().all()
 
 
@@ -81,15 +89,15 @@ def test_future_target_changes_do_not_change_initial_cohort_assignment() -> None
         .alias("demand")
     )
 
-    original_panel, _ = build_cold_start_panel(daily, history_days=7)
-    altered_panel, _ = build_cold_start_panel(altered, history_days=7)
+    original_panel, _, _ = build_cold_start_panel(daily, history_days=7)
+    altered_panel, _, _ = build_cold_start_panel(altered, history_days=7)
 
     assert _cohorts(original_panel) == _cohorts(altered_panel)
 
 
 @pytest.mark.parametrize("history_days", [1, 7, 14, 30])
 def test_incomplete_calendar_series_is_excluded(history_days: int) -> None:
-    panel, counts = build_cold_start_panel(
+    panel, counts, eligibility = build_cold_start_panel(
         _daily_panel(),
         history_days=history_days,
         horizon_days=7,
@@ -97,6 +105,7 @@ def test_incomplete_calendar_series_is_excluded(history_days: int) -> None:
 
     assert "sku-short" not in _cohorts(panel)
     assert sum(counts.values()) == 3
+    assert eligibility["excluded_incomplete_calendar_count"] == 1
 
 
 def test_history_window_must_be_between_one_and_thirty_days() -> None:
@@ -118,13 +127,15 @@ def test_cohort_selection_is_deterministic_and_bounded() -> None:
         ]
     )
 
-    first, first_counts = build_cold_start_panel(
+    first, first_counts, first_eligibility = build_cold_start_panel(
         daily, history_days=7, max_series_per_cohort=1
     )
-    second, second_counts = build_cold_start_panel(
+    second, second_counts, second_eligibility = build_cold_start_panel(
         daily, history_days=7, max_series_per_cohort=1
     )
 
     assert _cohorts(first) == _cohorts(second)
     assert first_counts == second_counts
+    assert first_eligibility == second_eligibility
+    assert first_eligibility["unselected_due_to_cohort_cap_count"] == 3
     assert all(value <= 1 for value in first_counts.values())
