@@ -36,6 +36,35 @@ python evals/run_uci_online_retail_benchmark.py /path/to/Online\\ Retail.xlsx
 For a smaller development run, use `--max-skus-per-cohort 3`. The default is
 10 SKUs per cohort.
 
+## Global MLForecast model comparison
+
+The dedicated UCI workflow additionally runs a panel-level point-forecast comparison. At each rolling origin, one MLForecast LightGBM model is fitted across all selected SKU histories and forecasts the same 14-day horizon. The comparator runs the existing per-series LightGBM and StatsForecast adapters on the same frozen cohort sample and cutoffs.
+
+- Initial training window: 180 days.
+- Forecast horizon: 14 days.
+- Origin step: 7 days.
+- Features: lags 1, 7, 14, and 28 plus calendar day-of-week.
+- Metrics: macro MASE, WAPE, and signed bias by dense/intermittent/very-intermittent cohort.
+- Provenance: UCI workbook SHA-256, canonical panel fingerprint, MLForecast and LightGBM versions, fold timing, and explicit baseline failures.
+- Resource caveats: process-wide peak RSS is reported but is not isolated per model; cold-start is not evaluated because each SKU requires 180 days of initial history.
+- Artifact: `uci-online-retail-mlforecast-panel-comparison`.
+
+### Initial result — run #49479571400
+
+The 30-SKU, 26-origin panel comparison completed with no baseline failures. Macro cohort results are:
+
+| Cohort | Global MLForecast MASE | Best per-series MASE | Global WAPE | Best per-series WAPE | Global signed bias |
+|---|---:|---:|---:|---:|---:|
+| Dense | 0.8308 | 0.8821 (LightGBM) | 1.0074 | 1.3849 (LightGBM) | -0.4888 |
+| Intermittent | 1.2263 | 1.4832 (TSB) | 1.2147 | 3.4040 (TSB) | -0.6050 |
+| Very intermittent | 0.8511 | 1.1253 (TSB) | 1.1897 | 2.0966 (TSB) | -0.7192 |
+
+The global model improved MASE and WAPE in this selected sample, but signed bias is negative in every cohort (forecast minus actual), indicating underforecasting. WAPE has valid denominators for 255/260 dense, 224/260 intermittent, and 104/260 very-intermittent fold-series rows; zero-denominator rows remain null. Total global fit/predict time was 2.105 seconds across 26 folds. Process-wide peak RSS was 487.5 MiB and cannot be attributed to an individual model. Cold-start was not evaluated.
+
+**Decision:** retain the current per-series production routing. MLForecast is a promising optional global candidate, but it is not adopted as the default until it is evaluated on broader independent data and its systematic underforecast bias is investigated with stockout-aware evidence. This UCI dataset contains sales transactions only; it does not establish numeric on-hand, stockout truth, purchase orders, physical receipts, or realized supplier lead times.
+
+This comparison evaluates point forecasts only. It does not evaluate probabilistic interval calibration, inventory costs, stockout censoring, physical receipts, or supplier lead-time performance. The UCI dataset is transaction sales history and cannot establish those outcomes. The global model is trained across the panel; current per-series adapters are evaluated independently. Results must be interpreted by cohort and are not universal accuracy claims.
+
 ## Preprocessing contract
 
 - Exclude cancellation invoices (InvoiceNo beginning with `C`, case-insensitive).
