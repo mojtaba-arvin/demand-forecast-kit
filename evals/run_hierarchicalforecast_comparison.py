@@ -16,12 +16,20 @@ from typing import Any
 from demand_forecast_kit.reconciliation import MinTReconciler
 
 
+def _warehouse_sku_id(warehouse: str, sku: str) -> str:
+    return f"warehouse-{warehouse}-sku-{sku}"
+
+
 def _crossed_hierarchy(
     warehouses: tuple[str, ...],
     skus: tuple[str, ...],
 ) -> dict[str, Any]:
     """Build a sparse warehouse × SKU grouped DAG with aggregate and leaf rows."""
-    bottom_ids = tuple(f"warehouse-{warehouse}-sku-{sku}" for warehouse in warehouses for sku in skus)
+    bottom_ids = tuple(
+        _warehouse_sku_id(warehouse, sku)
+        for warehouse in warehouses
+        for sku in skus
+    )
     aggregate_ids = (
         "all-warehouses",
         *(f"warehouse-{warehouse}" for warehouse in warehouses),
