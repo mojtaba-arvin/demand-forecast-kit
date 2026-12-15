@@ -47,9 +47,7 @@ def test_mase_scale_denominator_is_explicit_for_short_histories() -> None:
 
 def test_short_history_cohorts_use_only_initial_window() -> None:
     daily = _daily_panel()
-    panel, counts, eligibility = build_cold_start_panel(
-        daily, history_days=7, horizon_days=7
-    )
+    panel, counts, eligibility = build_cold_start_panel(daily, history_days=7, horizon_days=7)
 
     assert _cohorts(panel) == {
         "sku-dense": "dense",
@@ -128,9 +126,7 @@ def test_cohort_selection_is_deterministic_and_bounded() -> None:
     daily = pl.concat(
         [
             _daily_panel(),
-            _daily_panel().with_columns(
-                pl.col("series_id").str.replace("sku-", "sku-extra-")
-            ),
+            _daily_panel().with_columns(pl.col("series_id").str.replace("sku-", "sku-extra-")),
         ]
     )
 
