@@ -36,7 +36,7 @@ def build_cold_start_panel(
     history_days: int,
     horizon_days: int = 7,
     max_series_per_cohort: int = 20,
-) -> tuple[pl.DataFrame, dict[str, int]]:
+ ) -> tuple[pl.DataFrame, dict[str, int], dict[str, int]]:
     """Select a reproducible panel using only the first short history window."""
     if daily.is_empty():
         raise ValueError("daily history must not be empty")
@@ -61,19 +61,18 @@ def build_cold_start_panel(
     cutoff = first_day + timedelta(days=history_days)
     initial = daily.filter(pl.col("timestamp") < cutoff)
     calendar_days = daily.get_column("timestamp").n_unique()
-    eligible = (
-        daily.group_by("series_id")
-        .agg(
-            pl.len().alias("total_days"),
-            pl.col("timestamp").n_unique().alias("unique_days"),
-        )
-        .filter(
-            (pl.col("total_days") == calendar_days)
-            & (pl.col("unique_days") == calendar_days)
-            & (pl.col("total_days") >= history_days + horizon_days)
-        )
-        .select("series_id")
+    total_series_count = daily.get_column("series_id").n_unique()
+    calendar_counts = daily.group_by("series_id").agg(
+        pl.len().alias("total_days"),
+        pl.col("timestamp").n_unique().alias("unique_days"),
     )
+    complete_calendar = calendar_counts.filter(
+        (pl.col("total_days") == calendar_days)
+        & (pl.col("unique_days") == calendar_days)
+    )
+    eligible = complete_calendar.filter(
+        pl.col("total_days") >= history_days + horizon_days
+    ).select("series_id")
     initial_counts = (
         initial.group_by("series_id")
         .agg(pl.len().alias("initial_days"))
@@ -130,4 +129,24 @@ def build_cold_start_panel(
     if any(calendar != calendars[0] for calendar in calendars[1:]):
         raise ValueError("selected cold-start series must share one complete daily calendar")
 
-    return panel, {cohort: len(selected_by_cohort[cohort]) for cohort in COHORTS}
+    cohort_counts = {
+        cohort: len(selected_by_cohort[cohort]) for cohort in COHORTS
+    }
+    selected_series_count = sum(cohort_counts.values())
+    eligibility_summary = {
+        "total_series_count": total_series_count,
+        "complete_calendar_series_count": complete_calendar.height,
+        "eligible_series_count": eligible.height,
+        "excluded_incomplete_calendar_count": (
+            total_series_count - complete_calendar.height
+        ),
+        "excluded_insufficient_history_count": (
+            complete_calendar.height - eligible.height
+        ),
+        "selected_series_count": selected_series_count,
+        "unselected_due_to_cohort_cap_count": (
+            eligible.height - selected_series_count
+        ),
+        "required_observations": history_days + horizon_days,
+    }
+    return panel, cohort_counts, eligibility_summary
