@@ -70,12 +70,11 @@ def build_cold_start_panel(
         pl.col("timestamp").n_unique().alias("unique_days"),
     )
     complete_calendar = calendar_counts.filter(
-        (pl.col("total_days") == calendar_days)
-        & (pl.col("unique_days") == calendar_days)
+        (pl.col("total_days") == calendar_days) & (pl.col("unique_days") == calendar_days)
     )
-    eligible = complete_calendar.filter(
-        pl.col("total_days") >= history_days + horizon_days
-    ).select("series_id")
+    eligible = complete_calendar.filter(pl.col("total_days") >= history_days + horizon_days).select(
+        "series_id"
+    )
     initial_counts = (
         initial.group_by("series_id")
         .agg(pl.len().alias("initial_days"))
