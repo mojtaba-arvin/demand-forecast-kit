@@ -10,7 +10,7 @@ import sys
 from importlib import import_module
 from importlib.metadata import version
 from pathlib import Path
-from statistics import fmean
+from statistics import fmean, pstdev
 from time import perf_counter
 from typing import Any
 
@@ -103,13 +103,43 @@ def _summarize_backtest(
                 "fold_count": len(rows),
                 "fit_predict_seconds": elapsed_seconds,
                 "macro_mean_mase": _macro([row["mase"] for row in rows]),
+                "mase_population_std": pstdev(
+                    [float(row["mase"]) for row in rows if row["mase"] is not None]
+                ) if sum(row["mase"] is not None for row in rows) > 1 else None,
                 "macro_mean_wape": _macro([row["wape"] for row in rows]),
+                "wape_population_std": pstdev(
+                    [float(row["wape"]) for row in rows if row["wape"] is not None]
+                ) if sum(row["wape"] is not None for row in rows) > 1 else None,
                 "macro_signed_bias": _macro([row["signed_bias"] for row in rows]),
             }
         )
     return {
         "dataset_fingerprint": report.dataset_fingerprint,
         "summaries": summaries,
+        "evaluations": [
+            {
+                "cohort": cohort,
+                "model_id": item.model_id,
+                "model_version": item.model_version,
+                "series_id": item.series_id,
+                "fold": item.fold,
+                "train_end_timestamp": item.train_end_timestamp,
+                "test_start_timestamp": item.test_start_timestamp,
+                "test_end_timestamp": item.test_end_timestamp,
+                "mase": item.mase,
+                "wape": next(
+                    row["wape"]
+                    for row in grouped[item.model_id]
+                    if row["series_id"] == item.series_id and row["fold"] == item.fold
+                ),
+                "signed_bias": next(
+                    row["signed_bias"]
+                    for row in grouped[item.model_id]
+                    if row["series_id"] == item.series_id and row["fold"] == item.fold
+                ),
+            }
+            for item in report.evaluations
+        ],
     }
 
 
@@ -323,6 +353,7 @@ def run_comparison(
     )
 
     baseline_summaries: list[dict[str, Any]] = []
+    baseline_evaluations: list[dict[str, Any]] = []
     baseline_fingerprints: dict[str, str] = {}
     baseline_failures: list[dict[str, str]] = []
     for cohort in COHORTS:
@@ -363,11 +394,11 @@ def run_comparison(
                 )
                 continue
             baseline_fingerprints.setdefault(cohort, report.dataset_fingerprint)
-            baseline_summaries.extend(
-                _summarize_backtest(
-                    report, cohort=cohort, elapsed_seconds=baseline_elapsed
-                )["summaries"]
+            baseline_result = _summarize_backtest(
+                report, cohort=cohort, elapsed_seconds=baseline_elapsed
             )
+            baseline_summaries.extend(baseline_result["summaries"])
+            baseline_evaluations.extend(baseline_result["evaluations"])
 
     global_result = _run_global_mlforecast(panel, config)
     if qualification.dataset_fingerprint != global_result["dataset_fingerprint"]:
@@ -404,6 +435,7 @@ def run_comparison(
         },
         "global_model": global_result,
         "per_series_baselines": baseline_summaries,
+        "per_series_baseline_evaluations": baseline_evaluations,
         "baseline_dataset_fingerprints_by_cohort": baseline_fingerprints,
         "baseline_failures": baseline_failures,
         "process_peak_rss_mb": _process_peak_rss_mb(),
