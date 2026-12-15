@@ -522,20 +522,22 @@ def run_comparison(
                 args=(cohort_panel, [adapter], config),
                 timeout_seconds=3600.0,
             )
-            isolated_resource_measurements.append(
-                {
-                    "scope": "per_series_candidate",
-                    "cohort": cohort,
-                    "model_id": adapter.model_id,
-                    "status": measurement["status"],
-                    "fit_predict_seconds": measurement["elapsed_seconds"],
-                    "peak_rss_mb": measurement["peak_rss_mb"],
-                    "exit_code": measurement["exit_code"],
-                    "error_type": measurement["error_type"],
-                    "error": measurement["error"],
-                    "python_stderr": measurement["python_stderr"],
-                }
-            )
+            if measurement["status"] != "success":
+                isolated_resource_measurements.append(
+                    {
+                        "scope": "per_series_candidate",
+                        "cohort": cohort,
+                        "model_id": adapter.model_id,
+                        "status": measurement["status"],
+                        "fit_predict_seconds": measurement["elapsed_seconds"],
+                        "timing_granularity": "combined_adapter_predict",
+                        "peak_rss_mb": measurement["peak_rss_mb"],
+                        "exit_code": measurement["exit_code"],
+                        "error_type": measurement["error_type"],
+                        "error": measurement["error"],
+                        "python_stderr": measurement["python_stderr"],
+                    }
+                )
             if measurement["status"] != "success":
                 baseline_failures.append(
                     {
@@ -549,6 +551,23 @@ def run_comparison(
                 continue
             report = measurement["result"]
             baseline_fingerprints.setdefault(cohort, report.dataset_fingerprint)
+            isolated_resource_measurements.append(
+                {
+                    "scope": "per_series_candidate",
+                    "cohort": cohort,
+                    "model_id": adapter.model_id,
+                    "model_version": report.model_summaries[0].model_version,
+                    "dataset_fingerprint": report.dataset_fingerprint,
+                    "status": measurement["status"],
+                    "fit_predict_seconds": measurement["elapsed_seconds"],
+                    "timing_granularity": "combined_adapter_predict",
+                    "peak_rss_mb": measurement["peak_rss_mb"],
+                    "exit_code": measurement["exit_code"],
+                    "error_type": None,
+                    "error": None,
+                    "python_stderr": measurement["python_stderr"],
+                }
+            )
             baseline_result = _summarize_backtest(
                 report,
                 cohort=cohort,
