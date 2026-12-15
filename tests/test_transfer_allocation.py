@@ -142,7 +142,9 @@ def _lane(
     *,
     lane_id: str | None = None,
     currency: str = "EUR",
-    **kwargs: object,
+    available: bool = True,
+    handling_class: str = "ambient",
+    min_remaining_shelf_life_days: int = 0,
 ) -> TransferLane:
     return TransferLane(
         source_warehouse_id=source,
@@ -152,7 +154,9 @@ def _lane(
         transit_days=transit_days,
         lane_id=lane_id or f"{source}-{destination}-{unit_cost}-{transit_days}",
         currency=currency,
-        **kwargs,
+        available=available,
+        handling_class=handling_class,
+        min_remaining_shelf_life_days=min_remaining_shelf_life_days,
     )
 
 
@@ -180,8 +184,8 @@ def test_min_cost_flow_chooses_cheapest_available_lane() -> None:
     plan = allocate_interwarehouse_transfers(
         (inventory("A", 5), inventory("C", 5)),
         (
-            TransferLane("A", "B", unit_cost=9, capacity_units=5, transit_days=1),
-            TransferLane("C", "B", unit_cost=2, capacity_units=5, transit_days=3),
+            _lane("A", "B", unit_cost=9, capacity_units=5, transit_days=1),
+            _lane("C", "B", unit_cost=2, capacity_units=5, transit_days=3),
         ),
         (WarehouseDemand("B", "sku-1", required_units=4),),
         planning_timestamp="2026-01-01T00:00:00Z",
@@ -230,7 +234,7 @@ def test_mixed_sku_and_invalid_lane_contracts_are_rejected() -> None:
     with pytest.raises(ValueError, match="unit_cost"):
         allocate_interwarehouse_transfers(
             (inventory("A", 5),),
-            (TransferLane("A", "B", unit_cost=-1, capacity_units=4, transit_days=1),),
+            (_lane("A", "B", unit_cost=-1, capacity_units=4, transit_days=1),),
             (WarehouseDemand("B", "sku-1", required_units=4),),
             planning_timestamp="2026-01-01T00:00:00Z",
         )
@@ -260,9 +264,9 @@ def test_min_cost_flow_beats_priority_first_greedy_on_competing_destinations() -
         inventory("C", 4),
     )
     lanes = (
-        TransferLane("A", "B", unit_cost=1, capacity_units=4, transit_days=1),
-        TransferLane("A", "D", unit_cost=2, capacity_units=4, transit_days=1),
-        TransferLane("C", "B", unit_cost=3, capacity_units=4, transit_days=2),
+        _lane("A", "B", unit_cost=1, capacity_units=4, transit_days=1),
+        _lane("A", "D", unit_cost=2, capacity_units=4, transit_days=1),
+        _lane("C", "B", unit_cost=3, capacity_units=4, transit_days=2),
     )
     demands = (
         WarehouseDemand("B", "sku-1", required_units=4),
@@ -320,8 +324,8 @@ def test_multiple_lanes_cannot_overallocate_the_same_source_lot() -> None:
     plan = allocate_interwarehouse_transfers(
         stock,
         (
-            TransferLane("A", "B", 1, 5, 1),
-            TransferLane("A", "C", 2, 5, 1),
+            _lane("A", "B", 1, 5, 1),
+            _lane("A", "C", 2, 5, 1),
         ),
         (
             WarehouseDemand("B", "sku-1", 5),
@@ -354,7 +358,7 @@ def test_allocator_maps_optional_solver_flow_to_lots_without_installing_ortools(
     )
     plan = allocate_interwarehouse_transfers(
         stock,
-        (TransferLane("A", "B", 2, 2, 1),),
+        (_lane("A", "B", 2, 2, 1),),
         (WarehouseDemand("B", "sku-1", 4),),
         planning_timestamp="2026-01-01T00:00:00Z",
     )
@@ -364,7 +368,7 @@ def test_allocator_maps_optional_solver_flow_to_lots_without_installing_ortools(
     assert plan.unmet_by_warehouse == {"B": 2}
     assert plan.unused_surplus_by_warehouse == {"A": 6}
     assert plan.total_cost == 22
-    assert_plan_invariants(plan, stock, (TransferLane("A", "B", 2, 2, 1),))
+    assert_plan_invariants(plan, stock, (_lane("A", "B", 2, 2, 1),))
 
 
 def test_allocator_reports_solver_failure_without_fabricating_allocations(
@@ -383,7 +387,7 @@ def test_allocator_reports_solver_failure_without_fabricating_allocations(
     )
     plan = allocate_interwarehouse_transfers(
         (inventory("A", 5),),
-        (TransferLane("A", "B", 1, 5, 1),),
+        (_lane("A", "B", 1, 5, 1),),
         (WarehouseDemand("B", "sku-1", 4),),
         planning_timestamp="2026-01-01T00:00:00Z",
     )
@@ -406,7 +410,7 @@ def test_allocator_explains_missing_optional_dependency(
     with pytest.raises(RuntimeError, match="allocation-research"):
         allocate_interwarehouse_transfers(
             (inventory("A", 5),),
-            (TransferLane("A", "B", 1, 5, 1),),
+            (_lane("A", "B", 1, 5, 1),),
             (WarehouseDemand("B", "sku-1", 4),),
             planning_timestamp="2026-01-01T00:00:00Z",
         )
@@ -451,28 +455,28 @@ def test_allocator_rejects_invalid_demands_lanes_and_penalty() -> None:
     with pytest.raises(ValueError, match="known inventory source"):
         allocate_interwarehouse_transfers(
             (inventory("A", 5),),
-            (TransferLane("X", "B", 1, 2, 1),),
+            (_lane("X", "B", 1, 2, 1),),
             (WarehouseDemand("B", "sku-1", 1),),
             planning_timestamp="2026-01-01T00:00:00Z",
         )
     with pytest.raises(ValueError, match="self-transfer"):
         allocate_interwarehouse_transfers(
             (inventory("A", 5),),
-            (TransferLane("A", "A", 1, 2, 1),),
+            (_lane("A", "A", 1, 2, 1),),
             (WarehouseDemand("A", "sku-1", 1),),
             planning_timestamp="2026-01-01T00:00:00Z",
         )
     with pytest.raises(ValueError, match="capacity"):
         allocate_interwarehouse_transfers(
             (inventory("A", 5),),
-            (TransferLane("A", "B", 1, -1, 1),),
+            (_lane("A", "B", 1, -1, 1),),
             (WarehouseDemand("B", "sku-1", 1),),
             planning_timestamp="2026-01-01T00:00:00Z",
         )
     with pytest.raises(ValueError, match="unmet_penalty_cost"):
         allocate_interwarehouse_transfers(
             (inventory("A", 5),),
-            (TransferLane("A", "B", 2, 2, 1),),
+            (_lane("A", "B", 2, 2, 1),),
             (WarehouseDemand("B", "sku-1", 2),),
             planning_timestamp="2026-01-01T00:00:00Z",
             unmet_penalty_cost=4,
@@ -482,7 +486,7 @@ def test_allocator_rejects_invalid_demands_lanes_and_penalty() -> None:
 def test_greedy_baseline_covers_complete_and_unmet_paths_without_ortools() -> None:
     complete = allocate_greedy_interwarehouse_transfers(
         (inventory("A", 5),),
-        (TransferLane("A", "B", 2, 5, 1),),
+        (_lane("A", "B", 2, 5, 1),),
         (WarehouseDemand("B", "sku-1", 3),),
         planning_timestamp="2026-01-01T00:00:00Z",
     )
@@ -513,7 +517,7 @@ def test_greedy_baseline_validates_demands_and_lanes() -> None:
     with pytest.raises(ValueError, match="transfer lane fields"):
         allocate_greedy_interwarehouse_transfers(
             (inventory("A", 5),),
-            (TransferLane("X", "B", 1, 2, 1),),
+            (_lane("X", "B", 1, 2, 1),),
             (WarehouseDemand("B", "sku-1", 1),),
             planning_timestamp="2026-01-01T00:00:00Z",
         )
@@ -552,7 +556,7 @@ def test_partial_inbound_receipt_nets_only_outstanding_units_within_horizon(
 
     plan = allocate_interwarehouse_transfers(
         stock,
-        (TransferLane("A", "B", 2, 10, 2),),
+        (_lane("A", "B", 2, 10, 2),),
         (WarehouseDemand("B", "sku-1", 10),),
         planning_timestamp="2026-01-01T00:00:00Z",
         inbound_shipments=(inbound,),
@@ -563,10 +567,10 @@ def test_partial_inbound_receipt_nets_only_outstanding_units_within_horizon(
     assert plan.net_demand_by_warehouse == {"B": 4}
     assert plan.total_transferred_units == 4
     assert plan.total_unmet_units == 0
-    assert_plan_invariants(plan, stock, (TransferLane("A", "B", 2, 10, 2),))
+    assert_plan_invariants(plan, stock, (_lane("A", "B", 2, 10, 2),))
     greedy = allocate_greedy_interwarehouse_transfers(
         stock,
-        (TransferLane("A", "B", 2, 10, 2),),
+        (_lane("A", "B", 2, 10, 2),),
         (WarehouseDemand("B", "sku-1", 10),),
         planning_timestamp="2026-01-01T00:00:00Z",
         inbound_shipments=(inbound,),
@@ -575,7 +579,7 @@ def test_partial_inbound_receipt_nets_only_outstanding_units_within_horizon(
     assert greedy.inbound_coverage_by_warehouse == {"B": 6}
     assert greedy.net_demand_by_warehouse == {"B": 4}
     assert greedy.total_transferred_units == 4
-    assert_plan_invariants(greedy, stock, (TransferLane("A", "B", 2, 10, 2),))
+    assert_plan_invariants(greedy, stock, (_lane("A", "B", 2, 10, 2),))
 
 
 def test_inbound_after_horizon_or_already_received_does_not_reduce_shortage(
@@ -639,7 +643,7 @@ def test_inbound_after_horizon_or_already_received_does_not_reduce_shortage(
 
     plan = allocate_interwarehouse_transfers(
         stock,
-        (TransferLane("A", "B", 2, 10, 2),),
+        (_lane("A", "B", 2, 10, 2),),
         (WarehouseDemand("B", "sku-1", 10),),
         planning_timestamp="2026-01-01T00:00:00Z",
         inbound_shipments=(late, planned, cancelled, received),
@@ -665,7 +669,7 @@ def test_inbound_contract_rejects_received_units_not_recorded_in_on_hand_lots() 
     with pytest.raises(ValueError, match="already be represented"):
         allocate_interwarehouse_transfers(
             (inventory("A", 10),),
-            (TransferLane("A", "B", 2, 10, 2),),
+            (_lane("A", "B", 2, 10, 2),),
             (WarehouseDemand("B", "sku-1", 10),),
             planning_timestamp="2026-01-01T00:00:00Z",
             inbound_shipments=(inbound,),
@@ -686,7 +690,7 @@ def test_inbound_contract_rejects_invalid_status_quantity_and_horizon() -> None:
     with pytest.raises(ValueError, match="partial receipt"):
         allocate_interwarehouse_transfers(
             (inventory("A", 10),),
-            (TransferLane("A", "B", 2, 10, 2),),
+            (_lane("A", "B", 2, 10, 2),),
             (WarehouseDemand("B", "sku-1", 10),),
             planning_timestamp="2026-01-01T00:00:00Z",
             inbound_shipments=(invalid_status,),
@@ -695,7 +699,7 @@ def test_inbound_contract_rejects_invalid_status_quantity_and_horizon() -> None:
     with pytest.raises(ValueError, match="planning_horizon_days"):
         allocate_interwarehouse_transfers(
             (inventory("A", 10),),
-            (TransferLane("A", "B", 2, 10, 2),),
+            (_lane("A", "B", 2, 10, 2),),
             (WarehouseDemand("B", "sku-1", 10),),
             planning_timestamp="2026-01-01T00:00:00Z",
             planning_horizon_days=-1,
