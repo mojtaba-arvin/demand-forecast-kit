@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from datetime import date
 import platform
 import sys
 from importlib.metadata import PackageNotFoundError, version
@@ -55,6 +56,36 @@ def _optional_version(package: str) -> str | None:
         return version(package)
     except PackageNotFoundError:
         return None
+
+
+def _add_metric_denominators(
+    evaluations: list[dict[str, Any]],
+    summaries: list[dict[str, Any]],
+) -> None:
+    for summary in summaries:
+        rows = [
+            row
+            for row in evaluations
+            if row["cohort"] == summary["cohort"]
+            and row["model_id"] == summary["model_id"]
+        ]
+        summary.update(
+            {
+                "wape_denominator_sum": sum(
+                    float(row["wape_denominator"]) for row in rows
+                ),
+                "wape_defined_count": sum(bool(row["wape_defined"]) for row in rows),
+                "wape_undefined_count": sum(not bool(row["wape_defined"]) for row in rows),
+                "mase_defined_count": sum(bool(row["mase_defined"]) for row in rows),
+                "mase_undefined_count": sum(not bool(row["mase_defined"]) for row in rows),
+                "signed_bias_defined_count": sum(
+                    bool(row["signed_bias_defined"]) for row in rows
+                ),
+                "signed_bias_undefined_count": sum(
+                    not bool(row["signed_bias_defined"]) for row in rows
+                ),
+            }
+        )
 
 
 def run_cold_start_comparison(
@@ -134,6 +165,22 @@ def run_cold_start_comparison(
                     cohort=cohort,
                     elapsed_seconds=elapsed,
                 )
+                denominators = {
+                    (item.model_id, item.series_id, item.fold): sum(item.actuals)
+                    for item in report.evaluations
+                }
+                for row in summarized["evaluations"]:
+                    denominator = float(
+                        denominators[(row["model_id"], row["series_id"], row["fold"])]
+                    )
+                    row["wape_denominator"] = denominator
+                    row["wape_defined"] = denominator > 0.0
+                    row["signed_bias_defined"] = denominator > 0.0
+                    row["mase_defined"] = row["mase"] is not None
+                _add_metric_denominators(
+                    summarized["evaluations"],
+                    summarized["summaries"],
+                )
                 baseline_summaries.extend(summarized["summaries"])
                 baseline_evaluations.extend(summarized["evaluations"])
 
@@ -146,6 +193,25 @@ def run_cold_start_comparison(
                 "error_type": type(exc).__name__,
                 "reason": str(exc),
             }
+
+        if global_result is not None:
+            for row in global_result["evaluations"]:
+                test_start = date.fromisoformat(row["test_start_timestamp"])
+                test_end = date.fromisoformat(row["test_end_timestamp"])
+                actuals = panel.filter(
+                    (pl.col("series_id") == row["series_id"])
+                    & (pl.col("timestamp") >= test_start)
+                    & (pl.col("timestamp") <= test_end)
+                ).get_column("demand").to_list()
+                denominator = sum(float(value) for value in actuals)
+                row["wape_denominator"] = denominator
+                row["wape_defined"] = denominator > 0.0
+                row["signed_bias_defined"] = denominator > 0.0
+                row["mase_defined"] = row["mase"] is not None
+            _add_metric_denominators(
+                global_result["evaluations"],
+                global_result["summaries_by_cohort"],
+            )
 
         comparisons = (
             _build_paired_comparisons(
