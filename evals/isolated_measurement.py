@@ -11,19 +11,12 @@ import sys
 import traceback
 from multiprocessing import get_context
 from multiprocessing.connection import Connection
+from threading import Event, Thread
 from time import perf_counter
 from typing import Any, Callable, TypeVar  # noqa: I001
 
 T = TypeVar("T")
-
-
-def _peak_rss_mb() -> float | None:
-    try:
-        import resource
-    except ImportError:  # pragma: no cover - unavailable on some platforms
-        return None
-    peak = float(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
-    return peak / (1024.0 * 1024.0 if sys.platform == "darwin" else 1024.0)
+RSS_SAMPLE_INTERVAL_SECONDS = 0.01
 
 
 def _current_rss_mb() -> float | None:
@@ -32,21 +25,71 @@ def _current_rss_mb() -> float | None:
             resident_pages = int(statm.read().split()[1])
         return resident_pages * os.sysconf("SC_PAGE_SIZE") / (1024.0 * 1024.0)
     except (OSError, IndexError, ValueError, AttributeError):
-        return _peak_rss_mb()
+        return None
 
 
-def _rss_measurement(baseline_rss_mb: float | None) -> dict[str, float | None]:
-    peak_rss_mb = _peak_rss_mb()
-    peak_rss_delta_mb = (
-        max(0.0, peak_rss_mb - baseline_rss_mb)
-        if baseline_rss_mb is not None and peak_rss_mb is not None
-        else None
-    )
-    return {
-        "baseline_rss_mb": baseline_rss_mb,
-        "peak_rss_mb": peak_rss_mb,
-        "peak_rss_delta_mb": peak_rss_delta_mb,
-    }
+def _resource_peak_rss_mb() -> float | None:
+    try:
+        import resource
+    except ImportError:  # pragma: no cover - unavailable on some platforms
+        return None
+    peak = float(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
+    return peak / (1024.0 * 1024.0 if sys.platform == "darwin" else 1024.0)
+
+
+class _RssSampler:
+    """Sample current child RSS so inherited ru_maxrss history is not ranked."""
+
+    def __init__(self) -> None:
+        self._stop = Event()
+        self._thread = Thread(target=self._sample, daemon=True)
+        self._baseline_rss_mb: float | None = None
+        self._peak_rss_mb: float | None = None
+        self._method = "unavailable"
+        self._started = False
+        self._stopped = False
+
+    def _sample(self) -> None:
+        while not self._stop.wait(RSS_SAMPLE_INTERVAL_SECONDS):
+            current = _current_rss_mb()
+            if current is not None:
+                self._peak_rss_mb = max(self._peak_rss_mb or current, current)
+
+    def start(self) -> None:
+        baseline = _current_rss_mb()
+        if baseline is None:
+            baseline = _resource_peak_rss_mb()
+            self._method = "resource_ru_maxrss_fallback"
+        else:
+            self._method = "proc_statm_sampled_10ms"
+        self._baseline_rss_mb = baseline
+        self._peak_rss_mb = baseline
+        self._thread.start()
+        self._started = True
+
+    def stop(self) -> dict[str, float | str | None]:
+        if self._started and not self._stopped:
+            self._stop.set()
+            self._thread.join()
+            self._stopped = True
+        current = _current_rss_mb()
+        if current is None:
+            current = _resource_peak_rss_mb()
+        if current is not None:
+            self._peak_rss_mb = max(self._peak_rss_mb or current, current)
+        if self._peak_rss_mb is None:
+            self._peak_rss_mb = _resource_peak_rss_mb()
+        delta = (
+            max(0.0, self._peak_rss_mb - self._baseline_rss_mb)
+            if self._baseline_rss_mb is not None and self._peak_rss_mb is not None
+            else None
+        )
+        return {
+            "baseline_rss_mb": self._baseline_rss_mb,
+            "peak_rss_mb": self._peak_rss_mb,
+            "peak_rss_delta_mb": delta,
+            "rss_measurement_method": self._method,
+        }
 
 
 def _worker(
@@ -56,17 +99,19 @@ def _worker(
     kwargs: dict[str, Any],
 ) -> None:
     started = perf_counter()
-    baseline_rss_mb = _current_rss_mb()
+    sampler = _RssSampler()
+    sampler.start()
     stderr = io.StringIO()
     try:
         with contextlib.redirect_stderr(stderr):
             result = target(*args, **kwargs)
+        rss_metrics = sampler.stop()
         message = {
             "status": "success",
             "termination_reason": "completed",
             "result": result,
             "elapsed_seconds": perf_counter() - started,
-            **_rss_measurement(baseline_rss_mb),
+            **rss_metrics,
             "error_type": None,
             "error": None,
             "traceback": None,
@@ -81,7 +126,7 @@ def _worker(
                     "termination_reason": "serialization_error",
                     "result": None,
                     "elapsed_seconds": perf_counter() - started,
-                    **_rss_measurement(baseline_rss_mb),
+                    **rss_metrics,
                     "error_type": type(exc).__name__,
                     "error": f"worker result could not be serialized: {exc}",
                     "traceback": traceback.format_exc(),
@@ -89,13 +134,14 @@ def _worker(
                 }
             )
     except BaseException as exc:
+        rss_metrics = sampler.stop()
         connection.send(
             {
                 "status": "error",
                 "termination_reason": "exception",
                 "result": None,
                 "elapsed_seconds": perf_counter() - started,
-                **_rss_measurement(baseline_rss_mb),
+                **rss_metrics,
                 "error_type": type(exc).__name__,
                 "error": str(exc),
                 "traceback": traceback.format_exc(),
@@ -103,6 +149,7 @@ def _worker(
             }
         )
     finally:
+        sampler.stop()
         connection.close()
 
 
@@ -115,7 +162,7 @@ def run_isolated(
 ) -> dict[str, Any]:
     """Run one picklable candidate in a fresh spawn process.
 
-    Measure its peak RSS and return structured status.
+    Sample child RSS while the candidate runs and return structured status.
     """
     if timeout_seconds <= 0:
         raise ValueError("timeout_seconds must be positive")
@@ -140,6 +187,7 @@ def run_isolated(
             "baseline_rss_mb": None,
             "peak_rss_mb": None,
             "peak_rss_delta_mb": None,
+            "rss_measurement_method": "unavailable_spawn_error",
             "exit_code": None,
             "error_type": type(exc).__name__,
             "error": str(exc),
@@ -165,6 +213,7 @@ def run_isolated(
             "baseline_rss_mb": None,
             "peak_rss_mb": None,
             "peak_rss_delta_mb": None,
+            "rss_measurement_method": "unavailable_after_termination",
             "exit_code": process.exitcode,
             "error_type": "TimeoutError" if timed_out else "ChildProcessError",
             "error": (
@@ -197,6 +246,7 @@ def run_isolated(
             "baseline_rss_mb": None,
             "peak_rss_mb": None,
             "peak_rss_delta_mb": None,
+            "rss_measurement_method": "unavailable_after_termination",
             "error_type": "ChildProcessError",
             "error": "candidate exited without returning a result",
             "traceback": None,
