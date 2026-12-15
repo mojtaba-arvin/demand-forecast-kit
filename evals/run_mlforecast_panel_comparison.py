@@ -35,6 +35,7 @@ from demand_forecast_kit.models.statistical import (
     ThetaAdapter,
     TSBAdapter,
 )
+from evals.isolated_measurement import run_isolated
 from demand_forecast_kit.retail_benchmark import (
     COHORTS,
     build_cohort_panel,
@@ -473,7 +474,8 @@ def run_comparison(
     baseline_summaries: list[dict[str, Any]] = []
     baseline_evaluations: list[dict[str, Any]] = []
     baseline_fingerprints: dict[str, str] = {}
-    baseline_failures: list[dict[str, str]] = []
+    baseline_failures: list[dict[str, Any]] = []
+    isolated_resource_measurements: list[dict[str, Any]] = []
     for cohort in COHORTS:
         cohort_panel = panel.filter(pl.col("cohort") == cohort).drop("cohort")
         if cohort_panel.is_empty():
@@ -498,27 +500,71 @@ def run_comparison(
                 ]
             )
         for adapter in adapters:
-            try:
-                baseline_started = perf_counter()
-                report = run_backtest(cohort_panel, [adapter], config)
-                baseline_elapsed = perf_counter() - baseline_started
-            except Exception as exc:
+            measurement = run_isolated(
+                run_backtest,
+                args=(cohort_panel, [adapter], config),
+                timeout_seconds=3600.0,
+            )
+            isolated_resource_measurements.append(
+                {
+                    "scope": "per_series_candidate",
+                    "cohort": cohort,
+                    "model_id": adapter.model_id,
+                    "status": measurement["status"],
+                    "fit_predict_seconds": measurement["elapsed_seconds"],
+                    "peak_rss_mb": measurement["peak_rss_mb"],
+                    "exit_code": measurement["exit_code"],
+                    "error_type": measurement["error_type"],
+                    "error": measurement["error"],
+                    "python_stderr": measurement["python_stderr"],
+                }
+            )
+            if measurement["status"] != "success":
                 baseline_failures.append(
                     {
                         "cohort": cohort,
                         "model_id": adapter.model_id,
-                        "reason": f"{type(exc).__name__}: {exc}",
+                        "reason": (
+                            f'{measurement["error_type"]}: {measurement["error"]}'
+                        ),
                     }
                 )
                 continue
+            report = measurement["result"]
             baseline_fingerprints.setdefault(cohort, report.dataset_fingerprint)
             baseline_result = _summarize_backtest(
-                report, cohort=cohort, elapsed_seconds=baseline_elapsed
+                report,
+                cohort=cohort,
+                elapsed_seconds=measurement["elapsed_seconds"],
             )
             baseline_summaries.extend(baseline_result["summaries"])
             baseline_evaluations.extend(baseline_result["evaluations"])
 
-    global_result = _run_global_mlforecast(panel, config)
+    global_measurement = run_isolated(
+        _run_global_mlforecast,
+        args=(panel, config),
+        timeout_seconds=3600.0,
+    )
+    isolated_resource_measurements.append(
+        {
+            "scope": "global_panel_candidate",
+            "cohort": "all",
+            "model_id": "mlforecast-global-lgbm",
+            "status": global_measurement["status"],
+            "fit_predict_seconds": global_measurement["elapsed_seconds"],
+            "peak_rss_mb": global_measurement["peak_rss_mb"],
+            "exit_code": global_measurement["exit_code"],
+            "error_type": global_measurement["error_type"],
+            "error": global_measurement["error"],
+            "python_stderr": global_measurement["python_stderr"],
+        }
+    )
+    if global_measurement["status"] != "success":
+        raise RuntimeError(
+            "isolated global MLForecast candidate failed: "
+            f'{global_measurement["error_type"]}: {global_measurement["error"]}'
+        )
+    global_result = global_measurement["result"]
     if qualification.dataset_fingerprint != global_result["dataset_fingerprint"]:
         raise RuntimeError("global panel fingerprint does not match the qualified input panel")
 
@@ -561,9 +607,21 @@ def run_comparison(
         "baseline_failures": baseline_failures,
         "process_peak_rss_mb": _process_peak_rss_mb(),
         "memory_measurement_scope": (
-            "Process-wide high-water mark; not isolated per model and not suitable "
-            "for ranking memory use."
+            "Compare candidate memory only through isolated_resource_measurements. "
+            "process_peak_rss_mb is the parent coordinator process high-water mark "
+            "and is not a candidate metric."
         ),
+        "resource_measurement_protocol": {
+            "process_start_method": "spawn",
+            "timeout_seconds_per_candidate": 3600.0,
+            "cpu_time_limit_seconds": None,
+            "address_space_limit_bytes": None,
+            "resource_limits_note": (
+                "No per-process CPU or address-space cap is imposed; every candidate "
+                "uses the same runner-provided limits in a fresh child process."
+            ),
+        },
+        "isolated_resource_measurements": isolated_resource_measurements,
         "cold_start_evaluation": (
             "Not evaluated: this benchmark requires a 180-day initial training history per SKU."
         ),
