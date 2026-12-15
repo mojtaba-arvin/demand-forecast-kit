@@ -269,12 +269,18 @@ def run_comparison() -> dict[str, Any]:
             "Process-wide high-water mark; not isolated per policy or library."
         ),
         "limitations": [
-            "The quantile policy targets a declared service level; the Stockpyl (r,Q) policy minimizes expected cost for fixed Q. Their reorder points need not match.",
-            "The service metrics are analytic normal-loss proxies, not observed service or simulated lost-sales results.",
-            "The average on-hand and fill-rate fields are approximations under the stated continuous-review normal-demand assumptions.",
-            "Demand is normal and lead time is fixed; intermittent, seasonal, correlated, and stochastic-lead-time demand require separate models.",
-            "No multi-echelon SSM/GSM comparison is claimed because the local product has no directly comparable network policy contract.",
-            "Synthetic results do not establish real inventory savings, physical receipts, or supplier lead-time truth.",
+            "The quantile policy targets a declared service level; the Stockpyl (r,Q) "
+            "policy minimizes expected cost for fixed Q. Their reorder points need not match.",
+            "The service metrics are analytic normal-loss proxies, not observed service "
+            "or simulated lost-sales results.",
+            "The average on-hand and fill-rate fields are approximations under the "
+            "stated continuous-review normal-demand assumptions.",
+            "Demand is normal and lead time is fixed; intermittent, seasonal, correlated, "
+            "and stochastic-lead-time demand require separate models.",
+            "No multi-echelon SSM/GSM comparison is claimed because the local product "
+            "has no directly comparable network policy contract.",
+            "Synthetic results do not establish real inventory savings, physical receipts, "
+            "or supplier lead-time truth.",
         ],
     }
 
