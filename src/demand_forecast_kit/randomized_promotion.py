@@ -64,7 +64,6 @@ class RandomizedPromotionEffect:
     exposed_control_units: int
     bootstrap_samples: int
     permutation_samples: int
-    seed: int
 
 
 def estimate_randomized_promotion_effect(
@@ -74,10 +73,12 @@ def estimate_randomized_promotion_effect(
     confidence_level: float = 0.95,
     bootstrap_samples: int = 2000,
     permutation_samples: int = 5000,
+    analysis_seed: int = 0,
 ) -> RandomizedPromotionEffect:
-    """Estimate the intention-to-treat effect for a verified randomized design.
+    """Estimate ITT for a caller-declared complete-randomization design.
 
-    Assignment, not actual exposure, defines treatment. This preserves the
+    The assignment seed is recorded as provenance but is not used to audit the
+    assignment process. Assignment, not actual exposure, defines treatment. This preserves the
     intention-to-treat estimand when non-compliance or contamination occurs.
     Each row must represent one independent randomization unit; aggregate
     repeated observations to that unit before calling this function.
@@ -200,5 +201,4 @@ def estimate_randomized_promotion_effect(
         exposed_control_units=exposed_control,
         bootstrap_samples=bootstrap_samples,
         permutation_samples=permutation_samples,
-        seed=analysis_seed,
     )
