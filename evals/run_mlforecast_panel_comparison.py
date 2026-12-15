@@ -532,6 +532,7 @@ def run_comparison(
                         "cohort": cohort,
                         "model_id": adapter.model_id,
                         "status": measurement["status"],
+                        "termination_reason": measurement["termination_reason"],
                         "fit_predict_seconds": measurement["elapsed_seconds"],
                         "timing_granularity": "combined_adapter_predict",
                         "baseline_rss_mb": measurement["baseline_rss_mb"],
@@ -564,6 +565,7 @@ def run_comparison(
                     "model_version": report.model_summaries[0].model_version,
                     "dataset_fingerprint": report.dataset_fingerprint,
                     "status": measurement["status"],
+                    "termination_reason": measurement["termination_reason"],
                     "fit_predict_seconds": measurement["elapsed_seconds"],
                     "timing_granularity": "combined_adapter_predict",
                     "baseline_rss_mb": measurement["baseline_rss_mb"],
@@ -670,6 +672,10 @@ def run_comparison(
             "peak_rss_delta_definition": (
                 "max(0, child peak RSS minus child baseline RSS); use for incremental "
                 "candidate memory, while peak_rss_mb remains absolute process high-water"
+            ),
+            "termination_classification": (
+                "SIGKILL is labelled sigkill_or_oom because the process exit code alone "
+                "cannot distinguish an OOM killer from an external SIGKILL."
             ),
             "timeout_seconds_per_candidate": 3600.0,
             "cpu_time_limit_seconds": None,
