@@ -35,15 +35,29 @@ def _inventory(warehouse: str, units: int) -> WarehouseInventory:
     )
 
 
+def _lane(
+    source: str, destination: str, unit_cost: int, capacity_units: int, transit_days: int
+) -> TransferLane:
+    return TransferLane(
+        source_warehouse_id=source,
+        destination_warehouse_id=destination,
+        unit_cost=unit_cost,
+        capacity_units=capacity_units,
+        transit_days=transit_days,
+        lane_id=f"{source}-{destination}-{unit_cost}-{transit_days}",
+        currency="EUR",
+    )
+
+
 def _scenarios() -> tuple[dict[str, Any], ...]:
     return (
         {
             "name": "competing-destination-global-optimum",
             "inventory": (_inventory("A", 4), _inventory("C", 4)),
             "lanes": (
-                TransferLane("A", "B", 1, 4, 1),
-                TransferLane("A", "D", 2, 4, 1),
-                TransferLane("C", "B", 3, 4, 2),
+                _lane("A", "B", 1, 4, 1),
+                _lane("A", "D", 2, 4, 1),
+                _lane("C", "B", 3, 4, 2),
             ),
             "demands": (
                 WarehouseDemand("B", "synthetic-sku", 4),
@@ -58,11 +72,11 @@ def _scenarios() -> tuple[dict[str, Any], ...]:
                 _inventory("E", 6),
             ),
             "lanes": (
-                TransferLane("A", "B", 2, 5, 1),
-                TransferLane("A", "D", 4, 4, 2),
-                TransferLane("C", "B", 3, 6, 2),
-                TransferLane("C", "D", 1, 3, 3),
-                TransferLane("E", "D", 5, 6, 1),
+                _lane("A", "B", 2, 5, 1),
+                _lane("A", "D", 4, 4, 2),
+                _lane("C", "B", 3, 6, 2),
+                _lane("C", "D", 1, 3, 3),
+                _lane("E", "D", 5, 6, 1),
             ),
             "demands": (
                 WarehouseDemand("B", "synthetic-sku", 9, priority=1),
@@ -129,6 +143,7 @@ def run_benchmark(*, repeats: int = 25) -> dict[str, Any]:
                 "source_warehouse_count": len(inventory),
                 "destination_count": len(demands),
                 "lane_count": len(lanes),
+                "currency": optimal_plan.currency,
                 "total_supply_units": sum(row.transferable_units for row in inventory),
                 "total_demand_units": sum(row.required_units for row in demands),
                 "repeat_count": repeats,
@@ -170,8 +185,8 @@ def run_benchmark(*, repeats: int = 25) -> dict[str, Any]:
         "limitations": [
             "Single SKU and one planning period only.",
             (
-                "No fixed dispatch costs, vehicle routing, expiry during transit, "
-                "or partial physical receipts."
+                "No fixed dispatch costs, vehicle routing, or multi-period shelf-life "
+                "optimization beyond the declared minimum remaining shelf-life threshold."
             ),
             (
                 "Synthetic objective and runtime results do not prove logistics savings "
