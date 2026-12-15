@@ -359,19 +359,28 @@ def allocate_interwarehouse_transfers(
     inventory_timestamps = {row.as_of for row in inventory}
     if inventory_timestamps != {planning_timestamp}:
         raise ValueError("all inventory rows must match the planning timestamp")
+    planning_start = _parse_timestamp("planning_timestamp", planning_timestamp)
     inventory = tuple(sorted(inventory, key=lambda row: (row.warehouse_id, row.lot_id)))
     lanes = tuple(
         sorted(
             lanes,
-            key=lambda row: (row.source_warehouse_id, row.destination_warehouse_id, row.unit_cost),
+            key=lambda row: (
+                row.source_warehouse_id,
+                row.destination_warehouse_id,
+                row.unit_cost,
+                row.transit_days,
+                row.lane_id,
+            ),
         )
     )
     demands = tuple(sorted(demands, key=lambda row: row.warehouse_id))
     _validate_inventory(inventory, sku_id)
+    plan_currency = _validate_lanes(lanes)
 
     positions: dict[str, int] = {}
     for row in inventory:
-        positions[row.warehouse_id] = positions.get(row.warehouse_id, 0) + row.transferable_units
+        available = _available_lot_units(row, planning_start)
+        positions[row.warehouse_id] = positions.get(row.warehouse_id, 0) + available
     demand_by_warehouse: dict[str, int] = {}
     for row in demands:
         if (
@@ -426,8 +435,7 @@ def allocate_interwarehouse_transfers(
         and lane.capacity_units > 0
         and any(
             row.warehouse_id == lane.source_warehouse_id
-            and row.transferable_units > 0
-            and row.handling_class == lane.handling_class
+            and _lot_meets_lane_shelf_life(row, lane, planning_start)
             for row in inventory
         )
         and any(
@@ -443,6 +451,10 @@ def allocate_interwarehouse_transfers(
     penalty = unmet_penalty_cost if unmet_penalty_cost is not None else maximum_total_lane_cost + 1
     if type(penalty) is not int or penalty <= maximum_total_lane_cost:
         raise ValueError("unmet_penalty_cost must exceed the maximum possible aggregate lane cost")
+    maximum_priority = max((row.priority for row in demands), default=0)
+    maximum_objective = maximum_total_lane_cost + penalty * (maximum_priority + 1) * total_demand
+    if maximum_objective > MAX_INT64:
+        raise ValueError("maximum objective exceeds the OR-Tools signed 64-bit integer range")
 
     try:
         min_cost_flow = cast(Any, import_module("ortools.graph.python.min_cost_flow"))
@@ -467,8 +479,7 @@ def allocate_interwarehouse_transfers(
             row
             for row in inventory
             if row.warehouse_id == lane.source_warehouse_id
-            and row.transferable_units > 0
-            and row.handling_class == lane.handling_class
+            and _lot_meets_lane_shelf_life(row, lane, planning_start)
         )
         capacity = min(lane.capacity_units, sum(row.transferable_units for row in lot_rows))
         if capacity <= 0:
@@ -512,6 +523,7 @@ def allocate_interwarehouse_transfers(
             status="solver_failure",
             planning_timestamp=planning_timestamp,
             sku_id=sku_id,
+            currency=plan_currency,
             allocations=(),
             unmet_by_warehouse=dict(demand_by_warehouse),
             inbound_coverage_by_warehouse=inbound_coverage,
@@ -526,7 +538,8 @@ def allocate_interwarehouse_transfers(
 
     allocations: list[TransferAllocation] = []
     remaining_lot_units = {
-        (row.warehouse_id, row.lot_id): row.transferable_units for row in inventory
+        (row.warehouse_id, row.lot_id): _available_lot_units(row, planning_start)
+        for row in inventory
     }
     penalty_by_warehouse = {
         metadata[0]: metadata[2] for kind, metadata in arc_meta if kind == "unmet"
@@ -545,12 +558,14 @@ def allocate_interwarehouse_transfers(
                     remaining_lot_units[lot_key] -= moved
                     allocations.append(
                         TransferAllocation(
+                            lane_id=lane.lane_id,
                             source_warehouse_id=lane.source_warehouse_id,
                             destination_warehouse_id=lane.destination_warehouse_id,
                             sku_id=sku_id,
                             lot_id=lot.lot_id,
                             units=moved,
                             unit_cost=lane.unit_cost,
+                            currency=lane.currency,
                             transit_days=lane.transit_days,
                             total_cost=moved * lane.unit_cost,
                         )
@@ -587,6 +602,7 @@ def allocate_interwarehouse_transfers(
         status="optimal_with_unmet_demand" if total_unmet else "optimal",
         planning_timestamp=planning_timestamp,
         sku_id=sku_id,
+        currency=plan_currency,
         allocations=tuple(allocations),
         unmet_by_warehouse=unmet,
         inbound_coverage_by_warehouse=inbound_coverage,
