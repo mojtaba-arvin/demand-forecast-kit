@@ -72,7 +72,6 @@ def test_paired_comparisons_use_sku_as_the_independent_cluster() -> None:
     assert all(row["mean_difference"] < 0.0 for row in results)
 
 
-
 def test_holm_adjustment_corrects_primary_comparison_family() -> None:
     from evals.run_mlforecast_panel_comparison import _apply_holm_adjustment
 
