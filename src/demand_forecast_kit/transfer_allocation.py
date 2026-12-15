@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from importlib import import_module
 from typing import Any, cast
 
@@ -63,6 +64,21 @@ class WarehouseDemand:
 
 
 @dataclass(frozen=True, slots=True)
+class InboundShipment:
+    """Committed inbound shipment; received lots must already be in on-hand inventory."""
+
+    shipment_id: str
+    destination_warehouse_id: str
+    sku_id: str
+    eta: str
+    expected_units: int
+    received_units: int = 0
+    status: str = "in_transit"
+    handling_class: str = "ambient"
+    received_lots: tuple[tuple[str, int], ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class TransferAllocation:
     source_warehouse_id: str
     destination_warehouse_id: str
@@ -83,6 +99,8 @@ class TransferPlan:
     sku_id: str
     allocations: tuple[TransferAllocation, ...]
     unmet_by_warehouse: dict[str, int]
+    inbound_coverage_by_warehouse: dict[str, int]
+    net_demand_by_warehouse: dict[str, int]
     unused_surplus_by_warehouse: dict[str, int]
     total_transferred_units: int
     total_unmet_units: int
@@ -121,6 +139,124 @@ def _validate_inventory(rows: tuple[WarehouseInventory, ...], sku_id: str) -> No
             raise ValueError(f"inventory status quantities exceed available units for {key!r}")
 
 
+def _parse_timestamp(name: str, value: str) -> datetime:
+    if not value.strip():
+        raise ValueError(f"{name} must be a non-blank ISO timestamp")
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError(f"{name} must be an ISO timestamp") from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError(f"{name} must be timezone-aware")
+    return parsed
+
+
+def _net_destination_demands(
+    inventory: tuple[WarehouseInventory, ...],
+    demands: tuple[WarehouseDemand, ...],
+    inbound_shipments: tuple[InboundShipment, ...],
+    *,
+    planning_timestamp: str,
+    planning_horizon_days: int,
+    sku_id: str,
+) -> tuple[dict[str, int], dict[str, int]]:
+    if type(planning_horizon_days) is not int or planning_horizon_days < 0:
+        raise ValueError("planning_horizon_days must be a non-negative integer")
+    start = _parse_timestamp("planning_timestamp", planning_timestamp)
+    horizon_end = start + timedelta(days=planning_horizon_days)
+    demand_by_warehouse = {row.warehouse_id: row.required_units for row in demands}
+    demand_handling = {row.warehouse_id: row.handling_class for row in demands}
+    inventory_lots = {(row.warehouse_id, row.lot_id): row for row in inventory}
+    seen_shipments: set[str] = set()
+    valid_statuses = {"planned", "in_transit", "partially_received", "received", "cancelled"}
+    for shipment in inbound_shipments:
+        if (
+            not shipment.shipment_id.strip()
+            or not shipment.destination_warehouse_id.strip()
+            or not shipment.sku_id.strip()
+            or not shipment.handling_class.strip()
+        ):
+            raise ValueError("inbound shipment identity and handling fields must be non-blank")
+        if shipment.shipment_id in seen_shipments:
+            raise ValueError(f"duplicate inbound shipment: {shipment.shipment_id}")
+        seen_shipments.add(shipment.shipment_id)
+        if shipment.sku_id != sku_id:
+            raise ValueError("inbound shipment SKU must match the one-SKU planning run")
+        if shipment.destination_warehouse_id not in demand_by_warehouse:
+            raise ValueError("inbound shipment destination must have a demand record")
+        if shipment.handling_class != demand_handling[shipment.destination_warehouse_id]:
+            raise ValueError("inbound shipment handling class must match destination demand")
+        if (
+            type(shipment.expected_units) is not int
+            or shipment.expected_units < 1
+            or type(shipment.received_units) is not int
+            or not 0 <= shipment.received_units <= shipment.expected_units
+        ):
+            raise ValueError("inbound expected/received quantities must be valid non-negative integers")
+        if shipment.status not in valid_statuses:
+            raise ValueError("inbound shipment status is not supported")
+        if shipment.status == "planned" and shipment.received_units != 0:
+            raise ValueError("planned inbound shipments cannot have received units")
+        if shipment.status == "in_transit" and shipment.received_units != 0:
+            raise ValueError("in_transit shipments with receipts must use partially_received status")
+        if shipment.status == "partially_received" and not (
+            0 < shipment.received_units < shipment.expected_units
+        ):
+            raise ValueError("partially_received status requires a partial receipt")
+        if shipment.status == "received" and shipment.received_units != shipment.expected_units:
+            raise ValueError("received status requires all expected units to be received")
+        if type(shipment.received_lots) is not tuple:
+            raise ValueError("received_lots must be an immutable tuple")
+        if shipment.received_units == 0 and shipment.received_lots:
+            raise ValueError("received_lots must be empty when received_units is zero")
+        if shipment.received_units > 0:
+            if (
+                not shipment.received_lots
+                or sum(units for _, units in shipment.received_lots) != shipment.received_units
+            ):
+                raise ValueError("received_lots must account for every received unit")
+            seen_lots: set[str] = set()
+            for lot_id, units in shipment.received_lots:
+                if (
+                    not lot_id.strip()
+                    or type(units) is not int
+                    or units < 1
+                    or lot_id in seen_lots
+                ):
+                    raise ValueError("received lot references and quantities must be valid and unique")
+                seen_lots.add(lot_id)
+                lot = inventory_lots.get((shipment.destination_warehouse_id, lot_id))
+                if lot is None or lot.sku_id != sku_id or lot.available_units < units:
+                    raise ValueError(
+                        "received units must already be represented by destination on-hand lots"
+                    )
+        eta = _parse_timestamp("inbound shipment eta", shipment.eta)
+        if (
+            shipment.status in {"in_transit", "partially_received"}
+            and start <= eta <= horizon_end
+        ):
+            outstanding = shipment.expected_units - shipment.received_units
+            demand_by_warehouse[shipment.destination_warehouse_id] = (
+                demand_by_warehouse[shipment.destination_warehouse_id]
+            )
+            seen_shipments.add(shipment.shipment_id)
+            outstanding_by_warehouse = locals().get("outstanding_by_warehouse", {})
+            outstanding_by_warehouse[shipment.destination_warehouse_id] = (
+                outstanding_by_warehouse.get(shipment.destination_warehouse_id, 0)
+                + outstanding
+            )
+    outstanding_by_warehouse = locals().get("outstanding_by_warehouse", {})
+    inbound_coverage = {
+        warehouse: min(required, outstanding_by_warehouse.get(warehouse, 0))
+        for warehouse, required in demand_by_warehouse.items()
+    }
+    net_demand = {
+        warehouse: max(0, required - inbound_coverage[warehouse])
+        for warehouse, required in demand_by_warehouse.items()
+    }
+    return inbound_coverage, net_demand
+
+
 def allocate_interwarehouse_transfers(
     inventory: tuple[WarehouseInventory, ...],
     lanes: tuple[TransferLane, ...],
@@ -128,12 +264,17 @@ def allocate_interwarehouse_transfers(
     *,
     planning_timestamp: str,
     unmet_penalty_cost: int | None = None,
+    inbound_shipments: tuple[InboundShipment, ...] = (),
+    planning_horizon_days: int = 0,
 ) -> TransferPlan:
     """Solve a one-period, one-SKU min-cost transfer problem.
 
     Inventory available for dispatch excludes reserved, damaged, expired and
     protected units. In-transit stock is reported in the source contract but
-    is deliberately not treated as available supply. A high-cost dummy source
+    is deliberately not treated as available supply. Committed inbound shipments
+    reduce destination shortage only for outstanding units with ETA inside the
+    explicit planning horizon; received units must already appear in destination
+    on-hand lots. A high-cost dummy source
     represents unmet demand, allowing a feasible diagnostic plan even when
     the real network cannot satisfy all destinations.
 
@@ -178,6 +319,16 @@ def allocate_interwarehouse_transfers(
         if row.warehouse_id in demand_by_warehouse:
             raise ValueError(f"duplicate destination demand: {row.warehouse_id}")
         demand_by_warehouse[row.warehouse_id] = row.required_units
+
+    inbound_coverage, net_demand_by_warehouse = _net_destination_demands(
+        inventory,
+        demands,
+        inbound_shipments,
+        planning_timestamp=planning_timestamp,
+        planning_horizon_days=planning_horizon_days,
+        sku_id=sku_id,
+    )
+    demand_by_warehouse = net_demand_by_warehouse
 
     for lane in lanes:
         if (
@@ -297,6 +448,8 @@ def allocate_interwarehouse_transfers(
             sku_id=sku_id,
             allocations=(),
             unmet_by_warehouse=dict(demand_by_warehouse),
+            inbound_coverage_by_warehouse=inbound_coverage,
+            net_demand_by_warehouse=dict(demand_by_warehouse),
             unused_surplus_by_warehouse=dict(positions),
             total_transferred_units=0,
             total_unmet_units=total_demand,
@@ -370,6 +523,8 @@ def allocate_interwarehouse_transfers(
         sku_id=sku_id,
         allocations=tuple(allocations),
         unmet_by_warehouse=unmet,
+        inbound_coverage_by_warehouse=inbound_coverage,
+        net_demand_by_warehouse=dict(demand_by_warehouse),
         unused_surplus_by_warehouse=unused,
         total_transferred_units=total_transferred,
         total_unmet_units=total_unmet,
@@ -387,6 +542,8 @@ def allocate_greedy_interwarehouse_transfers(
     *,
     planning_timestamp: str,
     unmet_penalty_cost: int | None = None,
+    inbound_shipments: tuple[InboundShipment, ...] = (),
+    planning_horizon_days: int = 0,
 ) -> TransferPlan:
     """Return a deterministic priority-first, cheapest-lane greedy baseline.
 
@@ -419,6 +576,16 @@ def allocate_greedy_interwarehouse_transfers(
         if demand.warehouse_id in demand_by_warehouse:
             raise ValueError(f"duplicate destination demand: {demand.warehouse_id}")
         demand_by_warehouse[demand.warehouse_id] = demand.required_units
+
+    inbound_coverage, net_demand_by_warehouse = _net_destination_demands(
+        inventory,
+        demands,
+        inbound_shipments,
+        planning_timestamp=planning_timestamp,
+        planning_horizon_days=planning_horizon_days,
+        sku_id=sku_id,
+    )
+    demand_by_warehouse = net_demand_by_warehouse
 
     positions: dict[str, int] = {}
     remaining_by_lot: dict[tuple[str, str], int] = {}
@@ -536,6 +703,8 @@ def allocate_greedy_interwarehouse_transfers(
         sku_id=sku_id,
         allocations=tuple(allocations),
         unmet_by_warehouse=unmet,
+        inbound_coverage_by_warehouse=inbound_coverage,
+        net_demand_by_warehouse=dict(demand_by_warehouse),
         unused_surplus_by_warehouse=unused,
         total_transferred_units=total_transferred,
         total_unmet_units=total_unmet,
