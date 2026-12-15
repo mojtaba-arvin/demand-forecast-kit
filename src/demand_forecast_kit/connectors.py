@@ -729,14 +729,10 @@ class ReferenceFixtureConnector:
             _aware_datetime("since", since)
         page_limit = self.config.page_size if limit is None else min(limit, self.config.page_size)
         if type(page_limit) is not int or page_limit <= 0:
-            raise ValueError(
-                "limit must be a positive integer; values above page_size are capped"
-            )
+            raise ValueError("limit must be a positive integer; values above page_size are capped")
         query_fingerprint = self._query_fingerprint(since)
         offset = self._decode_cursor(cursor, query_fingerprint) if cursor else 0
-        lower_bound = (
-            since - timedelta(seconds=self.config.overlap_seconds) if since else None
-        )
+        lower_bound = since - timedelta(seconds=self.config.overlap_seconds) if since else None
 
         unique: dict[str, CanonicalEventEnvelope] = {}
         for event in self._events:
@@ -773,9 +769,7 @@ class ReferenceFixtureConnector:
         page_events = tuple(ordered[offset : offset + page_limit])
         end = offset + len(page_events)
         has_more = end < len(ordered)
-        next_cursor = (
-            self._encode_cursor(end, query_fingerprint) if has_more else None
-        )
+        next_cursor = self._encode_cursor(end, query_fingerprint) if has_more else None
         trusted_times = [
             event.event_time
             for event in page_events
