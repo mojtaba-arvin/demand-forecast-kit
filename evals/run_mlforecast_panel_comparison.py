@@ -552,9 +552,7 @@ def run_comparison(
                     {
                         "cohort": cohort,
                         "model_id": adapter.model_id,
-                        "reason": (
-                            f'{measurement["error_type"]}: {measurement["error"]}'
-                        ),
+                        "reason": (f"{measurement['error_type']}: {measurement['error']}"),
                     }
                 )
                 continue
@@ -639,7 +637,7 @@ def run_comparison(
     if global_result is None:
         raise RuntimeError(
             "isolated global MLForecast candidate failed: "
-            f'{global_measurement["error_type"]}: {global_measurement["error"]}'
+            f"{global_measurement['error_type']}: {global_measurement['error']}"
         )
     if qualification.dataset_fingerprint != global_result["dataset_fingerprint"]:
         raise RuntimeError("global panel fingerprint does not match the qualified input panel")
