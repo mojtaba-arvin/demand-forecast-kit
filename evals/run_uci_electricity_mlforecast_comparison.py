@@ -25,13 +25,13 @@ from demand_forecast_kit.datasets import (
 )
 from demand_forecast_kit.models.lightgbm import LightGBMAdapter
 from demand_forecast_kit.models.seasonal_naive import SeasonalNaiveAdapter
+from demand_forecast_kit.retail_benchmark import COHORTS, sha256_file
 from demand_forecast_kit.models.statistical import (
     AutoETSAdapter,
     CrostonAdapter,
     ThetaAdapter,
     TSBAdapter,
 )
-from demand_forecast_kit.retail_benchmark import COHORTS, sha256_file
 
 
 try:
