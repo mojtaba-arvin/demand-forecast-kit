@@ -199,7 +199,7 @@ def run_cold_start_comparison(
                 test_start = date.fromisoformat(row["test_start_timestamp"])
                 test_end = date.fromisoformat(row["test_end_timestamp"])
                 actuals = panel.filter(
-                    (pl.col("series_id") == row["series_id"])
+                    (pl.col("series_id").cast(pl.String) == str(row["series_id"]))
                     & (pl.col("timestamp") >= test_start)
                     & (pl.col("timestamp") <= test_end)
                 ).get_column("demand").to_list()
