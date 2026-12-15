@@ -157,8 +157,12 @@ def _run_scenario(
                         "method": method,
                         "nonnegative": nonnegative,
                         "mean_absolute_adjustment": float(np.mean(np.abs(values - base_samples))),
-                        "mean_absolute_difference_from_local": float(np.mean(np.abs(values - local_values))),
-                        "reconciled_mae_against_known_truth": float(np.mean(np.abs(values - true_samples))),
+                        "mean_absolute_difference_from_local": float(
+                            np.mean(np.abs(values - local_values))
+                        ),
+                        "reconciled_mae_against_known_truth": float(
+                            np.mean(np.abs(values - true_samples))
+                        ),
                         "runtime_seconds": elapsed,
                     }
                 )
@@ -183,7 +187,9 @@ def _run_scenario(
         "forecast_sample_count": forecast_samples,
         "seed": seed,
         "process_peak_rss_bytes": process_peak_rss_bytes,
-        "memory_measurement_scope": "process-wide cumulative peak RSS; not isolated by implementation",
+        "memory_measurement_scope": (
+            "process-wide cumulative peak RSS; not isolated by implementation"
+        ),
         "covariance_condition_number": (
             covariance_condition if np.isfinite(covariance_condition) else None
         ),
@@ -241,7 +247,7 @@ def run_comparison(
             "The local fixed-shrinkage covariance estimator is not identical to "
             "HierarchicalForecast's Schäfer-Strimmer mint_shrink estimator.",
             "Runtime and process-wide peak RSS on small synthetic fixtures are diagnostic; "
-            "memory is not isolated by implementation and neither metric is a production-scale ranking.",
+            "memory is not isolated by implementation; neither metric is a production-scale ranking.",
             "This comparison evaluates point reconciliation, not probabilistic "
             "interval calibration.",
         ],
