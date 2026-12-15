@@ -112,6 +112,9 @@ def _run_global_mlforecast(
             'Install the optional "panel-research" and "lightgbm" extras to run this benchmark.'
         ) from exc
 
+    dataset_fingerprint = qualify_backtest_history(
+        panel.select("series_id", "timestamp", "demand"), config
+    ).dataset_fingerprint
     series_groups = panel.partition_by("series_id", maintain_order=True)
     if len(series_groups) < 2:
         raise ValueError("global panel evaluation requires at least two series")
@@ -254,6 +257,7 @@ def _run_global_mlforecast(
         )
 
     return {
+        "dataset_fingerprint": dataset_fingerprint,
         "model_id": "mlforecast-global-lgbm",
         "model_version": f"mlforecast-{version('mlforecast')}+lightgbm-{version('lightgbm')}",
         "training_scope": "one global model fitted to the complete multi-series panel at each origin",
@@ -301,6 +305,7 @@ def run_comparison(
 
     baseline_summaries: list[dict[str, Any]] = []
     baseline_fingerprints: dict[str, str] = {}
+    baseline_failures: list[dict[str, str]] = []
     for cohort in COHORTS:
         cohort_panel = panel.filter(pl.col("cohort") == cohort).drop("cohort")
         if cohort_panel.is_empty():
@@ -324,15 +329,26 @@ def run_comparison(
                     TSBAdapter(conformal_windows=2),
                 ]
             )
-        report = run_backtest(cohort_panel, adapters, config)
-        baseline_fingerprints[cohort] = report.dataset_fingerprint
-        baseline_summaries.extend(
-            _summarize_backtest(report, cohort=cohort)["summaries"]
-        )
+        for adapter in adapters:
+            try:
+                report = run_backtest(cohort_panel, [adapter], config)
+            except Exception as exc:
+                baseline_failures.append(
+                    {
+                        "cohort": cohort,
+                        "model_id": adapter.model_id,
+                        "reason": f"{type(exc).__name__}: {exc}",
+                    }
+                )
+                continue
+            baseline_fingerprints.setdefault(cohort, report.dataset_fingerprint)
+            baseline_summaries.extend(
+                _summarize_backtest(report, cohort=cohort)["summaries"]
+            )
 
     global_result = _run_global_mlforecast(panel, config)
-    if qualification.dataset_fingerprint != next(iter(baseline_fingerprints.values())):
-        raise RuntimeError("global and per-series benchmark fingerprints do not match")
+    if qualification.dataset_fingerprint != global_result["dataset_fingerprint"]:
+        raise RuntimeError("global panel fingerprint does not match the qualified input panel")
 
     payload: dict[str, Any] = {
         "schema_version": 1,
@@ -365,6 +381,8 @@ def run_comparison(
         },
         "global_model": global_result,
         "per_series_baselines": baseline_summaries,
+        "baseline_dataset_fingerprints_by_cohort": baseline_fingerprints,
+        "baseline_failures": baseline_failures,
         "limitations": [
             "This is a point-forecast comparison; it does not evaluate probabilistic interval calibration.",
             "UCI Online Retail contains transaction sales, not numeric on-hand snapshots, stockout labels, purchase-order events, physical receipts, or supplier realized lead times.",
