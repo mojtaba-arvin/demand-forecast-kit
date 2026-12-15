@@ -52,6 +52,20 @@ def test_short_history_cohorts_use_only_initial_window() -> None:
     assert panel.get_column("cohort").is_not_null().all()
 
 
+@pytest.mark.parametrize("history_days", [1, 7, 14, 30])
+def test_all_declared_cold_start_history_boundaries_are_selectable(
+    history_days: int,
+) -> None:
+    panel, counts = build_cold_start_panel(
+        _daily_panel(),
+        history_days=history_days,
+        horizon_days=7,
+    )
+
+    assert sum(counts.values()) >= 2
+    assert panel.get_column("cohort").is_not_null().all()
+
+
 def test_future_target_changes_do_not_change_initial_cohort_assignment() -> None:
     daily = _daily_panel()
     altered = daily.with_columns(
