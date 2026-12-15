@@ -36,6 +36,21 @@ python evals/run_uci_online_retail_benchmark.py /path/to/Online\\ Retail.xlsx
 For a smaller development run, use `--max-skus-per-cohort 3`. The default is
 10 SKUs per cohort.
 
+## Global MLForecast model comparison
+
+The dedicated UCI workflow additionally runs a panel-level point-forecast comparison. At each rolling origin, one MLForecast LightGBM model is fitted across all selected SKU histories and forecasts the same 14-day horizon. The comparator runs the existing per-series LightGBM and StatsForecast adapters on the same frozen cohort sample and cutoffs.
+
+- Initial training window: 180 days.
+- Forecast horizon: 14 days.
+- Origin step: 7 days.
+- Features: lags 1, 7, 14, and 28 plus calendar day-of-week.
+- Metrics: macro MASE, WAPE, and signed bias by dense/intermittent/very-intermittent cohort.
+- Provenance: UCI workbook SHA-256, canonical panel fingerprint, MLForecast and LightGBM versions, fold timing, and explicit baseline failures.
+- Resource caveats: process-wide peak RSS is reported but is not isolated per model; cold-start is not evaluated because each SKU requires 180 days of initial history.
+- Artifact: `uci-online-retail-mlforecast-panel-comparison`.
+
+This comparison evaluates point forecasts only. It also reports paired SKU-cluster bootstrap confidence intervals and randomization-inference p-values for MASE, WAPE, and absolute signed bias; rolling-origin folds are aggregated within each SKU before resampling so correlated folds are not treated as independent. It does not evaluate probabilistic interval calibration, inventory costs, stockout censoring, physical receipts, or supplier lead-time performance. The UCI dataset is transaction sales history and cannot establish those outcomes. The global model is trained across the panel; current per-series adapters are evaluated independently. Results must be interpreted by cohort and are not universal accuracy claims. Paired inference is based on the 10 selected SKUs per cohort and has limited power; confidence intervals and effect sizes matter more than a single p-value.
+
 ## Preprocessing contract
 
 - Exclude cancellation invoices (InvoiceNo beginning with `C`, case-insensitive).
