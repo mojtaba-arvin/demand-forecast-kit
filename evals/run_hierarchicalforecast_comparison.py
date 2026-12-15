@@ -103,9 +103,8 @@ def _run_scenario(
 
     # Include negative base values to exercise the nonnegative reconciliation boundary.
     bottom_base = rng.normal(12.0, 10.0, size=(forecast_samples, bottom_count))
-    aggregate_base = (
-        bottom_base @ summing_matrix[:aggregate_count].T
-        + rng.normal(0.0, 4.0, size=(forecast_samples, aggregate_count))
+    aggregate_base = bottom_base @ summing_matrix[:aggregate_count].T + rng.normal(
+        0.0, 4.0, size=(forecast_samples, aggregate_count)
     )
     base_samples = np.column_stack((aggregate_base, bottom_base))
 
@@ -199,10 +198,7 @@ def run_comparison(
             'Install the optional "reconciliation-research" extra to run this comparison.'
         ) from exc
 
-    results = [
-        _run_scenario(name, seed=seed + index)
-        for index, name in enumerate(SCENARIOS)
-    ]
+    results = [_run_scenario(name, seed=seed + index) for index, name in enumerate(SCENARIOS)]
     if any(not result["hierarchicalforecast"] for result in results):
         raise RuntimeError("HierarchicalForecast produced no successful method results")
     payload: dict[str, Any] = {
