@@ -275,6 +275,7 @@ def run_cold_start_comparison(
             global_result["evaluation_role"] = "global_panel_candidate"
             for summary in global_result["summaries_by_cohort"]:
                 summary["evaluation_role"] = "global_panel_candidate"
+                summary["model_id"] = "mlforecast-global-lgbm"
             for row in global_result["evaluations"]:
                 row["evaluation_role"] = "global_panel_candidate"
                 test_start = date.fromisoformat(row["test_start_timestamp"])
