@@ -57,6 +57,7 @@ class TransferLane:
     available: bool = True
     handling_class: str = "ambient"
     min_remaining_shelf_life_days: int = 0
+    allowed_handling_classes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -170,10 +171,15 @@ def _available_lot_units(row: WarehouseInventory, planning_start: datetime) -> i
     return row.transferable_units
 
 
+def _lane_accepts_handling_class(lane: TransferLane, handling_class: str) -> bool:
+    allowed = lane.allowed_handling_classes or (lane.handling_class,)
+    return handling_class in allowed
+
+
 def _lot_meets_lane_shelf_life(
     row: WarehouseInventory, lane: TransferLane, planning_start: datetime
 ) -> bool:
-    if row.handling_class != lane.handling_class:
+    if not _lane_accepts_handling_class(lane, row.handling_class):
         return False
     if _available_lot_units(row, planning_start) <= 0:
         return False
@@ -218,6 +224,13 @@ def _validate_lanes(lanes: tuple[TransferLane, ...]) -> str | None:
             raise ValueError("lane available must be a boolean")
         if type(lane.handling_class) is not str or not lane.handling_class.strip():
             raise ValueError("lane handling_class must be non-blank")
+        if type(lane.allowed_handling_classes) is not tuple or any(
+            type(value) is not str or not value.strip()
+            for value in lane.allowed_handling_classes
+        ):
+            raise ValueError("allowed_handling_classes must be a tuple of non-blank strings")
+        if len(set(lane.allowed_handling_classes)) != len(lane.allowed_handling_classes):
+            raise ValueError("allowed_handling_classes must be unique")
         if type(lane.unit_cost) is not int or lane.unit_cost < 0:
             raise ValueError("lane unit_cost must be a non-negative integer cost unit")
         if type(lane.capacity_units) is not int or lane.capacity_units < 0:
@@ -806,7 +819,7 @@ def allocate_greedy_interwarehouse_transfers(
                 or not lane.available
                 or lane_remaining[lane_index] == 0
                 or lane.transit_days > planning_horizon_days
-                or lane.handling_class != demand.handling_class
+                or not _lane_accepts_handling_class(lane, demand.handling_class)
             ):
                 continue
             lots = sorted(
