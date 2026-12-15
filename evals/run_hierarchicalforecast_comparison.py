@@ -15,6 +15,7 @@ from typing import Any
 
 from demand_forecast_kit.reconciliation import MinTReconciler
 
+
 def _crossed_hierarchy(
     warehouses: tuple[str, ...],
     skus: tuple[str, ...],
