@@ -164,9 +164,10 @@ def _parse_timestamp(name: str, value: str) -> datetime:
 
 
 def _available_lot_units(row: WarehouseInventory, planning_start: datetime) -> int:
-    if row.expires_at is not None and _parse_timestamp(
-        "inventory expires_at", row.expires_at
-    ) <= planning_start:
+    if (
+        row.expires_at is not None
+        and _parse_timestamp("inventory expires_at", row.expires_at) <= planning_start
+    ):
         return 0
     return row.transferable_units
 
@@ -225,8 +226,7 @@ def _validate_lanes(lanes: tuple[TransferLane, ...]) -> str | None:
         if type(lane.handling_class) is not str or not lane.handling_class.strip():
             raise ValueError("lane handling_class must be non-blank")
         if type(lane.allowed_handling_classes) is not tuple or any(
-            type(value) is not str or not value.strip()
-            for value in lane.allowed_handling_classes
+            type(value) is not str or not value.strip() for value in lane.allowed_handling_classes
         ):
             raise ValueError("allowed_handling_classes must be a tuple of non-blank strings")
         if len(set(lane.allowed_handling_classes)) != len(lane.allowed_handling_classes):
