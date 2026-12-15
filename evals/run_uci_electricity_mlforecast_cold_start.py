@@ -6,12 +6,12 @@ from __future__ import annotations
 
 import argparse
 import json
-from datetime import date
 import platform
 import sys
+from datetime import date, datetime
 from importlib.metadata import PackageNotFoundError, version
-from statistics import fmean, median
 from pathlib import Path
+from statistics import fmean, median
 from time import perf_counter
 from typing import Any
 
@@ -75,7 +75,7 @@ def _training_values_for_series(
     history_days: int,
 ) -> list[float]:
     train_end = (
-        date.fromisoformat(train_end_timestamp)
+        datetime.fromisoformat(train_end_timestamp)
         if isinstance(train_end_timestamp, str)
         else train_end_timestamp
     )
