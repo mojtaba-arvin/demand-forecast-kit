@@ -76,6 +76,22 @@ Therefore preserve #120's full-chain evidence gate and #75's frozen independent-
 | frePPLe | MIT manufacturing APS/planning analogue, with customer/item/location forecasts and material/production planning. | Not a direct dependency of the current SKU/retail forecast kit. | Use as an architecture/evaluation reference if manufacturing APS scope becomes explicit; do not embed or fork now. |
 | Meridian / mmd607 supply-chain-intelligence | MIT workflow and test-pattern references for forecast-to-procurement, rolling-origin evaluation and policy-aware optimization. | Target already implements its own forecast, lead-time and inventory evaluation boundaries. | Reference selected tests/contract patterns only; inspect any source/data before reuse. |
 
+### Verified implementation baseline — `main` at `2083abc97fb1a5bfc40dd9c9443d646d59144ada`
+
+The Stage 1 source inspection confirms the following starting point; it is a snapshot, not an adoption decision:
+
+| Area | Verified current state | Consequence for this plan |
+|---|---|---|
+| Packaging | Python `>=3.13`; Polars is the core dependency. Optional extras include `stats`, `lightgbm`, `chronos`, and benchmark utilities. No MLForecast, OR-Tools, Stockpyl, HierarchicalForecast, or Pyomo extra is present. | Candidate libraries remain optional and must earn adoption through isolated evaluation. |
+| Forecast adapters | Public adapter exports include SeasonalNaive, LightGBM, Chronos2, and StatsForecast AutoARIMA, AutoETS, Croston, Theta, and TSB adapters. | Reuse current baselines; do not rebuild StatsForecast or LightGBM integration. |
+| Model metadata | The current model registry module records license/provenance metadata for Chronos2 weights; it is not a general dynamic model catalog. | Any MLForecast work must follow the actual adapter/export and provenance contracts, not assume a dynamic registry already exists. |
+| Hierarchy | Custom `MinTReconciler` accepts aligned out-of-sample residuals, estimates a shrinkage covariance, applies ridge regularization, reconciles samples, clips bottom-level values at zero, and rebuilds aggregates before calculating quantiles. | Differential tests must explicitly account for this non-negative bottom-up reconstruction behavior and compare equivalent semantics. |
+| Replenishment | `reorder_point` interpolates a cumulative lead-time-demand quantile at a target service level; `safety_stock` returns the non-negative difference between reorder point and expected cumulative lead-time demand. | Stockpyl comparisons must use cumulative lead-time distributions and must not sum marginal daily quantiles. |
+| Promotion drivers | `estimate_demand_driver_effects` fits OLS demand against price and a promotion indicator and explicitly describes coefficients as conditional associations, not causal lift. | Keep current outputs associative until a valid treatment/control design and identification diagnostics are implemented. |
+| ERP integration | A read-oriented ERPNext/Frappe connector and local operational store already exist. The reconciliation contract covers Bin, Sales Invoice, Sales Invoice Item, Purchase Order, and Purchase Order Item. | General ERP/WMS/MES connector work must extend and generalize contracts carefully; it must not duplicate or silently alter the existing ERPNext connector. |
+| Inter-warehouse optimization | No OR-Tools/SimpleMinCostFlow transfer allocator was found in the inspected package manifest or relevant source search. | Define the transfer domain contract before adding a solver or execution surface. |
+| Shared analytics integration | No Data-to-Decision adapter or shared-service dependency is present in the inspected package manifest/source search. | Treat #375 as an optional contract-fit assessment, not an existing integration. |
+
 ### Specific improvement candidates
 
 1. **MLForecast adapter evaluation:** compare it with the existing LightGBM and StatsForecast stack on identical leakage-safe rolling origins, series cohorts and forecast horizons. Record WAPE/MASE, signed bias, pinball loss/interval coverage where supported, runtime, cold-start behavior and feature availability. Add it only if it provides repeatable segment-level benefit and passes the existing adapter contract.
