@@ -105,6 +105,7 @@ class TransferPlan:
 
     status: str
     planning_timestamp: str
+    planning_horizon_days: int
     sku_id: str
     currency: str | None
     allocations: tuple[TransferAllocation, ...]
@@ -339,7 +340,7 @@ def allocate_interwarehouse_transfers(
     planning_timestamp: str,
     unmet_penalty_cost: int | None = None,
     inbound_shipments: tuple[InboundShipment, ...] = (),
-    planning_horizon_days: int = 0,
+    planning_horizon_days: int,
 ) -> TransferPlan:
     """Solve a one-period, one-SKU min-cost transfer problem.
 
@@ -356,12 +357,14 @@ def allocate_interwarehouse_transfers(
     multi-period optimization, fixed dispatch cost, or service-level optimization
     beyond the priority-weighted unmet-demand penalty is performed.
     """
+    if type(inventory) is not tuple or type(lanes) is not tuple or type(demands) is not tuple:
+        raise ValueError("inventory, lanes, and demands must be immutable tuples")
+    if type(inbound_shipments) is not tuple:
+        raise ValueError("inbound_shipments must be an immutable tuple")
     if not inventory or not demands:
         raise ValueError("inventory and destination demands are required")
     if type(planning_timestamp) is not str or not planning_timestamp.strip():
         raise ValueError("planning_timestamp must be non-blank")
-    if type(inbound_shipments) is not tuple:
-        raise ValueError("inbound_shipments must be an immutable tuple")
     sku_ids = {row.sku_id for row in inventory} | {row.sku_id for row in demands}
     if len(sku_ids) != 1:
         raise ValueError("one planning run may contain exactly one SKU")
@@ -414,6 +417,27 @@ def allocate_interwarehouse_transfers(
         sku_id=sku_id,
     )
     demand_by_warehouse = net_demand_by_warehouse
+    total_demand = sum(demand_by_warehouse.values())
+    if total_demand == 0:
+        return TransferPlan(
+            status="optimal",
+            planning_timestamp=planning_timestamp,
+            planning_horizon_days=planning_horizon_days,
+            sku_id=sku_id,
+            currency=plan_currency,
+            allocations=(),
+            unmet_by_warehouse={},
+            inbound_coverage_by_warehouse=inbound_coverage,
+            net_demand_by_warehouse=dict(demand_by_warehouse),
+            unused_surplus_by_warehouse={
+                warehouse: units for warehouse, units in positions.items() if units
+            },
+            total_transferred_units=0,
+            total_unmet_units=0,
+            total_cost=0,
+            solver="no-demand short-circuit",
+            diagnostics=("no net demand remains within the planning horizon",),
+        )
 
     for lane in lanes:
         if (
@@ -443,6 +467,7 @@ def allocate_interwarehouse_transfers(
         for lane in lanes
         if lane.available
         and lane.capacity_units > 0
+        and lane.transit_days <= planning_horizon_days
         and any(
             row.warehouse_id == lane.source_warehouse_id
             and _lot_meets_lane_shelf_life(row, lane, planning_start)
@@ -455,7 +480,6 @@ def allocate_interwarehouse_transfers(
         )
     )
     total_supply = sum(positions.values())
-    total_demand = sum(demand_by_warehouse.values())
     maximum_lane_cost = max((lane.unit_cost for lane in eligible_lanes), default=0)
     maximum_total_lane_cost = maximum_lane_cost * total_demand
     penalty = unmet_penalty_cost if unmet_penalty_cost is not None else maximum_total_lane_cost + 1
@@ -532,6 +556,7 @@ def allocate_interwarehouse_transfers(
         return TransferPlan(
             status="solver_failure",
             planning_timestamp=planning_timestamp,
+            planning_horizon_days=planning_horizon_days,
             sku_id=sku_id,
             currency=plan_currency,
             allocations=(),
@@ -611,6 +636,7 @@ def allocate_interwarehouse_transfers(
     return TransferPlan(
         status="optimal_with_unmet_demand" if total_unmet else "optimal",
         planning_timestamp=planning_timestamp,
+        planning_horizon_days=planning_horizon_days,
         sku_id=sku_id,
         currency=plan_currency,
         allocations=tuple(allocations),
@@ -648,6 +674,8 @@ def allocate_greedy_interwarehouse_transfers(
         raise ValueError("inventory and destination demands are required")
     if type(planning_timestamp) is not str or not planning_timestamp.strip():
         raise ValueError("planning_timestamp must be non-blank")
+    if type(inventory) is not tuple or type(lanes) is not tuple or type(demands) is not tuple:
+        raise ValueError("inventory, lanes, and demands must be immutable tuples")
     if type(inbound_shipments) is not tuple:
         raise ValueError("inbound_shipments must be an immutable tuple")
     sku_ids = {row.sku_id for row in inventory} | {row.sku_id for row in demands}
@@ -727,6 +755,7 @@ def allocate_greedy_interwarehouse_transfers(
         for _, lane in ordered_lanes
         if lane.available
         and lane.capacity_units > 0
+        and lane.transit_days <= planning_horizon_days
         and any(
             row.warehouse_id == lane.source_warehouse_id
             and _lot_meets_lane_shelf_life(row, lane, planning_start)
@@ -759,6 +788,7 @@ def allocate_greedy_interwarehouse_transfers(
                 or lane.destination_warehouse_id != demand.warehouse_id
                 or not lane.available
                 or lane_remaining[lane_index] == 0
+                or lane.transit_days > planning_horizon_days
                 or lane.handling_class != demand.handling_class
             ):
                 continue
