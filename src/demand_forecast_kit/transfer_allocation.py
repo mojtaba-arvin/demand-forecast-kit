@@ -647,7 +647,7 @@ def allocate_greedy_interwarehouse_transfers(
     unmet: dict[str, int] = {}
     penalty_by_warehouse: dict[str, int] = {}
     for demand in sorted(demands, key=lambda row: (-row.priority, row.warehouse_id)):
-        remaining = demand.required_units
+        remaining = demand_by_warehouse[demand.warehouse_id]
         for lane_index, lane in ordered_lanes:
             if (
                 remaining == 0
