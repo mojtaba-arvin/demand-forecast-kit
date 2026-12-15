@@ -8,7 +8,10 @@ on:
     paths:
       - ".github/workflows/uci-electricity-mlforecast-comparison.yml"
       - "evals/run_uci_electricity_mlforecast_comparison.py"
+      - "evals/run_uci_electricity_mlforecast_cold_start.py"
+      - "evals/cold_start_cohorts.py"
       - "evals/run_mlforecast_panel_comparison.py"
+      - "tests/test_cold_start_cohorts.py"
       - "src/demand_forecast_kit/datasets.py"
       - "src/demand_forecast_kit/backtesting.py"
       - "pyproject.toml"
@@ -65,10 +68,19 @@ jobs:
             --max-series-per-cohort "${{ inputs.max_series_per_cohort || '20' }}" \
             --output artifacts/uci-electricity-mlforecast-comparison.json
 
-      - name: Upload reproducible comparison report
+      - name: Characterize 1–30 day cold-start cohorts
+        run: |
+          python evals/run_uci_electricity_mlforecast_cold_start.py \
+            data/uci-electricity/LD2011_2014.txt \
+            --max-series-per-cohort "${{ inputs.max_series_per_cohort || '20' }}" \
+            --output artifacts/uci-electricity-mlforecast-cold-start.json
+
+      - name: Upload reproducible comparison reports
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: uci-electricity-mlforecast-comparison
-          path: artifacts/uci-electricity-mlforecast-comparison.json
+          name: uci-electricity-mlforecast-research-reports
+          path: |
+            artifacts/uci-electricity-mlforecast-comparison.json
+            artifacts/uci-electricity-mlforecast-cold-start.json
           if-no-files-found: error
           retention-days: 30
