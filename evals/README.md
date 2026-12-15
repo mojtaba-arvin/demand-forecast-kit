@@ -40,7 +40,7 @@ python evals/run_mlforecast_panel_comparison.py "/path/to/Online Retail.xlsx" \
   --output artifacts/uci-online-retail-mlforecast-comparison.json
 ```
 
-This is a point-forecast comparison (P50/MASE/WAPE/bias), not a probabilistic interval-calibration comparison. MLForecast is evaluated as a global panel learner; the current `ForecastAdapter` and `run_backtest` remain per-series. The runner does not force a global model into that per-series protocol. The output records package versions, dataset fingerprint, source-file hash, fold timings, cohort-level metrics, and explicit baseline failures. UCI Online Retail does not contain stock-on-hand, stockout, purchase-order, physical-receipt, or realized supplier lead-time evidence.
+This is a point-forecast comparison (P50/MASE/WAPE/bias), not a probabilistic interval-calibration comparison. MLForecast is evaluated as a global panel learner; the current `ForecastAdapter` and `run_backtest` remain per-series. The runner does not force a global model into that per-series protocol. The output records package versions, dataset fingerprint, source-file hash, fold timings, cohort-level metrics, and explicit baseline failures. It also reports process-wide peak RSS (not isolated per model) and explicitly marks cold-start behavior as unevaluated because the protocol requires 180 days of history. UCI Online Retail does not contain stock-on-hand, stockout, purchase-order, physical-receipt, or realized supplier lead-time evidence.
 
 ## Independent real-data benchmarks
 
