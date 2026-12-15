@@ -36,7 +36,7 @@ def build_cold_start_panel(
     history_days: int,
     horizon_days: int = 7,
     max_series_per_cohort: int = 20,
- ) -> tuple[pl.DataFrame, dict[str, int], dict[str, int]]:
+) -> tuple[pl.DataFrame, dict[str, int], dict[str, int]]:
     """Select a reproducible panel using only the first short history window."""
     if daily.is_empty():
         raise ValueError("daily history must not be empty")
