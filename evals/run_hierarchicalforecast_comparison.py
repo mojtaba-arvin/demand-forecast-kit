@@ -15,12 +15,66 @@ from typing import Any
 
 from demand_forecast_kit.reconciliation import MinTReconciler
 
+def _crossed_hierarchy(
+    warehouses: tuple[str, ...],
+    skus: tuple[str, ...],
+) -> dict[str, Any]:
+    """Build a sparse warehouse × SKU grouped DAG with aggregate and leaf rows."""
+    bottom_ids = tuple(
+        f"warehouse-{warehouse}-sku-{sku}"
+        for warehouse in warehouses
+        for sku in skus
+    )
+    aggregate_ids = (
+        "all-warehouses",
+        *(f"warehouse-{warehouse}" for warehouse in warehouses),
+        *(f"sku-{sku}" for sku in skus),
+    )
+    node_ids = (*aggregate_ids, *bottom_ids)
+    bottom_count = len(bottom_ids)
+    rows: list[tuple[float, ...]] = [
+        tuple(1.0 for _ in bottom_ids)
+    ]
+    for warehouse in warehouses:
+        rows.append(
+            tuple(
+                1.0 if bottom_warehouse == warehouse else 0.0
+                for bottom_warehouse in warehouses
+                for _sku in skus
+            )
+        )
+    for sku in skus:
+        rows.append(
+            tuple(
+                1.0 if bottom_sku == sku else 0.0
+                for _warehouse in warehouses
+                for bottom_sku in skus
+            )
+        )
+    rows.extend(
+        tuple(1.0 if column == index else 0.0 for column in range(bottom_count))
+        for index in range(bottom_count)
+    )
+    return {
+        "node_ids": node_ids,
+        "bottom_ids": bottom_ids,
+        "summing_matrix": tuple(rows),
+    }
+
+
 SCENARIOS: dict[str, dict[str, Any]] = {
     "simple-tree": {
         "node_ids": ("total", "sku-a", "sku-b"),
         "bottom_ids": ("sku-a", "sku-b"),
         "summing_matrix": ((1.0, 1.0), (1.0, 0.0), (0.0, 1.0)),
     },
+    "sparse-warehouse-product-dag": _crossed_hierarchy(
+        ("east", "west"), ("alpha", "beta")
+    ),
+    "medium-warehouse-product-dag": _crossed_hierarchy(
+        ("north", "south", "east", "west"),
+        ("sku-01", "sku-02", "sku-03", "sku-04", "sku-05", "sku-06", "sku-07", "sku-08"),
+    ),
     "sku-location-grouped-dag": {
         "node_ids": (
             "sku-1",
@@ -181,6 +235,49 @@ def _run_scenario(
                 )
 
     covariance_condition = float(np.linalg.cond(np.cov(residuals, rowvar=False)))
+    comparison_classification: list[dict[str, Any]] = []
+    if local_metrics["coherence_max_violation"] > 1e-7:
+        comparison_classification.append(
+            {
+                "implementation": "local",
+                "classification": "genuine_defect",
+                "reason": "local reconciled outputs violate the hierarchy coherence tolerance",
+            }
+        )
+    for method_result in reference_results:
+        if (
+            method_result["coherence_max_violation"] > 1e-7
+            or (
+                method_result["nonnegative"]
+                and method_result["negative_count"] > 0
+            )
+        ):
+            classification = "genuine_defect"
+            reason = "reference output violates a declared coherence or nonnegative invariant"
+        else:
+            classification = "expected_semantic_difference"
+            reason = (
+                "reference covariance estimator and/or constrained solver differs from "
+                "the local fixed-shrinkage plus clip-and-rebuild implementation"
+            )
+        comparison_classification.append(
+            {
+                "method": method_result["method"],
+                "nonnegative": method_result["nonnegative"],
+                "classification": classification,
+                "reason": reason,
+                "coherence_max_violation": method_result["coherence_max_violation"],
+                "negative_count": method_result["negative_count"],
+            }
+        )
+    for failure in failures:
+        comparison_classification.append(
+            {
+                **failure,
+                "classification": "genuine_defect",
+                "reason": "reference method failed to produce a comparable result",
+            }
+        )
     peak_rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     process_peak_rss_bytes = int(peak_rss if sys.platform == "darwin" else peak_rss * 1024)
     return {
@@ -200,6 +297,7 @@ def _run_scenario(
         "local_implementation": local_metrics,
         "hierarchicalforecast": reference_results,
         "failures": failures,
+        "comparison_classification": comparison_classification,
     }
 
 
@@ -208,7 +306,7 @@ def run_comparison(
     output: Path = Path("artifacts/hierarchicalforecast-mint-comparison.json"),
     seed: int = 42,
 ) -> dict[str, Any]:
-    """Run deterministic synthetic simple-tree and grouped-DAG comparisons."""
+    """Run deterministic synthetic tree, sparse DAG, and medium-size network comparisons."""
     try:
         from hierarchicalforecast.methods import MinTrace  # noqa: F401
     except ImportError as exc:
@@ -237,6 +335,18 @@ def run_comparison(
             "nonnegative_behavior": (
                 "clip reconciled bottom forecasts at zero and rebuild aggregates"
             ),
+        },
+        "comparison_rules": {
+            "coherence_tolerance": 1e-7,
+            "classification": {
+                "expected_semantic_difference": (
+                    "different covariance estimators or nonnegative constraint solvers"
+                ),
+                "numerical_tolerance": "coherence violation at or below 1e-7",
+                "genuine_defect": (
+                    "coherence/nonnegative invariant violation or a failed reference method"
+                ),
+            },
         },
         "reference_methods": [
             {"method": "mint_cov", "nonnegative": False},
