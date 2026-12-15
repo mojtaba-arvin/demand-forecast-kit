@@ -171,16 +171,14 @@ def _net_destination_demands(
     outstanding_by_warehouse: dict[str, int] = {}
     valid_statuses = {"planned", "in_transit", "partially_received", "received", "cancelled"}
     for shipment in inbound_shipments:
-        if (
-            any(
-                type(value) is not str or not value.strip()
-                for value in (
-                    shipment.shipment_id,
-                    shipment.destination_warehouse_id,
-                    shipment.sku_id,
-                    shipment.handling_class,
-                    shipment.status,
-                )
+        if any(
+            type(value) is not str or not value.strip()
+            for value in (
+                shipment.shipment_id,
+                shipment.destination_warehouse_id,
+                shipment.sku_id,
+                shipment.handling_class,
+                shipment.status,
             )
         ):
             raise ValueError("inbound shipment identity and handling fields must be non-blank")
@@ -249,14 +247,10 @@ def _net_destination_demands(
             if received_total != shipment.received_units:
                 raise ValueError("received_lots must account for every received unit")
         eta = _parse_timestamp("inbound shipment eta", shipment.eta)
-        if (
-            shipment.status in {"in_transit", "partially_received"}
-            and start <= eta <= horizon_end
-        ):
+        if shipment.status in {"in_transit", "partially_received"} and start <= eta <= horizon_end:
             outstanding = shipment.expected_units - shipment.received_units
             outstanding_by_warehouse[shipment.destination_warehouse_id] = (
-                outstanding_by_warehouse.get(shipment.destination_warehouse_id, 0)
-                + outstanding
+                outstanding_by_warehouse.get(shipment.destination_warehouse_id, 0) + outstanding
             )
     inbound_coverage = {
         warehouse: min(required, outstanding_by_warehouse.get(warehouse, 0))
