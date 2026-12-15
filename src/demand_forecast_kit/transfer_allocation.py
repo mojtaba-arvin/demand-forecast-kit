@@ -199,7 +199,9 @@ def _net_destination_demands(
             or type(shipment.received_units) is not int
             or not 0 <= shipment.received_units <= shipment.expected_units
         ):
-            raise ValueError("inbound expected/received quantities must be valid non-negative integers")
+            raise ValueError(
+                "inbound expected/received quantities must be valid non-negative integers"
+            )
         if shipment.status not in valid_statuses:
             raise ValueError("inbound shipment status is not supported")
         if shipment.status == "planned" and shipment.received_units != 0:
