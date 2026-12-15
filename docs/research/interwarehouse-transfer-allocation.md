@@ -27,3 +27,18 @@ This initial model does not optimize multiple periods or SKUs jointly; fixed dis
 ## Evidence boundary
 
 The CI fixtures are synthetic and validate conservation, capacity, protection floors, lane costs, and infeasibility reporting only. They do not establish actual logistics savings, service improvements, inventory accuracy, or real lane costs. Operational adoption requires authorized timestamped warehouse/lot snapshots and lane evidence with a common unit/currency convention.
+
+
+## First reproducible benchmark result
+
+The exact-head [OR-Tools research workflow run](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49490802019) used OR-Tools 9.15.6755 and 25 repetitions per deterministic synthetic scenario.
+
+| Scenario | OR-Tools objective / transferred / unmet | Greedy objective / transferred / unmet | Greedy objective regret |
+|---|---:|---:|---:|
+| Competing destinations, global optimum | 20 / 8 / 0 | 104 / 4 / 4 | 84 |
+| Capacity-constrained network | 56 / 19 / 0 | 56 / 19 / 0 | 0 |
+| Unreachable demand | 7 / 0 / 7 | 7 / 0 / 7 | 0 |
+
+The first case demonstrates why a global min-cost flow can outperform priority-first local allocation when destinations compete for constrained supply. The second shows equal objective quality on a case where the greedy choice is already optimal. The third confirms both methods expose unmet demand rather than inventing a transfer.
+
+Mean runtimes were approximately 40.7/17.7 µs (OR-Tools/greedy) for the competing-destination case, 53.1/31.0 µs for the capacity-constrained case, and 18.1/7.7 µs for unreachable demand. The solver is slower on these tiny synthetic networks; this is not a throughput or production-performance claim. Process-wide peak RSS was 87.39 MB and is not isolated by solver or algorithm. No savings or service improvement is inferred from these synthetic objective values.
