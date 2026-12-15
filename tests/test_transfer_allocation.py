@@ -91,17 +91,16 @@ def assert_plan_invariants(
     for allocation in allocations:
         lot_key = (allocation.source_warehouse_id, allocation.lot_id)
         moved_by_lot[lot_key] = moved_by_lot.get(lot_key, 0) + allocation.units
-        lane_key = (allocation.source_warehouse_id, allocation.destination_warehouse_id)
+        lane_key = allocation.lane_id
         moved_by_lane[lane_key] = moved_by_lane.get(lane_key, 0) + allocation.units
         moved_by_destination[allocation.destination_warehouse_id] = (
             moved_by_destination.get(allocation.destination_warehouse_id, 0) + allocation.units
         )
     assert all(units <= transferable_by_lot[lot_key] for lot_key, units in moved_by_lot.items())
-    capacity_by_lane: dict[tuple[str, str], int] = {}
+    capacity_by_lane: dict[str, int] = {}
     for lane in lanes:
-        key = (lane.source_warehouse_id, lane.destination_warehouse_id)
         if lane.available:
-            capacity_by_lane[key] = capacity_by_lane.get(key, 0) + lane.capacity_units
+            capacity_by_lane[lane.lane_id] = lane.capacity_units
     assert all(
         units <= capacity_by_lane.get(lane_key, 0) for lane_key, units in moved_by_lane.items()
     )
@@ -115,14 +114,45 @@ def assert_plan_invariants(
     )
 
 
-def inventory(warehouse: str, units: int, protection: int = 0) -> WarehouseInventory:
+def inventory(
+    warehouse: str,
+    units: int,
+    protection: int = 0,
+    *,
+    lot_id: str | None = None,
+    expires_at: str | None = None,
+) -> WarehouseInventory:
     return WarehouseInventory(
         warehouse_id=warehouse,
         sku_id="sku-1",
-        lot_id=f"lot-{warehouse}",
+        lot_id=lot_id or f"lot-{warehouse}",
         as_of="2026-01-01T00:00:00Z",
         available_units=units,
         protection_floor_units=protection,
+        expires_at=expires_at,
+    )
+
+
+def _lane(
+    source: str,
+    destination: str,
+    unit_cost: int,
+    capacity_units: int,
+    transit_days: int,
+    *,
+    lane_id: str | None = None,
+    currency: str = "EUR",
+    **kwargs: object,
+) -> TransferLane:
+    return TransferLane(
+        source_warehouse_id=source,
+        destination_warehouse_id=destination,
+        unit_cost=unit_cost,
+        capacity_units=capacity_units,
+        transit_days=transit_days,
+        lane_id=lane_id or f"{source}-{destination}-{unit_cost}-{transit_days}",
+        currency=currency,
+        **kwargs,
     )
 
 
@@ -130,7 +160,7 @@ def test_min_cost_flow_respects_protection_capacity_and_reports_unmet_demand() -
     pytest.importorskip("ortools")
     plan = allocate_interwarehouse_transfers(
         (inventory("A", 10, protection=2),),
-        (TransferLane("A", "B", unit_cost=3, capacity_units=5, transit_days=2),),
+        (_lane("A", "B", unit_cost=3, capacity_units=5, transit_days=2),),
         (WarehouseDemand("B", "sku-1", required_units=6),),
         planning_timestamp="2026-01-01T00:00:00Z",
     )
