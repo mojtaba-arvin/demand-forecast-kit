@@ -104,7 +104,9 @@ def test_isolated_measurement_returns_result_and_child_peak_memory() -> None:
     assert measurement["result"] == 42
     assert measurement["exit_code"] == 0
     assert measurement["elapsed_seconds"] >= 0.0
+    assert measurement["baseline_rss_mb"] is None or measurement["baseline_rss_mb"] > 0.0
     assert measurement["peak_rss_mb"] is None or measurement["peak_rss_mb"] > 0.0
+    assert measurement["peak_rss_delta_mb"] is None or measurement["peak_rss_delta_mb"] >= 0.0
 
 
 def test_isolated_measurement_reports_child_exceptions() -> None:
@@ -116,6 +118,8 @@ def test_isolated_measurement_reports_child_exceptions() -> None:
     assert measurement["error_type"] == "ValueError"
     assert "invalid literal" in measurement["error"]
     assert measurement["exit_code"] == 0
+    assert measurement["baseline_rss_mb"] is not None
+    assert measurement["peak_rss_delta_mb"] is not None
 
 
 def test_isolated_measurement_terminates_timed_out_candidate() -> None:
