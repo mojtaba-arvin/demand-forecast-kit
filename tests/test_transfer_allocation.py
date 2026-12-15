@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 from demand_forecast_kit.transfer_allocation import (
@@ -34,13 +36,16 @@ class _FakeMinCostFlow:
         sink = max(self.supplies)
         dummy_source = sink - 1
         source_remaining = {
-            node: supply for node, supply in self.supplies.items() if supply > 0 and node != dummy_source
+            node: supply
+            for node, supply in self.supplies.items()
+            if supply > 0 and node != dummy_source
         }
         demand_remaining = {
             node: -supply for node, supply in self.supplies.items() if supply < 0 and node != sink
         }
-        for index, arc in sorted(
-            enumerate(self.arcs), key=lambda item: (item[1]["cost"], item[1]["tail"], item[1]["head"])
+        for _index, arc in sorted(
+            enumerate(self.arcs),
+            key=lambda item: (item[1]["cost"], item[1]["tail"], item[1]["head"]),
         ):
             tail, head = arc["tail"], arc["head"]
             if tail in source_remaining and head in demand_remaining:
@@ -270,8 +275,6 @@ def test_multiple_lanes_cannot_overallocate_the_same_source_lot() -> None:
 def test_allocator_maps_optional_solver_flow_to_lots_without_installing_ortools(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from types import SimpleNamespace
-
     import demand_forecast_kit.transfer_allocation as allocation_module
 
     monkeypatch.setattr(
