@@ -45,6 +45,7 @@ benchmark = ["fastexcel>=0.12,<1", "statsforecast>=2.1.1,<3"]
 reconciliation-research = ["hierarchicalforecast==1.5.3"]
 inventory-research = ["stockpyl==1.0.2"]
 panel-research = ["mlforecast>=1.1,<2"]
+allocation-research = ["ortools>=9.14,<10"]
 dev = [
   "fastapi>=0.120,<1",
   "httpx>=0.28,<1",
