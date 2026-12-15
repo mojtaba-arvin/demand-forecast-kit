@@ -217,10 +217,6 @@ def allocate_interwarehouse_transfers(
     arc_meta: list[tuple[str, Any]] = []
 
     for lane in eligible_lanes:
-        source_position = next(
-            row for row in inventory
-            if row.warehouse_id == lane.source_warehouse_id and row.transferable_units > 0
-        )
         destination = lane.destination_warehouse_id
         lot_rows = tuple(
             row for row in inventory
@@ -248,10 +244,12 @@ def allocate_interwarehouse_transfers(
 
     for warehouse, required in sorted(demand_by_warehouse.items()):
         if required:
+            demand_priority = next(row.priority for row in demands if row.warehouse_id == warehouse)
+            destination_penalty = penalty * (demand_priority + 1)
             arc = solver.add_arc_with_capacity_and_unit_cost(
-                dummy_source, source_nodes[warehouse], required, penalty
+                dummy_source, source_nodes[warehouse], required, destination_penalty
             )
-            arc_meta.append(("unmet", (warehouse, arc)))
+            arc_meta.append(("unmet", (warehouse, arc, destination_penalty)))
 
     for warehouse, supply in source_nodes.items():
         solver.set_node_supply(supply, positions.get(warehouse, 0) - demand_by_warehouse.get(warehouse, 0))
