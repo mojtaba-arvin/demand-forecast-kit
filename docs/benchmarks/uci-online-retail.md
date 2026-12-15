@@ -46,6 +46,7 @@ The dedicated UCI workflow additionally runs a panel-level point-forecast compar
 - Features: lags 1, 7, 14, and 28 plus calendar day-of-week.
 - Metrics: macro MASE, WAPE, and signed bias by dense/intermittent/very-intermittent cohort.
 - Provenance: UCI workbook SHA-256, canonical panel fingerprint, MLForecast and LightGBM versions, fold timing, and explicit baseline failures.
+- Resource caveats: process-wide peak RSS is reported but is not isolated per model; cold-start is not evaluated because each SKU requires 180 days of initial history.
 - Artifact: `uci-online-retail-mlforecast-panel-comparison`.
 
 This comparison evaluates point forecasts only. It does not evaluate probabilistic interval calibration, inventory costs, stockout censoring, physical receipts, or supplier lead-time performance. The UCI dataset is transaction sales history and cannot establish those outcomes. The global model is trained across the panel; current per-series adapters are evaluated independently. Results must be interpreted by cohort and are not universal accuracy claims.
