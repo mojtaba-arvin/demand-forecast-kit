@@ -90,3 +90,41 @@ def test_holm_adjustment_corrects_primary_comparison_family() -> None:
     assert adjusted[0]["holm_family_size"] == 3
     assert adjusted[3]["holm_adjusted_p_value"] is None
     assert adjusted[3]["primary_metric"] is False
+
+
+
+def test_isolated_measurement_returns_result_and_child_peak_memory() -> None:
+    import operator
+
+    from evals.isolated_measurement import run_isolated
+
+    measurement = run_isolated(operator.add, args=(20, 22), timeout_seconds=10.0)
+
+    assert measurement["status"] == "success"
+    assert measurement["result"] == 42
+    assert measurement["exit_code"] == 0
+    assert measurement["elapsed_seconds"] >= 0.0
+    assert measurement["peak_rss_mb"] is None or measurement["peak_rss_mb"] > 0.0
+
+
+def test_isolated_measurement_reports_child_exceptions() -> None:
+    from evals.isolated_measurement import run_isolated
+
+    measurement = run_isolated(int, args=("not-a-number",), timeout_seconds=10.0)
+
+    assert measurement["status"] == "error"
+    assert measurement["error_type"] == "ValueError"
+    assert "invalid literal" in measurement["error"]
+    assert measurement["exit_code"] == 0
+
+
+def test_isolated_measurement_terminates_timed_out_candidate() -> None:
+    from time import sleep
+
+    from evals.isolated_measurement import run_isolated
+
+    measurement = run_isolated(sleep, args=(2.0,), timeout_seconds=0.1)
+
+    assert measurement["status"] == "timeout"
+    assert measurement["error_type"] == "TimeoutError"
+    assert measurement["exit_code"] is not None
