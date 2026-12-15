@@ -5,7 +5,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
+from importlib import import_module
+from typing import Any, cast
 
 
 @dataclass(frozen=True, slots=True)
@@ -227,7 +228,9 @@ def allocate_interwarehouse_transfers(
         raise ValueError("unmet_penalty_cost must exceed the maximum possible aggregate lane cost")
 
     try:
-        from ortools.graph.python import min_cost_flow
+        min_cost_flow = cast(
+            Any, import_module("ortools.graph.python.min_cost_flow")
+        )
     except ImportError as exc:
         raise RuntimeError(
             'Install the optional "allocation-research" extra to run OR-Tools.'
