@@ -27,6 +27,20 @@ These synthetic comparisons verify adapter execution, rolling-origin integration
 
 Use `demand_forecast_kit.backtesting.run_backtest` for user datasets and compare models only with matching dataset fingerprints, split settings, quantile levels, and seeds.
 
+## Stockpyl safety-stock comparison
+
+Install the optional research extra and run the fixed-Q reorder-point comparison:
+
+```bash
+python -m pip install -e ".[dev,inventory-research]"
+python evals/run_stockpyl_safety_stock_comparison.py \
+  --output artifacts/stockpyl-safety-stock-comparison.json
+```
+
+The runner compares the current cumulative-demand service-quantile reorder point with Stockpyl 1.0.2's cost-optimal `(r,Q)` reorder point for fixed Q. It varies demand mean/dispersion, fixed lead time, service target, and Q, and evaluates both reorder points with Stockpyl's same expected-cost function. It reports analytic service/shortage and inventory proxies under the normal-demand assumptions. The objectives differ; no equality of reorder points is expected.
+
+The multi-echelon SSM/GSM models are deferred until the local product has a comparable network policy contract. The optional dependency does not enter the base installation or production policy.
+
 ## Independent real-data benchmarks
 
 ### UCI Electricity Load Diagrams 2011–2014
