@@ -11,7 +11,9 @@ The first OR-Tools experiment is intentionally limited to one SKU, one planning 
 - In-transit units are recorded but are not treated as immediately available source supply.
 - Each lot has a handling class. A lane can move only lots whose handling class matches the lane and destination demand.
 - A lane is directed and defines integer unit cost, capacity, transit days, availability, and handling class.
-- Each destination demand has required units and a non-negative priority. Priority affects only the penalty assigned to unmet demand; it is not a full service-level objective.
+- Each destination demand is the shortage before committed inbound arrivals are netted, after the caller has already accounted for on-hand stock; it has required units, a non-negative priority, and a handling class. Priority affects only the penalty assigned to unmet demand; it is not a full service-level objective.
+- Inbound shipments are separate records with shipment ID, destination, SKU, ETA, expected units, received units, lifecycle status, handling class, and received lot references. Only outstanding units from `in_transit` or `partially_received` shipments with ETA inside the explicit planning horizon reduce destination shortage. `planned`, `cancelled`, `received`, and out-of-horizon shipments do not reduce it.
+- Received units are not netted a second time: each received quantity must already be represented by destination on-hand lot records, and the shipment's received-lot references are validated against those lots.
 - All quantities are integer units. Lane costs are integer cost units in one caller-defined currency/unit basis; currency conversion is outside this model.
 
 ## Optimization semantics
@@ -42,3 +44,12 @@ The exact-head [OR-Tools research workflow run](https://github.com/mojtaba-arvin
 The first case demonstrates why a global min-cost flow can outperform priority-first local allocation when destinations compete for constrained supply. The second shows equal objective quality on a case where the greedy choice is already optimal. The third confirms both methods expose unmet demand rather than inventing a transfer.
 
 Mean runtimes were approximately 40.7/17.7 µs (OR-Tools/greedy) for the competing-destination case, 53.1/31.0 µs for the capacity-constrained case, and 18.1/7.7 µs for unreachable demand. The solver is slower on these tiny synthetic networks; this is not a throughput or production-performance claim. Process-wide peak RSS was 87.39 MB and is not isolated by solver or algorithm. No savings or service improvement is inferred from these synthetic objective values.
+
+
+## Adoption decision
+
+**Adopt OR-Tools SimpleMinCostFlow as an optional research/baseline capability only.** Keep it out of the default install and production replenishment path. The synthetic comparison shows a global-optimum advantage over the deterministic greedy rule when destinations compete for constrained supply, equality when greedy is already optimal, and explicit unmet demand when no lane exists. It does not establish operational savings or justify autonomous transfer execution. Production use requires authorized first-party lane costs, inventory snapshots, shipment ETAs/partial-receipt events, and an independently evaluated service/cost objective.
+
+## License and distribution review
+
+The optional extra pins OR-Tools 9.15.6755, whose upstream distribution is Apache-2.0. The package is installed from its upstream wheel; no OR-Tools source or binary is vendored into this repository or bundled into the project's wheel. The dedicated workflow emits a resolved dependency-license inventory for the solver environment so transitive notices can be reviewed alongside the pinned version. Downstream distributors must preserve the upstream Apache-2.0 license and NOTICE obligations for any redistributed OR-Tools artifacts and comply with each transitive dependency's recorded license. The project itself only declares the optional extra and does not redistribute those third-party binaries.
