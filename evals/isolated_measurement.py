@@ -10,12 +10,12 @@ import signal
 import sys
 import traceback
 from multiprocessing import get_context
+from collections.abc import Callable
 from multiprocessing.connection import Connection
 from threading import Event, Thread
 from time import perf_counter
-from typing import Any, Callable, TypeVar  # noqa: I001
+from typing import Any
 
-T = TypeVar("T")
 RSS_SAMPLE_INTERVAL_SECONDS = 0.01
 
 
@@ -157,7 +157,7 @@ def _worker(
         connection.close()
 
 
-def run_isolated(
+def run_isolated[T](
     target: Callable[..., T],
     *,
     args: tuple[Any, ...] = (),
