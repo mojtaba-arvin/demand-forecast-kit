@@ -13,7 +13,6 @@ from demand_forecast_kit.transfer_allocation import (
 )
 
 
-
 class _FakeMinCostFlow:
     OPTIMAL = 0
 
