@@ -2,7 +2,7 @@
 
 **Status:** research reconciliation; no new shared-service dependency is adopted by this document.  
 **Governing issue:** [#369](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/369)  
-**Research source:** `mojtaba-arvin/commands`, checked against this repository's current `main` implementation and the live `data-to-decision-copilot` repository on 2026-12-15.
+**Research provenance:** internal research records were reviewed and mapped to the target repository; private repository names, paths, and links are intentionally omitted.  
 
 ## 1. Relevant RFS scope
 
@@ -51,7 +51,7 @@ The #008 audit's central data rule is binding: sales or shipments may be censore
 
 ### Inventory and supplier evidence
 
-The commands research reviewed Mendeley V1, Zenodo retail, VN2, BPI Challenge 2019, Shanghai dissertation, MIT CTL capstone, Febelco and other leads. None currently qualifies as a publicly accessible, rights-cleared, independent source proving the complete observed sales + numeric on-hand + purchase-order identity/timestamp + physical receipt/quantity + supplier identity + realized supplier lead-time chain.
+The internal research reviewed Mendeley V1, Zenodo retail, VN2, BPI Challenge 2019, Shanghai dissertation, MIT CTL capstone, Febelco and other leads. None currently qualifies as a publicly accessible, rights-cleared, independent source proving the complete observed sales + numeric on-hand + purchase-order identity/timestamp + physical receipt/quantity + supplier identity + realized supplier lead-time chain.
 
 Specific boundaries:
 - Mendeley V1 is CC BY 4.0 and has sales/on-hand-like tables, but inventory snapshot semantics, retailer lineage and PO/physical-receipt/realized-lead-time evidence are absent; chronology also fails the frozen #75 window requirement.
@@ -85,7 +85,7 @@ Therefore preserve #120's full-chain evidence gate and #75's frozen independent-
 
 ## 4. Shared-project decision
 
-The commands shared-product register contains the following relevant projects. Its planned-consumer map is not proof of implementation or adoption.
+The internal shared-product register contains the following relevant projects. Its planned-consumer map is not proof of implementation or adoption.
 
 | Shared project | Portfolio status and live reality | Decision for this repository |
 |---|---|---|
@@ -107,14 +107,14 @@ The commands shared-product register contains the following relevant projects. I
 
 ## 6. Source records
 
-- [Commands RFS #008 — Demand Intelligence & Forecasting](https://github.com/mojtaba-arvin/commands/tree/main/rfs/aiif/008-demand-intelligence-forecasting)
-- [RFS #008 dataset sourcing research](https://github.com/mojtaba-arvin/commands/blob/main/rfs/aiif/008-demand-intelligence-forecasting/dataset-sourcing-research.md)
-- [RFS #008 open-source codebase research](https://github.com/mojtaba-arvin/commands/blob/main/rfs/aiif/008-demand-intelligence-forecasting/open-source-codebase-research.md)
-- [RFS #013 — Industrial Customer Demand Intelligence](https://github.com/mojtaba-arvin/commands/tree/main/rfs/aiif/013-industrial-customer-demand-intelligence)
-- [RFS #013 dataset sourcing research](https://github.com/mojtaba-arvin/commands/blob/main/rfs/aiif/013-industrial-customer-demand-intelligence/dataset-sourcing-research.md)
-- [RFS #013 open-source codebase research](https://github.com/mojtaba-arvin/commands/blob/main/rfs/aiif/013-industrial-customer-demand-intelligence/open-source-codebase-research.md)
-- [Shared-product portfolio register](https://github.com/mojtaba-arvin/commands/blob/main/rfs/shared-products/README.md)
-- [Data-to-Decision shared-project specification](https://github.com/mojtaba-arvin/commands/blob/main/rfs/shared-products/data-to-decision-forecasting-engine/README.md)
+- RFS #008 — Demand Intelligence & Forecasting (internal research record)
+- RFS #008 dataset sourcing research (internal research record)
+- RFS #008 open-source codebase research (internal research record)
+- RFS #013 — Industrial Customer Demand Intelligence (internal research record)
+- RFS #013 dataset sourcing research (internal research record)
+- RFS #013 open-source codebase research (internal research record)
+- Shared-product portfolio register (internal research record)
+- Data-to-Decision shared-project specification (internal research record)
 - [Optimization & Simulation shared-project specification](https://github.com/mojtaba-arvin/commands/blob/main/rfs/shared-products/optimization-simulation-engine/README.md)
-- [Integration Connector shared-project specification](https://github.com/mojtaba-arvin/commands/blob/main/rfs/shared-products/integration-connector-framework/README.md)
-- [Experimentation & Incrementality shared-project specification](https://github.com/mojtaba-arvin/commands/blob/main/rfs/shared-products/experimentation-incrementality-engine/README.md)
+- Integration Connector shared-project specification (internal research record)
+- Experimentation & Incrementality shared-project specification (internal research record)
