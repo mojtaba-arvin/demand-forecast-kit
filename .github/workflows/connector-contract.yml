@@ -1,0 +1,52 @@
+name: ERP WMS MES connector contract tests
+
+on:
+  pull_request:
+    paths:
+      - "src/demand_forecast_kit/connectors.py"
+      - "tests/test_connectors.py"
+      - "docs/architecture/erp-wms-mes-connector-contract.md"
+      - "coveragerc-connectors.ini"
+      - "pyproject.toml"
+      - ".github/workflows/connector-contract.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "src/demand_forecast_kit/connectors.py"
+      - "tests/test_connectors.py"
+      - "docs/architecture/erp-wms-mes-connector-contract.md"
+      - "coveragerc-connectors.ini"
+      - "pyproject.toml"
+      - ".github/workflows/connector-contract.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: connector-contract-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install project development dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Validate dependency graph
+        run: python -m pip check
+      - name: Run connector contract tests with isolated coverage
+        run: >-
+          pytest -q -o addopts=""
+          --cov=demand_forecast_kit.connectors
+          --cov-config=coveragerc-connectors.ini
+          --cov-report=term-missing
+          --cov-fail-under=90
+          tests/test_connectors.py
