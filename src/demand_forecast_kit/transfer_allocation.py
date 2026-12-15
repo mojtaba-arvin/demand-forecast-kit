@@ -140,7 +140,7 @@ def _validate_inventory(rows: tuple[WarehouseInventory, ...], sku_id: str) -> No
 
 
 def _parse_timestamp(name: str, value: str) -> datetime:
-    if not value.strip():
+    if type(value) is not str or not value.strip():
         raise ValueError(f"{name} must be a non-blank ISO timestamp")
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
@@ -172,10 +172,16 @@ def _net_destination_demands(
     valid_statuses = {"planned", "in_transit", "partially_received", "received", "cancelled"}
     for shipment in inbound_shipments:
         if (
-            not shipment.shipment_id.strip()
-            or not shipment.destination_warehouse_id.strip()
-            or not shipment.sku_id.strip()
-            or not shipment.handling_class.strip()
+            any(
+                type(value) is not str or not value.strip()
+                for value in (
+                    shipment.shipment_id,
+                    shipment.destination_warehouse_id,
+                    shipment.sku_id,
+                    shipment.handling_class,
+                    shipment.status,
+                )
+            )
         ):
             raise ValueError("inbound shipment identity and handling fields must be non-blank")
         if shipment.shipment_id in seen_shipments:
@@ -211,26 +217,31 @@ def _net_destination_demands(
         if shipment.received_units == 0 and shipment.received_lots:
             raise ValueError("received_lots must be empty when received_units is zero")
         if shipment.received_units > 0:
-            if (
-                not shipment.received_lots
-                or sum(units for _, units in shipment.received_lots) != shipment.received_units
-            ):
+            if not shipment.received_lots:
                 raise ValueError("received_lots must account for every received unit")
             seen_lots: set[str] = set()
-            for lot_id, units in shipment.received_lots:
+            received_total = 0
+            for item in shipment.received_lots:
+                if type(item) is not tuple or len(item) != 2:
+                    raise ValueError("received_lots entries must be (lot_id, units) tuples")
+                lot_id, units = item
                 if (
-                    not lot_id.strip()
+                    type(lot_id) is not str
+                    or not lot_id.strip()
                     or type(units) is not int
                     or units < 1
                     or lot_id in seen_lots
                 ):
                     raise ValueError("received lot references and quantities must be valid and unique")
                 seen_lots.add(lot_id)
+                received_total += units
                 lot = inventory_lots.get((shipment.destination_warehouse_id, lot_id))
                 if lot is None or lot.sku_id != sku_id or lot.available_units < units:
                     raise ValueError(
                         "received units must already be represented by destination on-hand lots"
                     )
+            if received_total != shipment.received_units:
+                raise ValueError("received_lots must account for every received unit")
         eta = _parse_timestamp("inbound shipment eta", shipment.eta)
         if (
             shipment.status in {"in_transit", "partially_received"}
@@ -542,7 +553,8 @@ def allocate_greedy_interwarehouse_transfers(
 ) -> TransferPlan:
     """Return a deterministic priority-first, cheapest-lane greedy baseline.
 
-    This heuristic is intentionally transparent and not globally optimal.
+    The same committed inbound and planning-horizon semantics are applied as
+    in the OR-Tools implementation. This heuristic is intentionally transparent and not globally optimal.
     It is used only as a comparison baseline for the min-cost-flow evaluation.
     """
     if not inventory or not demands:
