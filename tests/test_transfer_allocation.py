@@ -961,3 +961,24 @@ def test_lane_currency_and_shelf_life_contracts_are_validated() -> None:
             (WarehouseDemand("B", "sku-1", 5),),
             planning_timestamp="2026-01-01T00:00:00Z",
         )
+
+
+def test_min_cost_flow_excludes_lanes_beyond_planning_horizon(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "demand_forecast_kit.transfer_allocation.import_module",
+        lambda _name: SimpleNamespace(SimpleMinCostFlow=_FakeMinCostFlow),
+    )
+    plan = allocate_interwarehouse_transfers(
+        (inventory("A", 5),),
+        (_lane("A", "B", 1, 5, 3, lane_id="slow-lane"),),
+        (WarehouseDemand("B", "sku-1", 5),),
+        planning_timestamp="2026-01-01T00:00:00Z",
+        planning_horizon_days=2,
+    )
+
+    assert plan.total_transferred_units == 0
+    assert plan.total_unmet_units == 5
+    assert plan.planning_horizon_days == 2
+    assert any("no eligible available lane" in item for item in plan.diagnostics)
