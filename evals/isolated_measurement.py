@@ -6,6 +6,7 @@ from __future__ import annotations
 import contextlib
 import io
 import os
+import signal
 import sys
 import traceback
 from multiprocessing import get_context
@@ -62,6 +63,7 @@ def _worker(
             result = target(*args, **kwargs)
         message = {
             "status": "success",
+            "termination_reason": "completed",
             "result": result,
             "elapsed_seconds": perf_counter() - started,
             **_rss_measurement(baseline_rss_mb),
@@ -76,6 +78,7 @@ def _worker(
             connection.send(
                 {
                     "status": "error",
+                    "termination_reason": "serialization_error",
                     "result": None,
                     "elapsed_seconds": perf_counter() - started,
                     **_rss_measurement(baseline_rss_mb),
@@ -89,6 +92,7 @@ def _worker(
         connection.send(
             {
                 "status": "error",
+                "termination_reason": "exception",
                 "result": None,
                 "elapsed_seconds": perf_counter() - started,
                 **_rss_measurement(baseline_rss_mb),
@@ -127,6 +131,7 @@ def run_isolated(
         child.close()
         return {
             "status": "error",
+            "termination_reason": "spawn_error",
             "result": None,
             "elapsed_seconds": perf_counter() - started,
             "baseline_rss_mb": None,
@@ -151,6 +156,7 @@ def run_isolated(
         parent.close()
         return {
             "status": "timeout" if timed_out else "error",
+            "termination_reason": "timeout" if timed_out else "process_exit_without_result",
             "result": None,
             "elapsed_seconds": perf_counter() - started,
             "baseline_rss_mb": None,
@@ -170,8 +176,19 @@ def run_isolated(
     try:
         message = parent.recv()
     except EOFError:
+        exit_code = process.exitcode
+        if exit_code == -getattr(signal, "SIGKILL", 9):
+            termination_reason = "sigkill_or_oom"
+        elif exit_code is not None and exit_code < 0:
+            try:
+                termination_reason = f"signal:{signal.Signals(-exit_code).name}"
+            except ValueError:
+                termination_reason = f"signal:{-exit_code}"
+        else:
+            termination_reason = "process_exit_without_result"
         message = {
             "status": "error",
+            "termination_reason": termination_reason,
             "result": None,
             "elapsed_seconds": perf_counter() - started,
             "baseline_rss_mb": None,
