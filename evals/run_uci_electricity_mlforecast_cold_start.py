@@ -47,7 +47,9 @@ build_cold_start_panel = _cohort_module.build_cold_start_panel
 mase_scale_denominator = _cohort_module.mase_scale_denominator
 _build_paired_comparisons = _panel_module._build_paired_comparisons
 _run_global_mlforecast = _panel_module._run_global_mlforecast
-_summarize_backtest = _panel_module._summarize_backtestHORIZON_DAYS = 7
+_summarize_backtest = _panel_module._summarize_backtest
+
+HORIZON_DAYS = 7
 ORIGIN_STEP_DAYS = 90
 HISTORY_WINDOWS_DAYS = (1, 7, 14, 30)
 
