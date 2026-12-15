@@ -169,6 +169,7 @@ def _run_scenario(
                     }
                 )
 
+    covariance_condition = float(np.linalg.cond(np.cov(residuals, rowvar=False)))
     return {
         "scenario": scenario_name,
         "node_count": node_count,
@@ -176,7 +177,7 @@ def _run_scenario(
         "residual_count": residual_count,
         "forecast_sample_count": forecast_samples,
         "seed": seed,
-        "covariance_condition_number": float(np.linalg.cond(np.cov(residuals, rowvar=False))),
+        "covariance_condition_number": covariance_condition if np.isfinite(covariance_condition) else None,
         "local_implementation": local_metrics,
         "hierarchicalforecast": reference_results,
         "failures": failures,
@@ -190,7 +191,6 @@ def run_comparison(
 ) -> dict[str, Any]:
     """Run deterministic synthetic simple-tree and grouped-DAG comparisons."""
     try:
-        import numpy as np
         from hierarchicalforecast.methods import MinTrace  # noqa: F401
     except ImportError as exc:
         raise RuntimeError(
