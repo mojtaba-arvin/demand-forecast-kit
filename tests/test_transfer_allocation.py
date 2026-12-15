@@ -1,0 +1,211 @@
+from __future__ import annotations
+
+import pytest
+
+from demand_forecast_kit.transfer_allocation import (
+    TransferLane,
+    WarehouseDemand,
+    WarehouseInventory,
+    WarehouseInventory,
+    allocate_greedy_interwarehouse_transfers,
+    allocate_interwarehouse_transfers,
+)
+
+
+def inventory(warehouse: str, units: int, protection: int = 0) -> WarehouseInventory:
+    return WarehouseInventory(
+        warehouse_id=warehouse,
+        sku_id="sku-1",
+        lot_id=f"lot-{warehouse}",
+        as_of="2026-01-01T00:00:00Z",
+        available_units=units,
+        protection_floor_units=protection,
+    )
+
+
+def test_min_cost_flow_respects_protection_capacity_and_reports_unmet_demand() -> None:
+    pytest.importorskip("ortools")
+    plan = allocate_interwarehouse_transfers(
+        (inventory("A", 10, protection=2),),
+        (TransferLane("A", "B", unit_cost=3, capacity_units=5, transit_days=2),),
+        (WarehouseDemand("B", "sku-1", required_units=6),),
+        planning_timestamp="2026-01-01T00:00:00Z",
+    )
+
+    assert plan.status == "optimal_with_unmet_demand"
+    assert plan.total_transferred_units == 5
+    assert plan.total_unmet_units == 1
+    assert plan.unmet_by_warehouse == {"B": 1}
+    assert plan.unused_surplus_by_warehouse == {"A": 3}
+    assert sum(row.units for row in plan.allocations) == 5
+    assert all(row.units > 0 for row in plan.allocations)
+    assert plan.total_cost == 5 * 3 + 1 * 19
+
+
+def test_min_cost_flow_chooses_cheapest_available_lane() -> None:
+    pytest.importorskip("ortools")
+    plan = allocate_interwarehouse_transfers(
+        (inventory("A", 5), inventory("C", 5)),
+        (
+            TransferLane("A", "B", unit_cost=9, capacity_units=5, transit_days=1),
+            TransferLane("C", "B", unit_cost=2, capacity_units=5, transit_days=3),
+        ),
+        (WarehouseDemand("B", "sku-1", required_units=4),),
+        planning_timestamp="2026-01-01T00:00:00Z",
+    )
+
+    assert plan.status == "optimal"
+    assert plan.total_transferred_units == 4
+    assert plan.total_cost == 8
+    assert {row.source_warehouse_id for row in plan.allocations} == {"C"}
+
+
+def test_missing_lane_is_reported_as_unmet_not_a_fabricated_transfer() -> None:
+    pytest.importorskip("ortools")
+    plan = allocate_interwarehouse_transfers(
+        (inventory("A", 5),),
+        (),
+        (WarehouseDemand("B", "sku-1", required_units=4),),
+        planning_timestamp="2026-01-01T00:00:00Z",
+    )
+
+    assert plan.status == "optimal_with_unmet_demand"
+    assert plan.allocations == ()
+    assert plan.total_unmet_units == 4
+    assert any("no eligible available lane" in item for item in plan.diagnostics)
+
+
+def test_inventory_timestamp_must_match_planning_snapshot() -> None:
+    with pytest.raises(ValueError, match="planning timestamp"):
+        allocate_interwarehouse_transfers(
+            (inventory("A", 5),),
+            (),
+            (WarehouseDemand("B", "sku-1", required_units=4),),
+            planning_timestamp="2026-01-02T00:00:00Z",
+        )
+
+
+def test_mixed_sku_and_invalid_lane_contracts_are_rejected() -> None:
+    with pytest.raises(ValueError, match="exactly one SKU"):
+        allocate_interwarehouse_transfers(
+            (inventory("A", 5),),
+            (),
+            (WarehouseDemand("B", "sku-2", required_units=4),),
+            planning_timestamp="2026-01-01T00:00:00Z",
+        )
+
+    with pytest.raises(ValueError, match="unit_cost"):
+        allocate_interwarehouse_transfers(
+            (inventory("A", 5),),
+            (TransferLane("A", "B", unit_cost=-1, capacity_units=4, transit_days=1),),
+            (WarehouseDemand("B", "sku-1", required_units=4),),
+            planning_timestamp="2026-01-01T00:00:00Z",
+        )
+
+
+
+def test_ortools_min_cost_flow_prefers_cheaper_real_supply_over_unmet_dummy() -> None:
+    pytest.importorskip("ortools")
+    from ortools.graph.python import min_cost_flow
+
+    solver = min_cost_flow.SimpleMinCostFlow()
+    lane_arc = solver.add_arc_with_capacity_and_unit_cost(0, 1, 5, 3)
+    solver.add_arc_with_capacity_and_unit_cost(0, 3, 8, 0)
+    unmet_arc = solver.add_arc_with_capacity_and_unit_cost(2, 1, 6, 19)
+    solver.add_arc_with_capacity_and_unit_cost(2, 3, 6, 0)
+    for node, supply in enumerate((8, -6, 6, -8)):
+        solver.set_node_supply(node, supply)
+
+    assert solver.solve() == solver.OPTIMAL
+    assert solver.flow(lane_arc) == 5
+    assert solver.flow(unmet_arc) == 1
+
+
+
+def test_min_cost_flow_beats_priority_first_greedy_on_competing_destinations() -> None:
+    pytest.importorskip("ortools")
+    stock = (
+        inventory("A", 4),
+        inventory("C", 4),
+    )
+    lanes = (
+        TransferLane("A", "B", unit_cost=1, capacity_units=4, transit_days=1),
+        TransferLane("A", "D", unit_cost=2, capacity_units=4, transit_days=1),
+        TransferLane("C", "B", unit_cost=3, capacity_units=4, transit_days=2),
+    )
+    demands = (
+        WarehouseDemand("B", "sku-1", required_units=4),
+        WarehouseDemand("D", "sku-1", required_units=4),
+    )
+    optimal = allocate_interwarehouse_transfers(
+        stock, lanes, demands, planning_timestamp="2026-01-01T00:00:00Z"
+    )
+    greedy = allocate_greedy_interwarehouse_transfers(
+        stock, lanes, demands, planning_timestamp="2026-01-01T00:00:00Z"
+    )
+
+    assert optimal.status == "optimal"
+    assert optimal.total_unmet_units == 0
+    assert optimal.total_cost == 20
+    assert greedy.status == "greedy_with_unmet_demand"
+    assert greedy.total_unmet_units == 4
+    assert greedy.total_cost == 104
+    assert optimal.total_cost < greedy.total_cost
+
+
+
+def test_transfer_benchmark_compares_optimal_and_greedy_objectives() -> None:
+    pytest.importorskip("ortools")
+    from evals.run_ortools_transfer_allocation_benchmark import run_benchmark
+
+    report = run_benchmark(repeats=1)
+
+    assert report["provenance"]["data_kind"].startswith("deterministic synthetic")
+    assert len(report["results"]) == 3
+    for result in report["results"]:
+        assert result["ortools"]["objective_cost"] <= result["greedy"]["objective_cost"]
+        assert result["greedy_objective_regret"] >= 0
+        assert result["ortools"]["mean_runtime_seconds"] >= 0
+        assert result["greedy"]["mean_runtime_seconds"] >= 0
+
+
+
+def test_multiple_lanes_cannot_overallocate_the_same_source_lot() -> None:
+    pytest.importorskip("ortools")
+    stock = (
+        WarehouseInventory(
+            warehouse_id="A",
+            sku_id="sku-1",
+            lot_id="lot-1",
+            as_of="2026-01-01T00:00:00Z",
+            available_units=3,
+        ),
+        WarehouseInventory(
+            warehouse_id="A",
+            sku_id="sku-1",
+            lot_id="lot-2",
+            as_of="2026-01-01T00:00:00Z",
+            available_units=5,
+        ),
+    )
+    plan = allocate_interwarehouse_transfers(
+        stock,
+        (
+            TransferLane("A", "B", 1, 5, 1),
+            TransferLane("A", "C", 2, 5, 1),
+        ),
+        (
+            WarehouseDemand("B", "sku-1", 5),
+            WarehouseDemand("C", "sku-1", 3),
+        ),
+        planning_timestamp="2026-01-01T00:00:00Z",
+    )
+
+    moved_by_lot = {}
+    for allocation in plan.allocations:
+        moved_by_lot[allocation.lot_id] = (
+            moved_by_lot.get(allocation.lot_id, 0) + allocation.units
+        )
+
+    assert plan.total_transferred_units == 8
+    assert moved_by_lot == {"lot-1": 3, "lot-2": 5}
