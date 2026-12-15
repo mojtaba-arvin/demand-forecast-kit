@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 # SPDX-FileCopyrightText: 2026 Mojtaba Arvin
 # SPDX-License-Identifier: MIT
 
