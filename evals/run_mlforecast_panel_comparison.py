@@ -667,6 +667,10 @@ def run_comparison(
                 "current resident pages from /proc/self/statm where available; "
                 "resource high-water mark is the portable fallback"
             ),
+            "peak_rss_delta_definition": (
+                "max(0, child peak RSS minus child baseline RSS); use for incremental "
+                "candidate memory, while peak_rss_mb remains absolute process high-water"
+            ),
             "timeout_seconds_per_candidate": 3600.0,
             "cpu_time_limit_seconds": None,
             "address_space_limit_bytes": None,
