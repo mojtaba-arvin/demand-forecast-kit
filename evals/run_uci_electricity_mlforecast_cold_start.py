@@ -10,6 +10,7 @@ from datetime import date
 import platform
 import sys
 from importlib.metadata import PackageNotFoundError, version
+from statistics import fmean, median
 from pathlib import Path
 from time import perf_counter
 from typing import Any
@@ -32,14 +33,22 @@ from demand_forecast_kit.models.statistical import (
 )
 from demand_forecast_kit.retail_benchmark import sha256_file
 try:
-    from .cold_start_cohorts import COHORTS, build_cold_start_panel
+    from .cold_start_cohorts import (
+        COHORTS,
+        build_cold_start_panel,
+        mase_scale_denominator,
+)
     from .run_mlforecast_panel_comparison import (
         _build_paired_comparisons,
         _run_global_mlforecast,
         _summarize_backtest,
     )
 except ImportError:
-    from cold_start_cohorts import COHORTS, build_cold_start_panel
+    from cold_start_cohorts import (
+        COHORTS,
+        build_cold_start_panel,
+        mase_scale_denominator,
+)
     from run_mlforecast_panel_comparison import (
         _build_paired_comparisons,
         _run_global_mlforecast,
@@ -56,6 +65,33 @@ def _optional_version(package: str) -> str | None:
         return version(package)
     except PackageNotFoundError:
         return None
+
+
+def _training_values_for_series(
+    panel: pl.DataFrame,
+    *,
+    series_id: Any,
+    train_end_timestamp: Any,
+    history_days: int,
+) -> list[float]:
+    train_end = (
+        date.fromisoformat(train_end_timestamp)
+        if isinstance(train_end_timestamp, str)
+        else train_end_timestamp
+    )
+    return [
+        float(value)
+        for value in (
+            panel.filter(
+                (pl.col("series_id").cast(pl.String) == str(series_id))
+                & (pl.col("timestamp") <= train_end)
+            )
+            .sort("timestamp")
+            .tail(history_days)
+            .get_column("demand")
+            .to_list()
+        )
+    ]
 
 
 def _add_metric_denominators(
@@ -83,6 +119,30 @@ def _add_metric_denominators(
                 ),
                 "signed_bias_undefined_count": sum(
                     not bool(row["signed_bias_defined"]) for row in rows
+                ),
+                "mase_scale_defined_count": sum(
+                    row["mase_scale_denominator"] is not None for row in rows
+                ),
+                "mase_scale_undefined_count": sum(
+                    row["mase_scale_denominator"] is None for row in rows
+                ),
+                "mase_scale_mean": (
+                    fmean(
+                        float(row["mase_scale_denominator"])
+                        for row in rows
+                        if row["mase_scale_denominator"] is not None
+                    )
+                    if any(row["mase_scale_denominator"] is not None for row in rows)
+                    else None
+                ),
+                "mase_scale_median": (
+                    median(
+                        float(row["mase_scale_denominator"])
+                        for row in rows
+                        if row["mase_scale_denominator"] is not None
+                    )
+                    if any(row["mase_scale_denominator"] is not None for row in rows)
+                    else None
                 ),
             }
         )
@@ -169,14 +229,26 @@ def run_cold_start_comparison(
                     (item.model_id, item.series_id, item.fold): sum(item.actuals)
                     for item in report.evaluations
                 }
-                for row in summarized["evaluations"]:
-                    denominator = float(
-                        denominators[(row["model_id"], row["series_id"], row["fold"])]
+                mase_scales = {
+                    (item.model_id, item.series_id, item.fold): mase_scale_denominator(
+                        _training_values_for_series(
+                            panel,
+                            series_id=item.series_id,
+                            train_end_timestamp=item.train_end_timestamp,
+                            history_days=history_days,
+                        ),
+                        season_length=7,
                     )
+                    for item in report.evaluations
+                }
+                for row in summarized["evaluations"]:
+                    key = (row["model_id"], row["series_id"], row["fold"])
+                    denominator = float(denominators[key])
                     row["wape_denominator"] = denominator
                     row["wape_defined"] = denominator > 0.0
                     row["signed_bias_defined"] = denominator > 0.0
                     row["mase_defined"] = row["mase"] is not None
+                    row["mase_scale_denominator"] = mase_scales[key]
                 _add_metric_denominators(
                     summarized["evaluations"],
                     summarized["summaries"],
@@ -208,6 +280,15 @@ def run_cold_start_comparison(
                 row["wape_defined"] = denominator > 0.0
                 row["signed_bias_defined"] = denominator > 0.0
                 row["mase_defined"] = row["mase"] is not None
+                row["mase_scale_denominator"] = mase_scale_denominator(
+                    _training_values_for_series(
+                        panel,
+                        series_id=row["series_id"],
+                        train_end_timestamp=row["train_end_timestamp"],
+                        history_days=history_days,
+                    ),
+                    season_length=7,
+                )
             _add_metric_denominators(
                 global_result["evaluations"],
                 global_result["summaries_by_cohort"],
@@ -285,8 +366,9 @@ def run_cold_start_comparison(
         "scenarios": scenarios,
         "interpretation": (
             "This is a short-history characterization on UCI Electricity, not a second "
-            "retail population. It records model failures and unsupported history windows "
-            "explicitly. It does not establish retail SKU accuracy, stockout behavior, "
+            "retail population. It records model failures, undefined denominators, and "
+            "unsupported history windows explicitly; very large MASE values must be read "
+            "alongside their reported seasonal scale denominator. It does not establish retail SKU accuracy, stockout behavior, "
             "inventory savings, replenishment performance, or production suitability."
         ),
         "limitations": [
