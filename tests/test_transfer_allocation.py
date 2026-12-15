@@ -149,14 +149,15 @@ def _lane(
     handling_class: str = "ambient",
     min_remaining_shelf_life_days: int = 0,
     allowed_handling_classes: tuple[str, ...] = (),
-) -> TransferLane:
+ ) -> TransferLane:
+    handling_key = "-".join(allowed_handling_classes) or handling_class
     return TransferLane(
         source_warehouse_id=source,
         destination_warehouse_id=destination,
         unit_cost=unit_cost,
         capacity_units=capacity_units,
         transit_days=transit_days,
-        lane_id=lane_id or f"{source}-{destination}-{unit_cost}-{transit_days}-{handling_class}-{currency}",
+        lane_id=lane_id or f"{source}-{destination}-{unit_cost}-{transit_days}-{handling_key}-{currency}",
         currency=currency,
         available=available,
         handling_class=handling_class,
