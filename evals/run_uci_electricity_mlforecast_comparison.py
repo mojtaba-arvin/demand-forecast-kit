@@ -9,6 +9,7 @@ import hashlib
 import json
 import platform
 import sys
+from datetime import timedelta
 from importlib.metadata import version
 from pathlib import Path
 from time import perf_counter
@@ -24,7 +25,12 @@ from demand_forecast_kit.datasets import (
 )
 from demand_forecast_kit.models.lightgbm import LightGBMAdapter
 from demand_forecast_kit.models.seasonal_naive import SeasonalNaiveAdapter
-from demand_forecast_kit.models.statistical import AutoETSAdapter, CrostonAdapter, ThetaAdapter, TSBAdapter
+from demand_forecast_kit.models.statistical import (
+    AutoETSAdapter,
+    CrostonAdapter,
+    ThetaAdapter,
+    TSBAdapter,
+)
 from demand_forecast_kit.retail_benchmark import COHORTS, sha256_file
 from evals.run_mlforecast_panel_comparison import (
     _build_paired_comparisons,
@@ -59,7 +65,7 @@ def build_electricity_panel(
         raise ValueError("daily electricity history must have valid dates")
     if (last_day - first_day).days + 1 < cohort_window_days + HORIZON_DAYS:
         raise ValueError("daily electricity history is too short for the frozen cohort protocol")
-    cutoff = first_day + __import__("datetime").timedelta(days=cohort_window_days)
+    cutoff = first_day + timedelta(days=cohort_window_days)
     initial = daily.filter(pl.col("timestamp") < cutoff)
     activity = (
         initial.group_by("series_id")
@@ -231,7 +237,13 @@ def run_comparison(
     }
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(
-        json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+        json.dumps(
+            payload,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
+        )
         + "\n",
         encoding="utf-8",
     )
