@@ -144,7 +144,10 @@ def allocate_interwarehouse_transfers(
     if len(sku_ids) != 1:
         raise ValueError("one planning run may contain exactly one SKU")
     sku_id = next(iter(sku_ids))
-    inventory_timestamps = {row.as_of for row in inventory}\n    if inventory_timestamps != {planning_timestamp}:\n        raise ValueError("all inventory rows must match the planning timestamp")\n    inventory = tuple(sorted(inventory, key=lambda row: (row.warehouse_id, row.lot_id)))
+    inventory_timestamps = {row.as_of for row in inventory}
+    if inventory_timestamps != {planning_timestamp}:
+        raise ValueError("all inventory rows must match the planning timestamp")
+    inventory = tuple(sorted(inventory, key=lambda row: (row.warehouse_id, row.lot_id)))
     lanes = tuple(sorted(lanes, key=lambda row: (
         row.source_warehouse_id, row.destination_warehouse_id, row.unit_cost
     )))
@@ -333,7 +336,10 @@ def allocate_interwarehouse_transfers(
         unused_surplus_by_warehouse=unused,
         total_transferred_units=total_transferred,
         total_unmet_units=total_unmet,
-        total_cost=sum(row.total_cost for row in allocations) + sum(\n            units * next(item[2] for kind, item in arc_meta if kind == "unmet" and item[0] == warehouse)\n            for warehouse, units in unmet.items()\n        ),
+        total_cost=sum(row.total_cost for row in allocations) + sum(
+            units * next(item[2] for kind, item in arc_meta if kind == "unmet" and item[0] == warehouse)
+            for warehouse, units in unmet.items()
+        ),
         solver="OR-Tools SimpleMinCostFlow",
         diagnostics=tuple(diagnostics),
     )
