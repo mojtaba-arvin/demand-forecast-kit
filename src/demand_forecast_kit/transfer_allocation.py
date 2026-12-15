@@ -10,9 +10,6 @@ from importlib import import_module
 from typing import Any, cast
 
 
-MAX_INT64 = (1 << 63) - 1
-
-
 @dataclass(frozen=True, slots=True)
 class WarehouseInventory:
     """Timestamped inventory position for one warehouse/SKU/lot, including expiry."""
@@ -119,6 +116,9 @@ class TransferPlan:
     total_cost: int
     solver: str
     diagnostics: tuple[str, ...]
+
+
+MAX_INT64 = (1 << 63) - 1
 
 
 def _validate_inventory(rows: tuple[WarehouseInventory, ...], sku_id: str) -> None:
