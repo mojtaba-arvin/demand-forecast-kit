@@ -76,8 +76,7 @@ def _summarize_backtest(
             else None
         )
         bias = (
-            sum(right - left for left, right in zip(actual, predicted, strict=True))
-            / denominator
+            sum(right - left for left, right in zip(actual, predicted, strict=True)) / denominator
             if denominator > 0.0
             else None
         )
@@ -103,13 +102,21 @@ def _summarize_backtest(
                 "fold_count": len(rows),
                 "fit_predict_seconds": elapsed_seconds,
                 "macro_mean_mase": _macro([row["mase"] for row in rows]),
-                "mase_population_std": pstdev(
-                    [float(row["mase"]) for row in rows if row["mase"] is not None]
-                ) if sum(row["mase"] is not None for row in rows) > 1 else None,
+                "mase_population_std": (
+                    pstdev(
+                        [float(row["mase"]) for row in rows if row["mase"] is not None]
+                    )
+                    if sum(row["mase"] is not None for row in rows) > 1
+                    else None
+                ),
                 "macro_mean_wape": _macro([row["wape"] for row in rows]),
-                "wape_population_std": pstdev(
-                    [float(row["wape"]) for row in rows if row["wape"] is not None]
-                ) if sum(row["wape"] is not None for row in rows) > 1 else None,
+                "wape_population_std": (
+                    pstdev(
+                        [float(row["wape"]) for row in rows if row["wape"] is not None]
+                    )
+                    if sum(row["wape"] is not None for row in rows) > 1
+                    else None
+                ),
                 "macro_signed_bias": _macro([row["signed_bias"] for row in rows]),
             }
         )
@@ -259,12 +266,9 @@ def _run_global_mlforecast(
             training_values = history[split.train_start : split.train_end]
             denominator = sum(actuals)
             absolute_error = sum(
-                abs(left - right)
-                for left, right in zip(actuals, forecasts, strict=True)
+                abs(left - right) for left, right in zip(actuals, forecasts, strict=True)
             )
-            signed_error = sum(
-                right - left for left, right in zip(actuals, forecasts, strict=True)
-            )
+            signed_error = sum(right - left for left, right in zip(actuals, forecasts, strict=True))
             evaluations.append(
                 {
                     "cohort": cohort_by_series[series_id],
