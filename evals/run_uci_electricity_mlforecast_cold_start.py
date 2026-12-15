@@ -96,8 +96,7 @@ def _add_metric_denominators(
         rows = [
             row
             for row in evaluations
-            if row["cohort"] == summary["cohort"]
-            and row["model_id"] == summary["model_id"]
+            if row["cohort"] == summary["cohort"] and row["model_id"] == summary["model_id"]
         ]
         mase_scale_values = [
             float(row["mase_scale_denominator"])
@@ -106,16 +105,12 @@ def _add_metric_denominators(
         ]
         summary.update(
             {
-                "wape_denominator_sum": sum(
-                    float(row["wape_denominator"]) for row in rows
-                ),
+                "wape_denominator_sum": sum(float(row["wape_denominator"]) for row in rows),
                 "wape_defined_count": sum(bool(row["wape_defined"]) for row in rows),
                 "wape_undefined_count": sum(not bool(row["wape_defined"]) for row in rows),
                 "mase_defined_count": sum(bool(row["mase_defined"]) for row in rows),
                 "mase_undefined_count": sum(not bool(row["mase_defined"]) for row in rows),
-                "signed_bias_defined_count": sum(
-                    bool(row["signed_bias_defined"]) for row in rows
-                ),
+                "signed_bias_defined_count": sum(bool(row["signed_bias_defined"]) for row in rows),
                 "signed_bias_undefined_count": sum(
                     not bool(row["signed_bias_defined"]) for row in rows
                 ),
@@ -229,9 +224,9 @@ def run_cold_start_comparison(
                             ),
                             season_length=7,
                         )
-                    mase_scales[(item.model_id, item.series_id, item.fold)] = (
-                        mase_scale_cache[cache_key]
-                    )
+                    mase_scales[(item.model_id, item.series_id, item.fold)] = mase_scale_cache[
+                        cache_key
+                    ]
                 for row in summarized["evaluations"]:
                     key = (row["model_id"], row["series_id"], row["fold"])
                     denominator = float(denominators[key])
@@ -272,11 +267,15 @@ def run_cold_start_comparison(
                 row["model_id"] = "mlforecast-global-lgbm"
                 test_start = date.fromisoformat(row["test_start_timestamp"])
                 test_end = date.fromisoformat(row["test_end_timestamp"])
-                actuals = panel.filter(
-                    (pl.col("series_id").cast(pl.String) == str(row["series_id"]))
-                    & (pl.col("timestamp") >= test_start)
-                    & (pl.col("timestamp") <= test_end)
-                ).get_column("demand").to_list()
+                actuals = (
+                    panel.filter(
+                        (pl.col("series_id").cast(pl.String) == str(row["series_id"]))
+                        & (pl.col("timestamp") >= test_start)
+                        & (pl.col("timestamp") <= test_end)
+                    )
+                    .get_column("demand")
+                    .to_list()
+                )
                 denominator = sum(float(value) for value in actuals)
                 row["wape_denominator"] = denominator
                 row["wape_defined"] = denominator > 0.0
@@ -331,9 +330,7 @@ def run_cold_start_comparison(
                     "global_panel": (
                         "evaluated" if global_result is not None else "unsupported_or_failed"
                     ),
-                    "per_series_fallback": (
-                        "evaluated" if baseline_summaries else "unavailable"
-                    ),
+                    "per_series_fallback": ("evaluated" if baseline_summaries else "unavailable"),
                     "production_default": "unchanged",
                 },
                 "global_model": global_result,
