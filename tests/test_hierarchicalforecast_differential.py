@@ -11,6 +11,7 @@ def run_optional_scenario(name: str) -> dict[str, object]:
     return _run_scenario(name)
 
 
+
 @pytest.mark.parametrize("scenario", ["simple-tree", "sku-location-grouped-dag"])
 def test_hierarchicalforecast_mintrace_is_coherent_for_supported_hierarchies(
     scenario: str,
@@ -29,6 +30,7 @@ def test_hierarchicalforecast_mintrace_is_coherent_for_supported_hierarchies(
             assert method["minimum_bottom_value"] >= -1e-8
 
 
+
 def test_hierarchicalforecast_comparison_records_estimator_and_constraint_dimensions() -> None:
     result = run_optional_scenario("simple-tree")
     dimensions = {(item["method"], item["nonnegative"]) for item in result["hierarchicalforecast"]}
@@ -41,6 +43,7 @@ def test_hierarchicalforecast_comparison_records_estimator_and_constraint_dimens
     }
     assert result["residual_count"] >= 2
     assert result["forecast_sample_count"] >= 1
+
 
 
 
@@ -57,6 +60,7 @@ def test_comparison_reports_known_truth_error_and_process_memory_scope() -> None
         assert method["reconciled_mae_against_known_truth"] >= 0.0
         assert method["mean_absolute_difference_from_local"] >= 0.0
         assert "delta_from_local_mae" not in method
+
 
 
 def test_local_mint_rejects_short_residual_history_and_regularizes_singular_covariance() -> None:
