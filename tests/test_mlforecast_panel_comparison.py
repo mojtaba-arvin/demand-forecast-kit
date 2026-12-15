@@ -90,3 +90,85 @@ def test_holm_adjustment_corrects_primary_comparison_family() -> None:
     assert adjusted[0]["holm_family_size"] == 3
     assert adjusted[3]["holm_adjusted_p_value"] is None
     assert adjusted[3]["primary_metric"] is False
+
+
+def test_isolated_measurement_returns_result_and_child_peak_memory() -> None:
+    import operator
+
+    from evals.isolated_measurement import run_isolated
+
+    measurement = run_isolated(operator.add, args=(20, 22), timeout_seconds=10.0)
+
+    assert measurement["status"] == "success"
+    assert measurement["termination_reason"] == "completed"
+    assert measurement["result"] == 42
+    assert measurement["exit_code"] == 0
+    assert measurement["elapsed_seconds"] >= 0.0
+    assert measurement["baseline_rss_mb"] is None or measurement["baseline_rss_mb"] > 0.0
+    assert measurement["peak_rss_mb"] is None or measurement["peak_rss_mb"] > 0.0
+    assert measurement["peak_rss_delta_mb"] is None or measurement["peak_rss_delta_mb"] >= 0.0
+    assert measurement["rss_measurement_method"] in {
+        "proc_statm_sampled_10ms",
+        "resource_ru_maxrss_fallback",
+    }
+
+
+def test_isolated_measurement_reports_child_exceptions() -> None:
+    from evals.isolated_measurement import run_isolated
+
+    measurement = run_isolated(int, args=("not-a-number",), timeout_seconds=10.0)
+
+    assert measurement["status"] == "error"
+    assert measurement["termination_reason"] == "exception"
+    assert measurement["error_type"] == "ValueError"
+    assert "invalid literal" in measurement["error"]
+    assert measurement["exit_code"] == 0
+    assert measurement["baseline_rss_mb"] is None or measurement["baseline_rss_mb"] > 0.0
+    assert measurement["peak_rss_delta_mb"] is None or measurement["peak_rss_delta_mb"] >= 0.0
+
+
+def test_isolated_measurement_terminates_timed_out_candidate() -> None:
+    from time import sleep
+
+    from evals.isolated_measurement import run_isolated
+
+    measurement = run_isolated(sleep, args=(2.0,), timeout_seconds=0.1)
+
+    assert measurement["status"] == "timeout"
+    assert measurement["termination_reason"] == "timeout"
+    assert measurement["error_type"] == "TimeoutError"
+    assert measurement["exit_code"] is not None
+
+
+def test_isolated_measurement_reports_unpicklable_results() -> None:
+    import os
+
+    from evals.isolated_measurement import run_isolated
+
+    measurement = run_isolated(open, args=(os.devnull, "r"), timeout_seconds=10.0)
+
+    assert measurement["status"] == "error"
+    assert measurement["termination_reason"] == "serialization_error"
+    assert "could not be serialized" in measurement["error"]
+    assert measurement["exit_code"] == 0
+
+
+def _allocate_memory_for_sampling() -> int:
+    import time
+
+    payload = bytearray(16 * 1024 * 1024)
+    time.sleep(0.1)
+    return len(payload)
+
+
+def test_isolated_measurement_samples_child_rss_growth() -> None:
+    from evals.isolated_measurement import run_isolated
+
+    measurement = run_isolated(
+        _allocate_memory_for_sampling,
+        timeout_seconds=10.0,
+    )
+
+    assert measurement["status"] == "success"
+    if measurement["rss_measurement_method"] == "proc_statm_sampled_10ms":
+        assert measurement["peak_rss_delta_mb"] >= 8.0

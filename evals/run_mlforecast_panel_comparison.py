@@ -42,6 +42,10 @@ from demand_forecast_kit.retail_benchmark import (
     sha256_file,
 )
 
+run_isolated = import_module(
+    f"{__package__}.isolated_measurement" if __package__ else "isolated_measurement"
+).run_isolated
+
 DATASET_DOI = "https://doi.org/10.24432/C5BW33"
 DATASET_URL = "https://archive.ics.uci.edu/dataset/352/online-retail"
 INITIAL_TRAIN_SIZE = 180
@@ -198,13 +202,15 @@ def _run_global_mlforecast(
     splits = rolling_origin_splits(len(timestamps), config)
     evaluations: list[dict[str, Any]] = []
     fold_runtimes: list[float] = []
+    fold_fit_runtimes: list[float] = []
+    fold_predict_runtimes: list[float] = []
+    fold_timings: list[dict[str, float | int]] = []
 
     for split in splits:
         train_end = timestamps[split.train_end - 1]
         test_start = timestamps[split.test_start]
         test_end = timestamps[split.test_end - 1]
         training_panel = _training_panel_for_origin(panel, train_end)
-        started = perf_counter()
         forecaster = MLForecast(
             models={
                 "mlforecast_global_lgbm": LGBMRegressor(
@@ -225,10 +231,22 @@ def _run_global_mlforecast(
             date_features=["weekday"],
             num_threads=1,
         )
+        fit_started = perf_counter()
         forecaster.fit(training_panel)
+        fit_elapsed = perf_counter() - fit_started
+        predict_started = perf_counter()
         predictions_raw = forecaster.predict(h=config.horizon)
-        elapsed = perf_counter() - started
-        fold_runtimes.append(elapsed)
+        predict_elapsed = perf_counter() - predict_started
+        fold_fit_runtimes.append(fit_elapsed)
+        fold_predict_runtimes.append(predict_elapsed)
+        fold_runtimes.append(fit_elapsed + predict_elapsed)
+        fold_timings.append(
+            {
+                "fold": split.fold,
+                "fit_seconds": fit_elapsed,
+                "predict_seconds": predict_elapsed,
+            }
+        )
 
         predictions = (
             predictions_raw
@@ -322,8 +340,11 @@ def _run_global_mlforecast(
         },
         "fold_count": len(splits),
         "series_count": len(histories),
+        "total_fit_seconds": sum(fold_fit_runtimes),
+        "total_predict_seconds": sum(fold_predict_runtimes),
         "total_fit_predict_seconds": sum(fold_runtimes),
         "mean_fit_predict_seconds_per_fold": fmean(fold_runtimes),
+        "fold_timings": fold_timings,
         "summaries_by_cohort": summaries,
         "evaluations": evaluations,
     }
@@ -473,7 +494,8 @@ def run_comparison(
     baseline_summaries: list[dict[str, Any]] = []
     baseline_evaluations: list[dict[str, Any]] = []
     baseline_fingerprints: dict[str, str] = {}
-    baseline_failures: list[dict[str, str]] = []
+    baseline_failures: list[dict[str, Any]] = []
+    isolated_resource_measurements: list[dict[str, Any]] = []
     for cohort in COHORTS:
         cohort_panel = panel.filter(pl.col("cohort") == cohort).drop("cohort")
         if cohort_panel.is_empty():
@@ -498,27 +520,115 @@ def run_comparison(
                 ]
             )
         for adapter in adapters:
-            try:
-                baseline_started = perf_counter()
-                report = run_backtest(cohort_panel, [adapter], config)
-                baseline_elapsed = perf_counter() - baseline_started
-            except Exception as exc:
+            measurement = run_isolated(
+                run_backtest,
+                args=(cohort_panel, [adapter], config),
+                timeout_seconds=3600.0,
+            )
+            if measurement["status"] != "success":
+                isolated_resource_measurements.append(
+                    {
+                        "scope": "per_series_candidate",
+                        "cohort": cohort,
+                        "model_id": adapter.model_id,
+                        "status": measurement["status"],
+                        "termination_reason": measurement["termination_reason"],
+                        "fit_predict_seconds": measurement["elapsed_seconds"],
+                        "timing_granularity": "combined_backtest_per_cohort",
+                        "baseline_rss_mb": measurement["baseline_rss_mb"],
+                        "peak_rss_mb": measurement["peak_rss_mb"],
+                        "rss_measurement_method": measurement["rss_measurement_method"],
+                        "peak_rss_delta_mb": measurement["peak_rss_delta_mb"],
+                        "exit_code": measurement["exit_code"],
+                        "error_type": measurement["error_type"],
+                        "error": measurement["error"],
+                        "python_stderr": measurement["python_stderr"],
+                    }
+                )
+            if measurement["status"] != "success":
                 baseline_failures.append(
                     {
                         "cohort": cohort,
                         "model_id": adapter.model_id,
-                        "reason": f"{type(exc).__name__}: {exc}",
+                        "reason": (f"{measurement['error_type']}: {measurement['error']}"),
                     }
                 )
                 continue
+            report = measurement["result"]
             baseline_fingerprints.setdefault(cohort, report.dataset_fingerprint)
+            isolated_resource_measurements.append(
+                {
+                    "scope": "per_series_candidate",
+                    "cohort": cohort,
+                    "model_id": adapter.model_id,
+                    "model_version": report.model_summaries[0].model_version,
+                    "dataset_fingerprint": report.dataset_fingerprint,
+                    "status": measurement["status"],
+                    "termination_reason": measurement["termination_reason"],
+                    "fit_predict_seconds": measurement["elapsed_seconds"],
+                    "timing_granularity": "combined_backtest_per_cohort",
+                    "baseline_rss_mb": measurement["baseline_rss_mb"],
+                    "peak_rss_mb": measurement["peak_rss_mb"],
+                    "rss_measurement_method": measurement["rss_measurement_method"],
+                    "peak_rss_delta_mb": measurement["peak_rss_delta_mb"],
+                    "exit_code": measurement["exit_code"],
+                    "error_type": None,
+                    "error": None,
+                    "python_stderr": measurement["python_stderr"],
+                }
+            )
             baseline_result = _summarize_backtest(
-                report, cohort=cohort, elapsed_seconds=baseline_elapsed
+                report,
+                cohort=cohort,
+                elapsed_seconds=measurement["elapsed_seconds"],
             )
             baseline_summaries.extend(baseline_result["summaries"])
             baseline_evaluations.extend(baseline_result["evaluations"])
 
-    global_result = _run_global_mlforecast(panel, config)
+    global_measurement = run_isolated(
+        _run_global_mlforecast,
+        args=(panel, config),
+        timeout_seconds=3600.0,
+    )
+    global_result = (
+        global_measurement["result"] if global_measurement["status"] == "success" else None
+    )
+    isolated_resource_measurements.append(
+        {
+            "scope": "global_panel_candidate",
+            "cohort": "all",
+            "model_id": "mlforecast-global-lgbm",
+            "status": global_measurement["status"],
+            "termination_reason": global_measurement["termination_reason"],
+            "model_version": (
+                global_result["model_version"] if global_result is not None else None
+            ),
+            "dataset_fingerprint": (
+                global_result["dataset_fingerprint"] if global_result is not None else None
+            ),
+            "fit_seconds": (
+                global_result["total_fit_seconds"] if global_result is not None else None
+            ),
+            "predict_seconds": (
+                global_result["total_predict_seconds"] if global_result is not None else None
+            ),
+            "fit_predict_seconds": global_measurement["elapsed_seconds"],
+            "timing_granularity": "separate_fit_and_predict",
+            "baseline_rss_mb": global_measurement["baseline_rss_mb"],
+            "peak_rss_mb": global_measurement["peak_rss_mb"],
+            "rss_measurement_method": global_measurement["rss_measurement_method"],
+            "peak_rss_delta_mb": global_measurement["peak_rss_delta_mb"],
+            "exit_code": global_measurement["exit_code"],
+            "error_type": global_measurement["error_type"],
+            "error": global_measurement["error"],
+            "python_stderr": global_measurement["python_stderr"],
+        }
+    )
+    if global_result is None:
+        raise RuntimeError(
+            "isolated global MLForecast candidate failed: "
+            f"{global_measurement['error_type']}: {global_measurement['error']}"
+        )
     if qualification.dataset_fingerprint != global_result["dataset_fingerprint"]:
         raise RuntimeError("global panel fingerprint does not match the qualified input panel")
 
@@ -561,9 +671,37 @@ def run_comparison(
         "baseline_failures": baseline_failures,
         "process_peak_rss_mb": _process_peak_rss_mb(),
         "memory_measurement_scope": (
-            "Process-wide high-water mark; not isolated per model and not suitable "
-            "for ranking memory use."
+            "Compare candidate memory only through isolated_resource_measurements. "
+            "process_peak_rss_mb is the parent coordinator process high-water mark "
+            "and is not a candidate metric."
         ),
+        "resource_measurement_protocol": {
+            "process_start_method": "spawn",
+            "baseline_rss_measurement": (
+                "current resident pages from /proc/self/statm where available; "
+                "resource high-water mark is the portable fallback"
+            ),
+            "peak_rss_measurement": (
+                "10 ms sampled current RSS from /proc/self/statm; resource ru_maxrss "
+                "is used only when /proc is unavailable and is labelled per worker"
+            ),
+            "peak_rss_delta_definition": (
+                "max(0, child peak RSS minus child baseline RSS); use for incremental "
+                "candidate memory, while peak_rss_mb remains absolute process high-water"
+            ),
+            "termination_classification": (
+                "SIGKILL is labelled sigkill_or_oom because the process exit code alone "
+                "cannot distinguish an OOM killer from an external SIGKILL."
+            ),
+            "timeout_seconds_per_candidate": 3600.0,
+            "cpu_time_limit_seconds": None,
+            "address_space_limit_bytes": None,
+            "resource_limits_note": (
+                "No per-process CPU or address-space cap is imposed; every candidate "
+                "uses the same runner-provided limits in a fresh child process."
+            ),
+        },
+        "isolated_resource_measurements": isolated_resource_measurements,
         "cold_start_evaluation": (
             "Not evaluated: this benchmark requires a 180-day initial training history per SKU."
         ),
