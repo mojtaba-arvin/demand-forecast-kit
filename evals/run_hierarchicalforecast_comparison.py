@@ -21,11 +21,7 @@ def _crossed_hierarchy(
     skus: tuple[str, ...],
 ) -> dict[str, Any]:
     """Build a sparse warehouse × SKU grouped DAG with aggregate and leaf rows."""
-    bottom_ids = tuple(
-        f"warehouse-{warehouse}-sku-{sku}"
-        for warehouse in warehouses
-        for sku in skus
-    )
+    bottom_ids = tuple(f"warehouse-{warehouse}-sku-{sku}" for warehouse in warehouses for sku in skus)
     aggregate_ids = (
         "all-warehouses",
         *(f"warehouse-{warehouse}" for warehouse in warehouses),
@@ -33,9 +29,7 @@ def _crossed_hierarchy(
     )
     node_ids = (*aggregate_ids, *bottom_ids)
     bottom_count = len(bottom_ids)
-    rows: list[tuple[float, ...]] = [
-        tuple(1.0 for _ in bottom_ids)
-    ]
+    rows: list[tuple[float, ...]] = [tuple(1.0 for _ in bottom_ids)]
     for warehouse in warehouses:
         rows.append(
             tuple(
@@ -69,9 +63,7 @@ SCENARIOS: dict[str, dict[str, Any]] = {
         "bottom_ids": ("sku-a", "sku-b"),
         "summing_matrix": ((1.0, 1.0), (1.0, 0.0), (0.0, 1.0)),
     },
-    "sparse-warehouse-product-dag": _crossed_hierarchy(
-        ("east", "west"), ("alpha", "beta")
-    ),
+    "sparse-warehouse-product-dag": _crossed_hierarchy(("east", "west"), ("alpha", "beta")),
     "medium-warehouse-product-dag": _crossed_hierarchy(
         ("north", "south", "east", "west"),
         ("sku-01", "sku-02", "sku-03", "sku-04", "sku-05", "sku-06", "sku-07", "sku-08"),
@@ -254,12 +246,8 @@ def _run_scenario(
         }
     )
     for method_result in reference_results:
-        if (
-            method_result["coherence_max_violation"] > 1e-7
-            or (
-                method_result["nonnegative"]
-                and method_result["negative_count"] > 0
-            )
+        if method_result["coherence_max_violation"] > 1e-7 or (
+            method_result["nonnegative"] and method_result["negative_count"] > 0
         ):
             classification = "genuine_defect"
             reason = "reference output violates a declared coherence or nonnegative invariant"
