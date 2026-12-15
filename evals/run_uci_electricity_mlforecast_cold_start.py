@@ -162,6 +162,7 @@ def run_cold_start_comparison(
                 "max_train_size_days": history_days,
                 "origin_step_days": ORIGIN_STEP_DAYS,
                 "dataset_fingerprint": qualification.dataset_fingerprint,
+                "qualification": qualification.to_dict(),
                 "selected_series_by_cohort": cohort_counts,
                 "global_model_status": (
                     "evaluated" if global_result is not None else "unsupported_or_failed"
