@@ -32,6 +32,7 @@ from demand_forecast_kit.models.statistical import (
     TSBAdapter,
 )
 from demand_forecast_kit.retail_benchmark import sha256_file
+
 try:
     from .cold_start_cohorts import (
         COHORTS,
