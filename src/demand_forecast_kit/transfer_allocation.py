@@ -330,6 +330,11 @@ def allocate_interwarehouse_transfers(
     diagnostics = []
     if total_unmet:
         diagnostics.append("network capacity or protected source supply is insufficient for all demand")
+        diagnostics.append(
+            f"solver optimal cost={solver.optimal_cost()}; "
+            f"lane flows={[solver.flow(metadata[2]) for kind, metadata in arc_meta if kind == 'lane']}; "
+            f"unmet flows={[solver.flow(metadata[1]) for kind, metadata in arc_meta if kind == 'unmet']}"
+        )
     if not eligible_lanes and total_demand:
         diagnostics.append("no eligible available lane connects transferable stock to destination demand")
     return TransferPlan(
