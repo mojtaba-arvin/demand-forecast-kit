@@ -78,7 +78,6 @@ class _FakeMinCostFlow:
         return self.arcs[arc]["flow"]
 
 
-
 def assert_plan_invariants(
     plan: TransferPlan,
     stock: tuple[WarehouseInventory, ...],
