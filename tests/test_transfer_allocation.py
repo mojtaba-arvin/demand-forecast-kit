@@ -264,3 +264,189 @@ def test_multiple_lanes_cannot_overallocate_the_same_source_lot() -> None:
 
     assert plan.total_transferred_units == 8
     assert moved_by_lot == {"lot-1": 3, "lot-2": 5}
+
+
+
+def test_allocator_maps_optional_solver_flow_to_lots_without_installing_ortools(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+
+    import demand_forecast_kit.transfer_allocation as allocation_module
+
+    monkeypatch.setattr(
+        allocation_module,
+        "import_module",
+        lambda _name: SimpleNamespace(SimpleMinCostFlow=_FakeMinCostFlow),
+    )
+    stock = (
+        WarehouseInventory("A", "sku-1", "lot-1", "2026-01-01T00:00:00Z", 3),
+        WarehouseInventory("A", "sku-1", "lot-2", "2026-01-01T00:00:00Z", 5),
+    )
+    plan = allocate_interwarehouse_transfers(
+        stock,
+        (TransferLane("A", "B", 2, 2, 1),),
+        (WarehouseDemand("B", "sku-1", 4),),
+        planning_timestamp="2026-01-01T00:00:00Z",
+    )
+
+    assert plan.status == "optimal_with_unmet_demand"
+    assert [(row.lot_id, row.units) for row in plan.allocations] == [("lot-1", 2)]
+    assert plan.unmet_by_warehouse == {"B": 2}
+    assert plan.unused_surplus_by_warehouse == {"A": 6}
+    assert plan.total_cost == 22
+    assert plan.total_transferred_units + plan.total_unmet_units == 4
+
+
+def test_allocator_reports_solver_failure_without_fabricating_allocations(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+
+    import demand_forecast_kit.transfer_allocation as allocation_module
+
+    class FailedSolver(_FakeMinCostFlow):
+        def solve(self) -> int:
+            return 1
+
+    monkeypatch.setattr(
+        allocation_module,
+        "import_module",
+        lambda _name: SimpleNamespace(SimpleMinCostFlow=FailedSolver),
+    )
+    plan = allocate_interwarehouse_transfers(
+        (inventory("A", 5),),
+        (TransferLane("A", "B", 1, 5, 1),),
+        (WarehouseDemand("B", "sku-1", 4),),
+        planning_timestamp="2026-01-01T00:00:00Z",
+    )
+
+    assert plan.status == "solver_failure"
+    assert plan.allocations == ()
+    assert plan.total_unmet_units == 4
+    assert "non-optimal status" in plan.diagnostics[0]
+
+
+def test_allocator_explains_missing_optional_dependency(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import demand_forecast_kit.transfer_allocation as allocation_module
+
+    def missing_module(_name: str) -> object:
+        raise ImportError("optional package is absent")
+
+    monkeypatch.setattr(allocation_module, "import_module", missing_module)
+    with pytest.raises(RuntimeError, match="allocation-research"):
+        allocate_interwarehouse_transfers(
+            (inventory("A", 5),),
+            (TransferLane("A", "B", 1, 5, 1),),
+            (WarehouseDemand("B", "sku-1", 4),),
+            planning_timestamp="2026-01-01T00:00:00Z",
+        )
+
+
+def test_allocator_rejects_duplicate_inventory_lots_and_invalid_quantities() -> None:
+    duplicate = inventory("A", 5)
+    with pytest.raises(ValueError, match="duplicate warehouse/lot"):
+        allocate_interwarehouse_transfers(
+            (duplicate, duplicate),
+            (),
+            (WarehouseDemand("B", "sku-1", 1),),
+            planning_timestamp="2026-01-01T00:00:00Z",
+        )
+    invalid = WarehouseInventory(
+        "A", "sku-1", "lot-bad", "2026-01-01T00:00:00Z", available_units=-1
+    )
+    with pytest.raises(ValueError, match="non-negative integers"):
+        allocate_interwarehouse_transfers(
+            (invalid,),
+            (),
+            (WarehouseDemand("B", "sku-1", 1),),
+            planning_timestamp="2026-01-01T00:00:00Z",
+        )
+
+
+def test_allocator_rejects_invalid_demands_lanes_and_penalty() -> None:
+    with pytest.raises(ValueError, match="duplicate destination"):
+        allocate_interwarehouse_transfers(
+            (inventory("A", 5),),
+            (),
+            (WarehouseDemand("B", "sku-1", 1), WarehouseDemand("B", "sku-1", 2)),
+            planning_timestamp="2026-01-01T00:00:00Z",
+        )
+    with pytest.raises(ValueError, match="priority"):
+        allocate_interwarehouse_transfers(
+            (inventory("A", 5),),
+            (),
+            (WarehouseDemand("B", "sku-1", 1, priority=-1),),
+            planning_timestamp="2026-01-01T00:00:00Z",
+        )
+    with pytest.raises(ValueError, match="known inventory source"):
+        allocate_interwarehouse_transfers(
+            (inventory("A", 5),),
+            (TransferLane("X", "B", 1, 2, 1),),
+            (WarehouseDemand("B", "sku-1", 1),),
+            planning_timestamp="2026-01-01T00:00:00Z",
+        )
+    with pytest.raises(ValueError, match="self-transfer"):
+        allocate_interwarehouse_transfers(
+            (inventory("A", 5),),
+            (TransferLane("A", "A", 1, 2, 1),),
+            (WarehouseDemand("A", "sku-1", 1),),
+            planning_timestamp="2026-01-01T00:00:00Z",
+        )
+    with pytest.raises(ValueError, match="capacity"):
+        allocate_interwarehouse_transfers(
+            (inventory("A", 5),),
+            (TransferLane("A", "B", 1, -1, 1),),
+            (WarehouseDemand("B", "sku-1", 1),),
+            planning_timestamp="2026-01-01T00:00:00Z",
+        )
+    with pytest.raises(ValueError, match="unmet_penalty_cost"):
+        allocate_interwarehouse_transfers(
+            (inventory("A", 5),),
+            (TransferLane("A", "B", 2, 2, 1),),
+            (WarehouseDemand("B", "sku-1", 2),),
+            planning_timestamp="2026-01-01T00:00:00Z",
+            unmet_penalty_cost=4,
+        )
+
+
+def test_greedy_baseline_covers_complete_and_unmet_paths_without_ortools() -> None:
+    complete = allocate_greedy_interwarehouse_transfers(
+        (inventory("A", 5),),
+        (TransferLane("A", "B", 2, 5, 1),),
+        (WarehouseDemand("B", "sku-1", 3),),
+        planning_timestamp="2026-01-01T00:00:00Z",
+    )
+    assert complete.status == "greedy_complete"
+    assert complete.total_transferred_units == 3
+    assert complete.unused_surplus_by_warehouse == {"A": 2}
+
+    unmet = allocate_greedy_interwarehouse_transfers(
+        (inventory("A", 5),),
+        (),
+        (WarehouseDemand("B", "sku-1", 3),),
+        planning_timestamp="2026-01-01T00:00:00Z",
+    )
+    assert unmet.status == "greedy_with_unmet_demand"
+    assert unmet.unmet_by_warehouse == {"B": 3}
+    assert unmet.unused_surplus_by_warehouse == {"A": 5}
+    assert unmet.diagnostics == ("greedy baseline left demand unmet",)
+
+
+def test_greedy_baseline_validates_demands_and_lanes() -> None:
+    with pytest.raises(ValueError, match="destination demand fields"):
+        allocate_greedy_interwarehouse_transfers(
+            (inventory("A", 5),),
+            (),
+            (WarehouseDemand("B", "sku-1", -1),),
+            planning_timestamp="2026-01-01T00:00:00Z",
+        )
+    with pytest.raises(ValueError, match="transfer lane fields"):
+        allocate_greedy_interwarehouse_transfers(
+            (inventory("A", 5),),
+            (TransferLane("X", "B", 1, 2, 1),),
+            (WarehouseDemand("B", "sku-1", 1),),
+            planning_timestamp="2026-01-01T00:00:00Z",
+        )
