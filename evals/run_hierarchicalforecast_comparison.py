@@ -25,11 +25,7 @@ def _crossed_hierarchy(
     skus: tuple[str, ...],
 ) -> dict[str, Any]:
     """Build a sparse warehouse × SKU grouped DAG with aggregate and leaf rows."""
-    bottom_ids = tuple(
-        _warehouse_sku_id(warehouse, sku)
-        for warehouse in warehouses
-        for sku in skus
-    )
+    bottom_ids = tuple(_warehouse_sku_id(w, s) for w in warehouses for s in skus)
     aggregate_ids = (
         "all-warehouses",
         *(f"warehouse-{warehouse}" for warehouse in warehouses),
