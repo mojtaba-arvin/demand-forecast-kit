@@ -79,10 +79,7 @@ def estimate_randomized_promotion_effect(
         raise ValueError("causal estimation requires a declared randomized assignment design")
     if type(design.randomization_seed) is not int or design.randomization_seed < 0:
         raise ValueError("randomization_seed must be a non-negative integer")
-    if (
-        not isfinite(design.treatment_probability)
-        or not 0.0 < design.treatment_probability < 1.0
-    ):
+    if not isfinite(design.treatment_probability) or not 0.0 < design.treatment_probability < 1.0:
         raise ValueError("treatment_probability must be finite and strictly between 0 and 1")
     for name, value in (
         ("outcome_name", design.outcome_name),
@@ -160,10 +157,9 @@ def estimate_randomized_promotion_effect(
         permuted = rng.sample(pooled, k=len(pooled))
         permuted_treatment = permuted[:treatment_count]
         permuted_control = permuted[treatment_count:]
-        difference = (
-            fsum(permuted_treatment) / len(permuted_treatment)
-            - fsum(permuted_control) / len(permuted_control)
-        )
+        difference = fsum(permuted_treatment) / len(permuted_treatment) - fsum(
+            permuted_control
+        ) / len(permuted_control)
         if abs(difference) >= abs(observed):
             extreme += 1
     p_value = (extreme + 1) / (permutation_samples + 1)
