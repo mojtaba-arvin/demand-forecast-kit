@@ -706,12 +706,14 @@ def allocate_greedy_interwarehouse_transfers(
     demand_by_warehouse: dict[str, int] = {}
     for demand in demands:
         if (
-            not demand.warehouse_id.strip()
+            type(demand.warehouse_id) is not str
+            or not demand.warehouse_id.strip()
+            or type(demand.handling_class) is not str
+            or not demand.handling_class.strip()
             or type(demand.required_units) is not int
             or demand.required_units < 0
             or type(demand.priority) is not int
             or demand.priority < 0
-            or not demand.handling_class.strip()
         ):
             raise ValueError("destination demand fields are invalid")
         if demand.warehouse_id in demand_by_warehouse:
