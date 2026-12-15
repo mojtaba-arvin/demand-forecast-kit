@@ -6,8 +6,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from importlib.metadata import version
 from pathlib import Path
+
+try:
+    import resource
+except ImportError:  # pragma: no cover - unavailable on some platforms
+    resource = None
 from statistics import fmean
 from time import perf_counter
 from typing import Any
@@ -45,12 +51,21 @@ STEP = 7
 SEASON_LENGTH = 7
 
 
+def _process_peak_rss_mb() -> float | None:
+    if resource is None:
+        return None
+    peak = float(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
+    return peak / (1024.0 * 1024.0 if sys.platform == "darwin" else 1024.0)
+
+
 def _macro(values: list[float | None]) -> float | None:
     defined = [value for value in values if value is not None]
     return fmean(defined) if defined else None
 
 
-def _summarize_backtest(report: BacktestReport, *, cohort: str) -> dict[str, Any]:
+def _summarize_backtest(
+    report: BacktestReport, *, cohort: str, elapsed_seconds: float
+) -> dict[str, Any]:
     grouped: dict[str, list[dict[str, Any]]] = {}
     for item in report.evaluations:
         actual = item.actuals
@@ -88,6 +103,7 @@ def _summarize_backtest(report: BacktestReport, *, cohort: str) -> dict[str, Any
                 "model_version": versions[model_id],
                 "series_count": len({row["series_id"] for row in rows}),
                 "fold_count": len(rows),
+                "fit_predict_seconds": elapsed_seconds,
                 "macro_mean_mase": _macro([row["mase"] for row in rows]),
                 "macro_mean_wape": _macro([row["wape"] for row in rows]),
                 "macro_signed_bias": _macro([row["signed_bias"] for row in rows]),
@@ -331,7 +347,9 @@ def run_comparison(
             )
         for adapter in adapters:
             try:
+                baseline_started = perf_counter()
                 report = run_backtest(cohort_panel, [adapter], config)
+                baseline_elapsed = perf_counter() - baseline_started
             except Exception as exc:
                 baseline_failures.append(
                     {
@@ -343,7 +361,9 @@ def run_comparison(
                 continue
             baseline_fingerprints.setdefault(cohort, report.dataset_fingerprint)
             baseline_summaries.extend(
-                _summarize_backtest(report, cohort=cohort)["summaries"]
+                _summarize_backtest(
+                    report, cohort=cohort, elapsed_seconds=baseline_elapsed
+                )["summaries"]
             )
 
     global_result = _run_global_mlforecast(panel, config)
@@ -383,6 +403,13 @@ def run_comparison(
         "per_series_baselines": baseline_summaries,
         "baseline_dataset_fingerprints_by_cohort": baseline_fingerprints,
         "baseline_failures": baseline_failures,
+        "process_peak_rss_mb": _process_peak_rss_mb(),
+        "memory_measurement_scope": (
+            "Process-wide high-water mark; not isolated per model and not suitable for ranking memory use."
+        ),
+        "cold_start_evaluation": (
+            "Not evaluated: this benchmark requires a 180-day initial training history per SKU."
+        ),
         "limitations": [
             "This is a point-forecast comparison; it does not evaluate probabilistic interval calibration.",
             "UCI Online Retail contains transaction sales, not numeric on-hand snapshots, stockout labels, purchase-order events, physical receipts, or supplier realized lead times.",
