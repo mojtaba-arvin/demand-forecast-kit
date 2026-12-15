@@ -56,6 +56,8 @@ class _RssSampler:
                 self._peak_rss_mb = max(self._peak_rss_mb or current, current)
 
     def start(self) -> None:
+        self._thread.start()
+        self._started = True
         baseline = _current_rss_mb()
         if baseline is None:
             baseline = _resource_peak_rss_mb()
@@ -63,9 +65,8 @@ class _RssSampler:
         else:
             self._method = "proc_statm_sampled_10ms"
         self._baseline_rss_mb = baseline
-        self._peak_rss_mb = baseline
-        self._thread.start()
-        self._started = True
+        if baseline is not None:
+            self._peak_rss_mb = max(self._peak_rss_mb or baseline, baseline)
 
     def stop(self) -> dict[str, float | str | None]:
         if self._started and not self._stopped:
@@ -73,11 +74,14 @@ class _RssSampler:
             self._thread.join()
             self._stopped = True
         current = _current_rss_mb()
-        if current is None:
+        if current is None and self._method == "resource_ru_maxrss_fallback":
             current = _resource_peak_rss_mb()
         if current is not None:
             self._peak_rss_mb = max(self._peak_rss_mb or current, current)
-        if self._peak_rss_mb is None:
+        if (
+            self._peak_rss_mb is None
+            and self._method == "resource_ru_maxrss_fallback"
+        ):
             self._peak_rss_mb = _resource_peak_rss_mb()
         delta = (
             max(0.0, self._peak_rss_mb - self._baseline_rss_mb)
