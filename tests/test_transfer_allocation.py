@@ -556,6 +556,9 @@ def test_partial_inbound_receipt_nets_only_outstanding_units_within_horizon(
     assert greedy.inbound_coverage_by_warehouse == {"B": 6}
     assert greedy.net_demand_by_warehouse == {"B": 4}
     assert greedy.total_transferred_units == 4
+    assert_plan_invariants(
+        greedy, stock, (TransferLane("A", "B", 2, 10, 2),)
+    )
 
 
 def test_inbound_after_horizon_or_already_received_does_not_reduce_shortage(
