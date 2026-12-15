@@ -148,6 +148,7 @@ def _lane(
     available: bool = True,
     handling_class: str = "ambient",
     min_remaining_shelf_life_days: int = 0,
+    allowed_handling_classes: tuple[str, ...] = (),
 ) -> TransferLane:
     return TransferLane(
         source_warehouse_id=source,
@@ -160,6 +161,7 @@ def _lane(
         available=available,
         handling_class=handling_class,
         min_remaining_shelf_life_days=min_remaining_shelf_life_days,
+        allowed_handling_classes=allowed_handling_classes,
     )
 
 
@@ -1006,3 +1008,25 @@ def test_unavailable_and_zero_capacity_lanes_are_ineligible() -> None:
     assert unavailable.total_transferred_units == 0
     assert zero_capacity.total_transferred_units == 0
     assert unavailable.total_unmet_units == zero_capacity.total_unmet_units == 5
+
+
+def test_lane_handling_allowlist_accepts_only_declared_classes() -> None:
+    plan = allocate_greedy_interwarehouse_transfers(
+        (inventory("A", 5, handling_class="chilled"),),
+        (
+            _lane(
+                "A",
+                "B",
+                1,
+                5,
+                1,
+                lane_id="multi-class-lane",
+                allowed_handling_classes=("chilled", "frozen"),
+            ),
+        ),
+        (WarehouseDemand("B", "sku-1", 5, handling_class="chilled"),),
+        planning_timestamp="2026-01-01T00:00:00Z",
+    )
+
+    assert plan.total_transferred_units == 5
+    assert plan.allocations[0].lane_id == "multi-class-lane"
