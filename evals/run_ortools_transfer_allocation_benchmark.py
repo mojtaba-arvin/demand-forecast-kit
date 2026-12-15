@@ -115,10 +115,10 @@ def run_benchmark(*, repeats: int = 25) -> dict[str, Any]:
         lanes = scenario["lanes"]
         demands = scenario["demands"]
         optimal_plan = allocate_interwarehouse_transfers(
-            inventory, lanes, demands, planning_timestamp=PLANNING_TIME
+            inventory, lanes, demands, planning_timestamp=PLANNING_TIME, planning_horizon_days=7
         )
         greedy_plan = allocate_greedy_interwarehouse_transfers(
-            inventory, lanes, demands, planning_timestamp=PLANNING_TIME
+            inventory, lanes, demands, planning_timestamp=PLANNING_TIME, planning_horizon_days=7
         )
         if optimal_plan.total_cost > greedy_plan.total_cost:
             raise RuntimeError(f"min-cost flow exceeded greedy objective for {scenario['name']}")
@@ -128,12 +128,12 @@ def run_benchmark(*, repeats: int = 25) -> dict[str, Any]:
         for _ in range(repeats):
             started = perf_counter()
             allocate_interwarehouse_transfers(
-                inventory, lanes, demands, planning_timestamp=PLANNING_TIME
+                inventory, lanes, demands, planning_timestamp=PLANNING_TIME, planning_horizon_days=7
             )
             optimal_times.append(perf_counter() - started)
             started = perf_counter()
             allocate_greedy_interwarehouse_transfers(
-                inventory, lanes, demands, planning_timestamp=PLANNING_TIME
+                inventory, lanes, demands, planning_timestamp=PLANNING_TIME, planning_horizon_days=7
             )
             greedy_times.append(perf_counter() - started)
 
@@ -144,6 +144,7 @@ def run_benchmark(*, repeats: int = 25) -> dict[str, Any]:
                 "destination_count": len(demands),
                 "lane_count": len(lanes),
                 "currency": optimal_plan.currency,
+                "planning_horizon_days": optimal_plan.planning_horizon_days,
                 "total_supply_units": sum(row.transferable_units for row in inventory),
                 "total_demand_units": sum(row.required_units for row in demands),
                 "repeat_count": repeats,
@@ -171,6 +172,7 @@ def run_benchmark(*, repeats: int = 25) -> dict[str, Any]:
         "provenance": {
             "ortools_version": version("ortools"),
             "data_kind": "deterministic synthetic single-SKU network fixtures",
+            "planning_horizon_days": 7,
         },
         "objective": (
             "Minimize lane transfer cost first by assigning unmet-demand penalty "
