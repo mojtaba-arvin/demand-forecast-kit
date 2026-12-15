@@ -42,6 +42,23 @@ The runner compares the current fixed-shrinkage MinT implementation with Hierarc
 
 The artifact records coherence violations, negative forecasts, adjustment size, delta from the current implementation, covariance condition number, and runtime. It is a numerical/structural comparison only: synthetic fixtures do not establish forecast accuracy, inventory savings, or production performance. The reference shrinkage estimator and nonnegative QP solver differ from the current fixed-shrinkage-plus-clipping behavior, so the report must distinguish estimator effects from constraint effects.
 
+## Global MLForecast panel comparison
+
+The opt-in UCI Online Retail workflow also runs `evals/run_mlforecast_panel_comparison.py`. It fits one global MLForecast LightGBM model to the complete multi-SKU panel at each rolling origin, then compares it with the existing per-series LightGBM and StatsForecast adapters on the same 180-day initial window, 14-day horizon, and 7-day origin step.
+
+Install the optional research dependencies and run locally after obtaining the UCI workbook under its CC BY 4.0 terms:
+
+```bash
+python -m pip install -e ".[benchmark,lightgbm,panel-research]"
+python evals/run_mlforecast_panel_comparison.py "/path/to/Online Retail.xlsx" \
+  --max-skus-per-cohort 10 \
+  --output artifacts/uci-online-retail-mlforecast-comparison.json
+```
+
+Initial run #49479571400 completed on 30 series and 26 rolling origins with no baseline failures. Global MLForecast macro MASE was 0.8308/1.2263/0.8511 for dense/intermittent/very-intermittent cohorts, compared with best per-series MASE 0.8821/1.4832/1.1253. Global WAPE was 1.0074/1.2147/1.1897 versus 1.3849/3.4040/2.0966. Signed bias was negative in all cohorts (-0.4888/-0.6050/-0.7192), so the model systematically underforecast in this sample. Keep the current per-series production routing; the global learner remains an optional candidate pending broader independent data and stockout-aware evaluation. WAPE is null where actual denominators are zero, and cold-start was not evaluated.
+
+This is a point-forecast comparison (P50/MASE/WAPE/bias), not a probabilistic interval-calibration comparison. Signed bias is forecast minus actual, so positive values indicate overforecasting. MLForecast is evaluated as a global panel learner; the current `ForecastAdapter` and `run_backtest` remain per-series. The runner does not force a global model into that per-series protocol. The output records package versions, dataset fingerprint, source-file hash, fold timings, cohort-level metrics, and explicit baseline failures. It also reports process-wide peak RSS (not isolated per model) and explicitly marks cold-start behavior as unevaluated because the protocol requires 180 days of history. UCI Online Retail does not contain stock-on-hand, stockout, purchase-order, physical-receipt, or realized supplier lead-time evidence.
+
 ## Independent real-data benchmarks
 
 ### UCI Electricity Load Diagrams 2011–2014
