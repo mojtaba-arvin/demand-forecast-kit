@@ -44,7 +44,7 @@ def _lane(
         unit_cost=unit_cost,
         capacity_units=capacity_units,
         transit_days=transit_days,
-        lane_id=f"{source}-{destination}-{unit_cost}-{transit_days}",
+        lane_id=f"{source}-{destination}-{unit_cost}-{transit_days}-ambient-EUR",
         currency="EUR",
     )
 
