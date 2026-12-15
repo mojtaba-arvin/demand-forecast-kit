@@ -224,7 +224,9 @@ def allocate_interwarehouse_transfers(
         destination = lane.destination_warehouse_id
         lot_rows = tuple(
             row for row in inventory
-            if row.warehouse_id == lane.source_warehouse_id and row.transferable_units > 0
+            if row.warehouse_id == lane.source_warehouse_id
+            and row.transferable_units > 0
+            and row.handling_class == lane.handling_class
         )
         capacity = min(lane.capacity_units, sum(row.transferable_units for row in lot_rows))
         if capacity <= 0:
@@ -306,7 +308,7 @@ def allocate_interwarehouse_transfers(
             if remaining:
                 raise RuntimeError("solver flow could not be assigned to source lots")
         elif kind == "unmet":
-            warehouse, arc, destination_penalty = metadata
+            warehouse, arc, _destination_penalty = metadata
             if solver.flow(arc):
                 unmet[warehouse] = solver.flow(arc)
         else:
