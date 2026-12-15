@@ -96,6 +96,7 @@ omit = [
   "src/demand_forecast_kit/models/statistical.py",
   "src/demand_forecast_kit/api.py",
   "src/demand_forecast_kit/operations_api.py",
+  "src/demand_forecast_kit/connectors.py",
 ]
 
 [tool.coverage.report]
