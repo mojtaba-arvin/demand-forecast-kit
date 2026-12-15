@@ -12,7 +12,7 @@ from typing import Any, cast
 
 @dataclass(frozen=True, slots=True)
 class WarehouseInventory:
-    """Timestamped inventory position for one warehouse/SKU/lot."""
+    """Timestamped inventory position for one warehouse/SKU/lot, including expiry."""
 
     warehouse_id: str
     sku_id: str
@@ -25,6 +25,7 @@ class WarehouseInventory:
     in_transit_units: int = 0
     protection_floor_units: int = 0
     handling_class: str = "ambient"
+    expires_at: str | None = None
 
     @property
     def transferable_units(self) -> int:
@@ -41,15 +42,19 @@ class WarehouseInventory:
 
 @dataclass(frozen=True, slots=True)
 class TransferLane:
-    """Directed, single-period transfer lane with explicit unit cost and capacity."""
+    """Stable-identified lane with explicit currency, capacity, transit, and shelf-life rules."""
 
     source_warehouse_id: str
     destination_warehouse_id: str
     unit_cost: int
     capacity_units: int
     transit_days: int
+    lane_id: str
+    currency: str
     available: bool = True
     handling_class: str = "ambient"
+    min_remaining_shelf_life_days: int = 0
+    allowed_handling_classes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,12 +85,14 @@ class InboundShipment:
 
 @dataclass(frozen=True, slots=True)
 class TransferAllocation:
+    lane_id: str
     source_warehouse_id: str
     destination_warehouse_id: str
     sku_id: str
     lot_id: str
     units: int
     unit_cost: int
+    currency: str
     transit_days: int
     total_cost: int
 
@@ -96,7 +103,9 @@ class TransferPlan:
 
     status: str
     planning_timestamp: str
+    planning_horizon_days: int
     sku_id: str
+    currency: str | None
     allocations: tuple[TransferAllocation, ...]
     unmet_by_warehouse: dict[str, int]
     inbound_coverage_by_warehouse: dict[str, int]
@@ -109,14 +118,15 @@ class TransferPlan:
     diagnostics: tuple[str, ...]
 
 
+MAX_INT64 = (1 << 63) - 1
+
+
 def _validate_inventory(rows: tuple[WarehouseInventory, ...], sku_id: str) -> None:
     seen: set[tuple[str, str]] = set()
     for row in rows:
-        if (
-            not row.warehouse_id.strip()
-            or not row.lot_id.strip()
-            or not row.as_of.strip()
-            or not row.handling_class.strip()
+        if any(
+            type(value) is not str or not value.strip()
+            for value in (row.warehouse_id, row.sku_id, row.lot_id, row.as_of, row.handling_class)
         ):
             raise ValueError("inventory warehouse_id, lot_id, and as_of must be non-blank")
         if row.sku_id != sku_id:
@@ -137,6 +147,8 @@ def _validate_inventory(rows: tuple[WarehouseInventory, ...], sku_id: str) -> No
             raise ValueError("inventory quantities must be non-negative integers")
         if row.reserved_units + row.damaged_units + row.expired_units > row.available_units:
             raise ValueError(f"inventory status quantities exceed available units for {key!r}")
+        if row.expires_at is not None:
+            _parse_timestamp("inventory expires_at", row.expires_at)
 
 
 def _parse_timestamp(name: str, value: str) -> datetime:
@@ -149,6 +161,85 @@ def _parse_timestamp(name: str, value: str) -> datetime:
     if parsed.tzinfo is None or parsed.utcoffset() is None:
         raise ValueError(f"{name} must be timezone-aware")
     return parsed
+
+
+def _available_lot_units(row: WarehouseInventory, planning_start: datetime) -> int:
+    if (
+        row.expires_at is not None
+        and _parse_timestamp("inventory expires_at", row.expires_at) <= planning_start
+    ):
+        return 0
+    return row.transferable_units
+
+
+def _lane_accepts_handling_class(lane: TransferLane, handling_class: str) -> bool:
+    allowed = lane.allowed_handling_classes or (lane.handling_class,)
+    return handling_class in allowed
+
+
+def _lot_meets_lane_shelf_life(
+    row: WarehouseInventory, lane: TransferLane, planning_start: datetime
+) -> bool:
+    if not _lane_accepts_handling_class(lane, row.handling_class):
+        return False
+    if _available_lot_units(row, planning_start) <= 0:
+        return False
+    if row.expires_at is None:
+        return True
+    expiry = _parse_timestamp("inventory expires_at", row.expires_at)
+    required_expiry = planning_start + timedelta(
+        days=lane.transit_days + lane.min_remaining_shelf_life_days
+    )
+    return expiry >= required_expiry
+
+
+def _validate_lanes(lanes: tuple[TransferLane, ...]) -> str | None:
+    lane_ids: set[str] = set()
+    currencies: set[str] = set()
+    for lane in lanes:
+        if type(lane.lane_id) is not str or not lane.lane_id.strip():
+            raise ValueError("lane_id must be non-blank")
+        if any(
+            type(value) is not str or not value.strip()
+            for value in (lane.source_warehouse_id, lane.destination_warehouse_id)
+        ):
+            raise ValueError("lane source and destination IDs must be non-blank")
+        if lane.lane_id in lane_ids:
+            raise ValueError(f"duplicate lane_id: {lane.lane_id}")
+        lane_ids.add(lane.lane_id)
+        if (
+            type(lane.currency) is not str
+            or len(lane.currency) != 3
+            or not lane.currency.isascii()
+            or not lane.currency.isalpha()
+            or not lane.currency.isupper()
+        ):
+            raise ValueError("lane currency must be a three-letter uppercase code")
+        currencies.add(lane.currency)
+        if (
+            type(lane.min_remaining_shelf_life_days) is not int
+            or lane.min_remaining_shelf_life_days < 0
+        ):
+            raise ValueError("min_remaining_shelf_life_days must be a non-negative integer")
+        if type(lane.available) is not bool:
+            raise ValueError("lane available must be a boolean")
+        if type(lane.handling_class) is not str or not lane.handling_class.strip():
+            raise ValueError("lane handling_class must be non-blank")
+        if type(lane.allowed_handling_classes) is not tuple or any(
+            type(value) is not str or not value.strip() for value in lane.allowed_handling_classes
+        ):
+            raise ValueError("allowed_handling_classes must be a tuple of non-blank strings")
+        if len(set(lane.allowed_handling_classes)) != len(lane.allowed_handling_classes):
+            raise ValueError("allowed_handling_classes must be unique")
+        if type(lane.unit_cost) is not int or lane.unit_cost < 0:
+            raise ValueError("lane unit_cost must be a non-negative integer cost unit")
+        if type(lane.capacity_units) is not int or lane.capacity_units < 0:
+            raise ValueError("lane capacity must be a non-negative integer")
+        if type(lane.transit_days) is not int or lane.transit_days < 0:
+            raise ValueError("lane transit_days must be a non-negative integer")
+    if len(currencies) > 1:
+        raise ValueError("all transfer lanes in one plan must use the same currency")
+    return next(iter(currencies)) if currencies else None
 
 
 def _net_destination_demands(
@@ -271,7 +362,7 @@ def allocate_interwarehouse_transfers(
     planning_timestamp: str,
     unmet_penalty_cost: int | None = None,
     inbound_shipments: tuple[InboundShipment, ...] = (),
-    planning_horizon_days: int = 0,
+    planning_horizon_days: int = 7,
 ) -> TransferPlan:
     """Solve a one-period, one-SKU min-cost transfer problem.
 
@@ -279,21 +370,26 @@ def allocate_interwarehouse_transfers(
     protected units. In-transit stock is reported in the source contract but
     is deliberately not treated as available supply. Committed inbound shipments
     reduce destination shortage only for outstanding units with ETA inside the
-    explicit planning horizon; received units must already appear in destination
-    on-hand lots. A high-cost dummy source
+    explicit planning horizon. Lanes whose transit days exceed that horizon are
+    ineligible; each eligible lot must also retain its configured minimum
+    shelf life at expected arrival. The horizon defaults to seven days and is
+    included in the returned plan. Received units must already appear in
+    destination on-hand lots. A high-cost dummy source
     represents unmet demand, allowing a feasible diagnostic plan even when
     the real network cannot satisfy all destinations.
 
     This is a recommendation only: no dispatch, receipt, lot substitution,
-    multi-period, expiry-during-transit, fixed dispatch cost, or service-level
-    optimization is performed.
+    multi-period optimization, fixed dispatch cost, or service-level optimization
+    beyond the priority-weighted unmet-demand penalty is performed.
     """
+    if type(inventory) is not tuple or type(lanes) is not tuple or type(demands) is not tuple:
+        raise ValueError("inventory, lanes, and demands must be immutable tuples")
+    if type(inbound_shipments) is not tuple:
+        raise ValueError("inbound_shipments must be an immutable tuple")
     if not inventory or not demands:
         raise ValueError("inventory and destination demands are required")
     if type(planning_timestamp) is not str or not planning_timestamp.strip():
         raise ValueError("planning_timestamp must be non-blank")
-    if type(inbound_shipments) is not tuple:
-        raise ValueError("inbound_shipments must be an immutable tuple")
     sku_ids = {row.sku_id for row in inventory} | {row.sku_id for row in demands}
     if len(sku_ids) != 1:
         raise ValueError("one planning run may contain exactly one SKU")
@@ -301,11 +397,19 @@ def allocate_interwarehouse_transfers(
     inventory_timestamps = {row.as_of for row in inventory}
     if inventory_timestamps != {planning_timestamp}:
         raise ValueError("all inventory rows must match the planning timestamp")
+    planning_start = _parse_timestamp("planning_timestamp", planning_timestamp)
     inventory = tuple(sorted(inventory, key=lambda row: (row.warehouse_id, row.lot_id)))
+    plan_currency = _validate_lanes(lanes)
     lanes = tuple(
         sorted(
             lanes,
-            key=lambda row: (row.source_warehouse_id, row.destination_warehouse_id, row.unit_cost),
+            key=lambda row: (
+                row.source_warehouse_id,
+                row.destination_warehouse_id,
+                row.unit_cost,
+                row.transit_days,
+                row.lane_id,
+            ),
         )
     )
     demands = tuple(sorted(demands, key=lambda row: row.warehouse_id))
@@ -313,11 +417,15 @@ def allocate_interwarehouse_transfers(
 
     positions: dict[str, int] = {}
     for row in inventory:
-        positions[row.warehouse_id] = positions.get(row.warehouse_id, 0) + row.transferable_units
+        available = _available_lot_units(row, planning_start)
+        positions[row.warehouse_id] = positions.get(row.warehouse_id, 0) + available
     demand_by_warehouse: dict[str, int] = {}
     for row in demands:
         if (
-            not row.warehouse_id.strip()
+            type(row.warehouse_id) is not str
+            or not row.warehouse_id.strip()
+            or type(row.handling_class) is not str
+            or not row.handling_class.strip()
             or type(row.required_units) is not int
             or row.required_units < 0
         ):
@@ -337,7 +445,6 @@ def allocate_interwarehouse_transfers(
         sku_id=sku_id,
     )
     demand_by_warehouse = net_demand_by_warehouse
-
     for lane in lanes:
         if (
             lane.source_warehouse_id not in positions
@@ -358,33 +465,58 @@ def allocate_interwarehouse_transfers(
             raise ValueError("lane handling_class must be non-blank")
 
     for demand in demands:
-        if not demand.handling_class.strip():
+        if type(demand.handling_class) is not str or not demand.handling_class.strip():
             raise ValueError("demand handling_class must be non-blank")
+
+    total_demand = sum(demand_by_warehouse.values())
+    if total_demand == 0:
+        return TransferPlan(
+            status="optimal",
+            planning_timestamp=planning_timestamp,
+            planning_horizon_days=planning_horizon_days,
+            sku_id=sku_id,
+            currency=plan_currency,
+            allocations=(),
+            unmet_by_warehouse={},
+            inbound_coverage_by_warehouse=inbound_coverage,
+            net_demand_by_warehouse=dict(demand_by_warehouse),
+            unused_surplus_by_warehouse={
+                warehouse: units for warehouse, units in positions.items() if units
+            },
+            total_transferred_units=0,
+            total_unmet_units=0,
+            total_cost=0,
+            solver="no-demand short-circuit",
+            diagnostics=("no net demand remains within the planning horizon",),
+        )
 
     eligible_lanes = tuple(
         lane
         for lane in lanes
         if lane.available
         and lane.capacity_units > 0
+        and lane.transit_days <= planning_horizon_days
         and any(
             row.warehouse_id == lane.source_warehouse_id
-            and row.transferable_units > 0
-            and row.handling_class == lane.handling_class
+            and _lot_meets_lane_shelf_life(row, lane, planning_start)
             for row in inventory
         )
         and any(
             demand.warehouse_id == lane.destination_warehouse_id
-            and demand.handling_class == lane.handling_class
+            and _lane_accepts_handling_class(lane, demand.handling_class)
             for demand in demands
         )
     )
     total_supply = sum(positions.values())
-    total_demand = sum(demand_by_warehouse.values())
     maximum_lane_cost = max((lane.unit_cost for lane in eligible_lanes), default=0)
     maximum_total_lane_cost = maximum_lane_cost * total_demand
     penalty = unmet_penalty_cost if unmet_penalty_cost is not None else maximum_total_lane_cost + 1
     if type(penalty) is not int or penalty <= maximum_total_lane_cost:
         raise ValueError("unmet_penalty_cost must exceed the maximum possible aggregate lane cost")
+    maximum_priority = max((row.priority for row in demands), default=0)
+    maximum_objective = maximum_total_lane_cost + penalty * (maximum_priority + 1) * total_demand
+    if maximum_objective > MAX_INT64:
+        raise ValueError("maximum objective exceeds the OR-Tools signed 64-bit integer range")
 
     try:
         min_cost_flow = cast(Any, import_module("ortools.graph.python.min_cost_flow"))
@@ -409,8 +541,7 @@ def allocate_interwarehouse_transfers(
             row
             for row in inventory
             if row.warehouse_id == lane.source_warehouse_id
-            and row.transferable_units > 0
-            and row.handling_class == lane.handling_class
+            and _lot_meets_lane_shelf_life(row, lane, planning_start)
         )
         capacity = min(lane.capacity_units, sum(row.transferable_units for row in lot_rows))
         if capacity <= 0:
@@ -453,7 +584,9 @@ def allocate_interwarehouse_transfers(
         return TransferPlan(
             status="solver_failure",
             planning_timestamp=planning_timestamp,
+            planning_horizon_days=planning_horizon_days,
             sku_id=sku_id,
+            currency=plan_currency,
             allocations=(),
             unmet_by_warehouse=dict(demand_by_warehouse),
             inbound_coverage_by_warehouse=inbound_coverage,
@@ -468,7 +601,8 @@ def allocate_interwarehouse_transfers(
 
     allocations: list[TransferAllocation] = []
     remaining_lot_units = {
-        (row.warehouse_id, row.lot_id): row.transferable_units for row in inventory
+        (row.warehouse_id, row.lot_id): _available_lot_units(row, planning_start)
+        for row in inventory
     }
     penalty_by_warehouse = {
         metadata[0]: metadata[2] for kind, metadata in arc_meta if kind == "unmet"
@@ -487,12 +621,14 @@ def allocate_interwarehouse_transfers(
                     remaining_lot_units[lot_key] -= moved
                     allocations.append(
                         TransferAllocation(
+                            lane_id=lane.lane_id,
                             source_warehouse_id=lane.source_warehouse_id,
                             destination_warehouse_id=lane.destination_warehouse_id,
                             sku_id=sku_id,
                             lot_id=lot.lot_id,
                             units=moved,
                             unit_cost=lane.unit_cost,
+                            currency=lane.currency,
                             transit_days=lane.transit_days,
                             total_cost=moved * lane.unit_cost,
                         )
@@ -512,7 +648,12 @@ def allocate_interwarehouse_transfers(
                 unused[warehouse] = solver.flow(arc)
 
     allocations.sort(
-        key=lambda row: (row.source_warehouse_id, row.destination_warehouse_id, row.lot_id)
+        key=lambda row: (
+            row.source_warehouse_id,
+            row.destination_warehouse_id,
+            row.lane_id,
+            row.lot_id,
+        )
     )
     total_unmet = sum(unmet.values())
     total_transferred = sum(row.units for row in allocations)
@@ -528,7 +669,9 @@ def allocate_interwarehouse_transfers(
     return TransferPlan(
         status="optimal_with_unmet_demand" if total_unmet else "optimal",
         planning_timestamp=planning_timestamp,
+        planning_horizon_days=planning_horizon_days,
         sku_id=sku_id,
+        currency=plan_currency,
         allocations=tuple(allocations),
         unmet_by_warehouse=unmet,
         inbound_coverage_by_warehouse=inbound_coverage,
@@ -551,7 +694,7 @@ def allocate_greedy_interwarehouse_transfers(
     planning_timestamp: str,
     unmet_penalty_cost: int | None = None,
     inbound_shipments: tuple[InboundShipment, ...] = (),
-    planning_horizon_days: int = 0,
+    planning_horizon_days: int = 7,
 ) -> TransferPlan:
     """Return a deterministic priority-first, cheapest-lane greedy baseline.
 
@@ -560,6 +703,8 @@ def allocate_greedy_interwarehouse_transfers(
     and not globally optimal.
     It is used only as a comparison baseline for the min-cost-flow evaluation.
     """
+    if type(inventory) is not tuple or type(lanes) is not tuple or type(demands) is not tuple:
+        raise ValueError("inventory, lanes, and demands must be immutable tuples")
     if not inventory or not demands:
         raise ValueError("inventory and destination demands are required")
     if type(planning_timestamp) is not str or not planning_timestamp.strip():
@@ -570,19 +715,23 @@ def allocate_greedy_interwarehouse_transfers(
     if len(sku_ids) != 1:
         raise ValueError("one planning run may contain exactly one SKU")
     sku_id = next(iter(sku_ids))
+    planning_start = _parse_timestamp("planning_timestamp", planning_timestamp)
     if {row.as_of for row in inventory} != {planning_timestamp}:
         raise ValueError("all inventory rows must match the planning timestamp")
     _validate_inventory(inventory, sku_id)
+    plan_currency = _validate_lanes(lanes)
 
     demand_by_warehouse: dict[str, int] = {}
     for demand in demands:
         if (
-            not demand.warehouse_id.strip()
+            type(demand.warehouse_id) is not str
+            or not demand.warehouse_id.strip()
+            or type(demand.handling_class) is not str
+            or not demand.handling_class.strip()
             or type(demand.required_units) is not int
             or demand.required_units < 0
             or type(demand.priority) is not int
             or demand.priority < 0
-            or not demand.handling_class.strip()
         ):
             raise ValueError("destination demand fields are invalid")
         if demand.warehouse_id in demand_by_warehouse:
@@ -602,8 +751,9 @@ def allocate_greedy_interwarehouse_transfers(
     positions: dict[str, int] = {}
     remaining_by_lot: dict[tuple[str, str], int] = {}
     for row in inventory:
-        positions[row.warehouse_id] = positions.get(row.warehouse_id, 0) + row.transferable_units
-        remaining_by_lot[(row.warehouse_id, row.lot_id)] = row.transferable_units
+        available = _available_lot_units(row, planning_start)
+        positions[row.warehouse_id] = positions.get(row.warehouse_id, 0) + available
+        remaining_by_lot[(row.warehouse_id, row.lot_id)] = available
 
     for lane in lanes:
         if (
@@ -628,7 +778,7 @@ def allocate_greedy_interwarehouse_transfers(
                 item[1].transit_days,
                 item[1].source_warehouse_id,
                 item[1].destination_warehouse_id,
-                item[0],
+                item[1].lane_id,
             ),
         )
     )
@@ -636,13 +786,31 @@ def allocate_greedy_interwarehouse_transfers(
         index: lane.capacity_units if lane.available else 0 for index, lane in ordered_lanes
     }
     eligible_costs = [
-        lane.unit_cost for _, lane in ordered_lanes if lane.available and lane.capacity_units > 0
+        lane.unit_cost
+        for _, lane in ordered_lanes
+        if lane.available
+        and lane.capacity_units > 0
+        and lane.transit_days <= planning_horizon_days
+        and any(
+            row.warehouse_id == lane.source_warehouse_id
+            and _lot_meets_lane_shelf_life(row, lane, planning_start)
+            for row in inventory
+        )
+        and any(
+            demand.warehouse_id == lane.destination_warehouse_id
+            and _lane_accepts_handling_class(lane, demand.handling_class)
+            for demand in demands
+        )
     ]
     total_demand = sum(demand_by_warehouse.values())
     maximum_total_lane_cost = max(eligible_costs, default=0) * total_demand
     penalty = unmet_penalty_cost if unmet_penalty_cost is not None else maximum_total_lane_cost + 1
     if type(penalty) is not int or penalty <= maximum_total_lane_cost:
         raise ValueError("unmet_penalty_cost must exceed the maximum possible aggregate lane cost")
+    maximum_priority = max((row.priority for row in demands), default=0)
+    maximum_objective = maximum_total_lane_cost + penalty * (maximum_priority + 1) * total_demand
+    if maximum_objective > MAX_INT64:
+        raise ValueError("maximum objective exceeds the OR-Tools signed 64-bit integer range")
 
     allocations: list[TransferAllocation] = []
     unmet: dict[str, int] = {}
@@ -655,7 +823,8 @@ def allocate_greedy_interwarehouse_transfers(
                 or lane.destination_warehouse_id != demand.warehouse_id
                 or not lane.available
                 or lane_remaining[lane_index] == 0
-                or lane.handling_class != demand.handling_class
+                or lane.transit_days > planning_horizon_days
+                or not _lane_accepts_handling_class(lane, demand.handling_class)
             ):
                 continue
             lots = sorted(
@@ -663,7 +832,7 @@ def allocate_greedy_interwarehouse_transfers(
                     row
                     for row in inventory
                     if row.warehouse_id == lane.source_warehouse_id
-                    and row.handling_class == lane.handling_class
+                    and _lot_meets_lane_shelf_life(row, lane, planning_start)
                     and remaining_by_lot[(row.warehouse_id, row.lot_id)] > 0
                 ),
                 key=lambda row: row.lot_id,
@@ -678,12 +847,14 @@ def allocate_greedy_interwarehouse_transfers(
                     continue
                 allocations.append(
                     TransferAllocation(
+                        lane_id=lane.lane_id,
                         source_warehouse_id=lane.source_warehouse_id,
                         destination_warehouse_id=lane.destination_warehouse_id,
                         sku_id=sku_id,
                         lot_id=lot.lot_id,
                         units=moved,
                         unit_cost=lane.unit_cost,
+                        currency=lane.currency,
                         transit_days=lane.transit_days,
                         total_cost=moved * lane.unit_cost,
                     )
@@ -704,7 +875,12 @@ def allocate_greedy_interwarehouse_transfers(
             unused[row.warehouse_id] = unused.get(row.warehouse_id, 0) + remaining
 
     allocations.sort(
-        key=lambda row: (row.source_warehouse_id, row.destination_warehouse_id, row.lot_id)
+        key=lambda row: (
+            row.source_warehouse_id,
+            row.destination_warehouse_id,
+            row.lane_id,
+            row.lot_id,
+        )
     )
     total_unmet = sum(unmet.values())
     total_transferred = sum(row.units for row in allocations)
@@ -712,7 +888,9 @@ def allocate_greedy_interwarehouse_transfers(
     return TransferPlan(
         status="greedy_with_unmet_demand" if total_unmet else "greedy_complete",
         planning_timestamp=planning_timestamp,
+        planning_horizon_days=planning_horizon_days,
         sku_id=sku_id,
+        currency=plan_currency,
         allocations=tuple(allocations),
         unmet_by_warehouse=unmet,
         inbound_coverage_by_warehouse=inbound_coverage,

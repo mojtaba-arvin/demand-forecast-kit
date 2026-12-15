@@ -2,33 +2,33 @@
 
 ## Initial decision boundary
 
-The first OR-Tools experiment is intentionally limited to one SKU, one planning timestamp, one planning period, and directed transfer lanes. It returns recommendations only; it does not dispatch, reserve, or receive stock.
+The first OR-Tools experiment is intentionally limited to one SKU, one planning timestamp, one planning period, and directed transfer lanes. The planning horizon defaults to seven days and is recorded in every plan; only lanes whose transit time fits the horizon are eligible. It returns recommendations only; it does not dispatch, reserve, or receive stock.
 
 ## Input contract
 
-- Inventory is keyed by warehouse, SKU, lot, and one shared `as_of` timestamp.
+- Inventory is keyed by warehouse, SKU, lot, and one shared `as_of` timestamp. Optional `expires_at` values are timezone-aware timestamps; lots expired at the planning instant are excluded.
 - `available_units` is the recorded available balance. Reserved, damaged, expired, and source-protection-floor quantities are subtracted before a lot can supply transfers.
 - In-transit units are recorded but are not treated as immediately available source supply.
 - Each lot has a handling class. A lane can move only lots whose handling class matches the lane and destination demand.
-- A lane is directed and defines integer unit cost, capacity, transit days, availability, and handling class.
+- A lane is directed and has a unique stable `lane_id`, a three-letter uppercase currency code, integer unit cost in that currency's minor units, capacity, transit days, availability, a handling class or explicit handling-class allowlist, and a minimum remaining shelf-life threshold in days. Lanes whose transit days exceed the planning horizon are ineligible. All lanes in one plan must use the same currency; currency conversion is outside the model.
 - Each destination demand is the shortage before committed inbound arrivals are netted, after the caller has already accounted for on-hand stock; it has required units, a non-negative priority, and a handling class. Priority affects only the penalty assigned to unmet demand; it is not a full service-level objective.
 - Inbound shipments are separate records with shipment ID, destination, SKU, ETA, expected units, received units, lifecycle status, handling class, and received lot references. Only outstanding units from `in_transit` or `partially_received` shipments with ETA inside the explicit planning horizon reduce destination shortage. `planned`, `cancelled`, `received`, and out-of-horizon shipments do not reduce it.
 - Received units are not netted a second time: each received quantity must already be represented by destination on-hand lot records, and the shipment's received-lot references are validated against those lots.
-- All quantities are integer units. Lane costs are integer cost units in one caller-defined currency/unit basis; currency conversion is outside this model.
+- All quantities are integer units. A plan and each allocation report the explicit lane currency; a plan with no lanes reports `currency: null`. `unmet_penalty_cost` and `total_cost` use the same currency minor-unit basis. No implicit currency conversion or mixed-currency objective is allowed.
 
 ## Optimization semantics
 
-The model uses OR-Tools `SimpleMinCostFlow`. A dummy source represents unmet demand at a penalty greater than the maximum possible aggregate lane cost (maximum eligible unit cost × total destination demand). This makes minimizing unmet units lexicographically prior to lane-cost minimization; destination priority multiplies the unmet penalty. Real warehouse supply can either flow along a permitted lane or to a sink as unused surplus. This yields a complete diagnostic allocation even when network capacity or protected supply is insufficient.
+The model uses OR-Tools `SimpleMinCostFlow` after validating immutable input tuples and the explicit horizon. It rejects mixed currencies, duplicate lane IDs, invalid currency codes, and objectives that exceed signed 64-bit solver bounds. A dummy source represents unmet demand at a penalty greater than the maximum possible aggregate lane cost (maximum eligible unit cost × total destination demand). This makes minimizing unmet units lexicographically prior to lane-cost minimization; destination priority multiplies the unmet penalty. Real warehouse supply can either flow along a permitted lane or to a sink as unused surplus. This yields a complete diagnostic allocation even when network capacity or protected supply is insufficient.
 
-A deterministic priority-first, cheapest-lane greedy heuristic is retained as a transparent baseline. The report distinguishes actual lane transfer cost from the penalty cost assigned to unmet units. It reports unused source surplus, unmet destination demand, and deterministic lot-level allocations. The benchmark compares objective cost, transferred/unmet units, mean runtime, network size, and process-wide peak RSS (not solver-isolated). It never fabricates transfers across missing, unavailable, zero-capacity, or handling-incompatible lanes.
+A zero-net-demand plan short-circuits without importing OR-Tools. A deterministic priority-first, cheapest-lane greedy heuristic is retained as a transparent baseline. Stable lane IDs are unique within a plan and are the final deterministic tie-break key; allocations retain lane identity and currency. The report distinguishes actual lane transfer cost from the penalty cost assigned to unmet units. It reports unused source surplus, unmet destination demand, and deterministic lot-level allocations. The solver objective is checked against the signed 64-bit integer range before OR-Tools is loaded. The benchmark compares objective cost, transferred/unmet units, mean runtime, network size, and process-wide peak RSS (not solver-isolated). It never fabricates transfers across missing, unavailable, zero-capacity, or handling-incompatible lanes.
 
 ## Explicit non-goals
 
-This initial model does not optimize multiple periods or SKUs jointly; fixed dispatch charges; vehicle routing; expiry during transit; shelf-life consumption; lot substitution; service-level penalties beyond the unmet-unit priority proxy; dynamic transit-time uncertainty; partial physical receipts; or WMS execution. In-transit stock is not netted into the current source supply or destination demand because arrival-time and partial-receipt semantics are not yet modeled.
+This initial model does not optimize multiple periods or SKUs jointly; fixed dispatch charges; vehicle routing; lot substitution; service-level penalties beyond the unmet-unit priority proxy; dynamic transit-time uncertainty; partial physical receipt execution; or WMS execution. It does enforce lot expiry at planning time and the lane's minimum remaining shelf life at expected arrival (`planning timestamp + transit days + threshold`); it does not model continuous shelf-life decay or uncertain transit. In-transit stock is not current source supply; only explicit outstanding inbound shipment quantities with eligible ETA/status are netted from destination demand.
 
 ## Evidence boundary
 
-The CI fixtures are synthetic and validate conservation, capacity, protection floors, lane costs, and infeasibility reporting only. They do not establish actual logistics savings, service improvements, inventory accuracy, or real lane costs. Operational adoption requires authorized timestamped warehouse/lot snapshots and lane evidence with a common unit/currency convention.
+The CI fixtures are synthetic and validate conservation, capacity, protection floors, expiry/shelf-life eligibility, handling restrictions, lane identity/currency, deterministic tie-breaking, objective integer bounds, lane costs, and infeasibility reporting only. They do not establish actual logistics savings, service improvements, inventory accuracy, or real lane costs. Operational adoption requires authorized timestamped warehouse/lot snapshots and lane evidence with a common unit/currency convention.
 
 
 ## First reproducible benchmark result
