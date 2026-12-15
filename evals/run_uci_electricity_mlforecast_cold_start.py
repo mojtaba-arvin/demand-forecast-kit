@@ -387,7 +387,8 @@ def run_cold_start_comparison(
             "This is a short-history characterization on UCI Electricity, not a second "
             "retail population. It records model failures, undefined denominators, and "
             "unsupported history windows explicitly; very large MASE values must be read "
-            "alongside their reported seasonal scale denominator. It does not establish retail SKU accuracy, stockout behavior, "
+            "alongside their reported seasonal scale denominator. It does not establish "
+            "retail SKU accuracy, stockout behavior, "
             "inventory savings, replenishment performance, or production suitability."
         ),
         "limitations": [
