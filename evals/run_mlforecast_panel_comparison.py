@@ -9,14 +9,14 @@ import json
 import sys
 from importlib.metadata import version
 from pathlib import Path
+from statistics import fmean
+from time import perf_counter
+from typing import Any
 
 try:
     import resource
 except ImportError:  # pragma: no cover - unavailable on some platforms
     resource = None
-from statistics import fmean
-from time import perf_counter
-from typing import Any
 
 import polars as pl
 
