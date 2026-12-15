@@ -27,6 +27,21 @@ These synthetic comparisons verify adapter execution, rolling-origin integration
 
 Use `demand_forecast_kit.backtesting.run_backtest` for user datasets and compare models only with matching dataset fingerprints, split settings, quantile levels, and seeds.
 
+## MinT differential comparison
+
+The optional HierarchicalForecast comparison is run with deterministic synthetic residuals and base forecast samples:
+
+```bash
+python -m pip install -e ".[dev,reconciliation-research]"
+python evals/run_hierarchicalforecast_comparison.py \
+  --seed 42 \
+  --output artifacts/hierarchicalforecast-mint-comparison.json
+```
+
+The runner compares the current fixed-shrinkage MinT implementation with HierarchicalForecast 1.5.3 `MinTrace` using both `mint_cov` and `mint_shrink`, with nonnegative constraints enabled and disabled. It uses the same aligned residual observations and base forecasts for each method, and covers both a simple tree and the SKU/location grouped DAG. The optional research extra is Apache-2.0 and is not part of the base installation.
+
+The artifact records coherence violations, negative forecasts, adjustment size, delta from the current implementation, covariance condition number, and runtime. It is a numerical/structural comparison only: synthetic fixtures do not establish forecast accuracy, inventory savings, or production performance. The reference shrinkage estimator and nonnegative QP solver differ from the current fixed-shrinkage-plus-clipping behavior, so the report must distinguish estimator effects from constraint effects.
+
 ## Independent real-data benchmarks
 
 ### UCI Electricity Load Diagrams 2011–2014
