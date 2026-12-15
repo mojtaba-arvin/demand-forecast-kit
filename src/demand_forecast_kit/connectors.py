@@ -9,13 +9,14 @@ import hashlib
 import json
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from enum import Enum
+from enum import StrEnum
 from math import isfinite
 from types import MappingProxyType
-from typing import Mapping, Protocol
+from collections.abc import Mapping
+from typing import Protocol
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-class EventType(str, Enum):
+class EventType(StrEnum):
     PURCHASE_ORDER_CREATED = "purchase_order.created"
     PURCHASE_ORDER_CONFIRMED = "purchase_order.confirmed"
     PURCHASE_ORDER_LINE_CANCELLED = "purchase_order.line_cancelled"
@@ -343,8 +344,7 @@ class CanonicalEventEnvelope:
         try:
             ZoneInfo(self.source_timezone)
         except (ZoneInfoNotFoundError, ValueError) as exc:
-            if self.source_timezone != "UTC":
-                raise ValueError("source_timezone must be a valid IANA timezone or UTC") from exc
+            raise ValueError("source_timezone must be a valid IANA timezone or UTC") from exc
         _aware_datetime("ingested_at", self.ingested_at)
         try:
             event_type = EventType(self.event_type)
