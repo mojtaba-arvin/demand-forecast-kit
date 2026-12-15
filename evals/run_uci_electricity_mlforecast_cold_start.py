@@ -1,0 +1,277 @@
+# SPDX-FileCopyrightText: 2026 Mojtaba Arvin
+# SPDX-License-Identifier: MIT
+"""Evaluate global panel and per-series baselines with 1–30 days of history."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import platform
+import sys
+from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
+from time import perf_counter
+from typing import Any
+
+import polars as pl
+
+from demand_forecast_kit.backtesting import BacktestConfig, qualify_backtest_history, run_backtest
+from demand_forecast_kit.datasets import (
+    UCI_ELECTRICITY_DOI,
+    UCI_ELECTRICITY_SOURCE,
+    prepare_uci_electricity,
+)
+from demand_forecast_kit.models.lightgbm import LightGBMAdapter
+from demand_forecast_kit.models.seasonal_naive import SeasonalNaiveAdapter
+from demand_forecast_kit.models.statistical import (
+    AutoETSAdapter,
+    CrostonAdapter,
+    ThetaAdapter,
+    TSBAdapter,
+)
+from demand_forecast_kit.retail_benchmark import sha256_file
+from evals.cold_start_cohorts import COHORTS, build_cold_start_panel
+from evals.run_mlforecast_panel_comparison import (
+    _build_paired_comparisons,
+    _run_global_mlforecast,
+    _summarize_backtest,
+)
+
+HORIZON_DAYS = 7
+ORIGIN_STEP_DAYS = 90
+HISTORY_WINDOWS_DAYS = (1, 7, 14, 30)
+
+
+def _optional_version(package: str) -> str | None:
+    try:
+        return version(package)
+    except PackageNotFoundError:
+        return None
+
+
+def run_cold_start_comparison(
+    source: Path,
+    *,
+    history_windows_days: tuple[int, ...] = HISTORY_WINDOWS_DAYS,
+    max_series_per_cohort: int = 20,
+    output: Path = Path("artifacts/uci-electricity-mlforecast-cold-start.json"),
+) -> dict[str, Any]:
+    """Run deterministic short-history scenarios on the rights-cleared UCI dataset."""
+    daily_path = output.with_suffix(".daily.parquet")
+    preparation = prepare_uci_electricity(source, daily_path)
+    daily = pl.read_parquet(daily_path)
+    scenarios: list[dict[str, Any]] = []
+
+    for history_days in history_windows_days:
+        panel, cohort_counts = build_cold_start_panel(
+            daily,
+            history_days=history_days,
+            horizon_days=HORIZON_DAYS,
+            max_series_per_cohort=max_series_per_cohort,
+        )
+        config = BacktestConfig(
+            initial_train_size=history_days,
+            horizon=HORIZON_DAYS,
+            step=ORIGIN_STEP_DAYS,
+            season_length=7,
+            max_train_size=history_days,
+            quantile_levels=(0.5,),
+            coverage_levels=(),
+            seed=42,
+        )
+        qualification = qualify_backtest_history(
+            panel.select("series_id", "timestamp", "demand"),
+            config,
+        )
+
+        baseline_summaries: list[dict[str, Any]] = []
+        baseline_evaluations: list[dict[str, Any]] = []
+        baseline_failures: list[dict[str, str]] = []
+        for cohort in COHORTS:
+            cohort_panel = panel.filter(pl.col("cohort") == cohort).drop("cohort")
+            if cohort_panel.is_empty():
+                continue
+            adapters: list[Any] = [SeasonalNaiveAdapter(season_length=7)]
+            if cohort == "dense":
+                adapters.extend(
+                    [
+                        LightGBMAdapter(num_boost_round=100),
+                        AutoETSAdapter(season_length=7),
+                        ThetaAdapter(season_length=7, decomposition_type="additive"),
+                    ]
+                )
+            else:
+                adapters.extend(
+                    [
+                        CrostonAdapter(variant="sba", conformal_windows=2),
+                        TSBAdapter(conformal_windows=2),
+                    ]
+                )
+            for adapter in adapters:
+                started = perf_counter()
+                try:
+                    report = run_backtest(cohort_panel, [adapter], config)
+                except Exception as exc:
+                    baseline_failures.append(
+                        {
+                            "cohort": cohort,
+                            "model_id": adapter.model_id,
+                            "reason": f"{type(exc).__name__}: {exc}",
+                        }
+                    )
+                    continue
+                elapsed = perf_counter() - started
+                summarized = _summarize_backtest(
+                    report,
+                    cohort=cohort,
+                    elapsed_seconds=elapsed,
+                )
+                baseline_summaries.extend(summarized["summaries"])
+                baseline_evaluations.extend(summarized["evaluations"])
+
+        global_result: dict[str, Any] | None = None
+        global_failure: dict[str, str] | None = None
+        try:
+            global_result = _run_global_mlforecast(panel, config)
+        except Exception as exc:
+            global_failure = {
+                "error_type": type(exc).__name__,
+                "reason": str(exc),
+            }
+
+        comparisons = (
+            _build_paired_comparisons(
+                global_result["evaluations"],
+                baseline_evaluations,
+            )
+            if global_result is not None
+            else []
+        )
+        scenarios.append(
+            {
+                "history_days": history_days,
+                "horizon_days": HORIZON_DAYS,
+                "max_train_size_days": history_days,
+                "origin_step_days": ORIGIN_STEP_DAYS,
+                "dataset_fingerprint": qualification.dataset_fingerprint,
+                "selected_series_by_cohort": cohort_counts,
+                "global_model_status": (
+                    "evaluated" if global_result is not None else "unsupported_or_failed"
+                ),
+                "global_model": global_result,
+                "global_model_failure": global_failure,
+                "baseline_summaries": baseline_summaries,
+                "baseline_failures": baseline_failures,
+                "paired_comparisons": comparisons,
+            }
+        )
+
+    payload: dict[str, Any] = {
+        "schema_version": 1,
+        "benchmark": "uci-electricity-global-mlforecast-cold-start",
+        "provenance": {
+            "dataset": "ElectricityLoadDiagrams20112014",
+            "creator": "Artur Trindade",
+            "citation": (
+                "Trindade, A. (2015). ElectricityLoadDiagrams20112014. "
+                "UCI Machine Learning Repository."
+            ),
+            "doi": UCI_ELECTRICITY_DOI,
+            "source_url": "https://archive.ics.uci.edu/dataset/321/electricity",
+            "download_url": UCI_ELECTRICITY_SOURCE,
+            "license": "CC BY 4.0",
+            "source_file_sha256": sha256_file(source),
+            "preprocessing": (
+                "Use the accepted UCI Electricity preparation contract: convert 15-minute "
+                "kW observations to kWh and aggregate by client and Portuguese-local day."
+            ),
+        },
+        "runtime": {
+            "python": sys.version.split()[0],
+            "implementation": platform.python_implementation(),
+            "platform": platform.platform(),
+            "polars": _optional_version("polars"),
+            "mlforecast": _optional_version("mlforecast"),
+            "lightgbm": _optional_version("lightgbm"),
+            "statsforecast": _optional_version("statsforecast"),
+        },
+        "preparation": preparation,
+        "configuration": {
+            "history_windows_days": list(history_windows_days),
+            "horizon_days": HORIZON_DAYS,
+            "origin_step_days": ORIGIN_STEP_DAYS,
+            "max_series_per_cohort": max_series_per_cohort,
+            "cohort_assignment": (
+                "active-day rate computed only from each scenario's initial history window"
+            ),
+            "max_train_size_equals_history_window": True,
+            "seed": 42,
+        },
+        "scenarios": scenarios,
+        "interpretation": (
+            "This is a short-history characterization on UCI Electricity, not a second "
+            "retail population. It records model failures and unsupported history windows "
+            "explicitly. It does not establish retail SKU accuracy, stockout behavior, "
+            "inventory savings, replenishment performance, or production suitability."
+        ),
+        "limitations": [
+            "The 1–30 day history windows are evaluated independently and are not pooled "
+            "with the 365-day UCI Electricity confirmatory protocol.",
+            "Short-history cohort labels are descriptive activity-rate strata, not universal "
+            "definitions of dense, intermittent, or very-intermittent demand.",
+            "A global model failure at a short history length is reported as unsupported or "
+            "failed; it is not silently replaced by a per-series result.",
+            "No production default or adapter contract is changed by this research script.",
+        ],
+    }
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(
+        json.dumps(
+            payload,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    return payload
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=Path, help="Path to the UCI Electricity source file")
+    parser.add_argument(
+        "--max-series-per-cohort",
+        type=int,
+        default=20,
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path("artifacts/uci-electricity-mlforecast-cold-start.json"),
+    )
+    args = parser.parse_args()
+    result = run_cold_start_comparison(
+        args.source,
+        max_series_per_cohort=args.max_series_per_cohort,
+        output=args.output,
+    )
+    print(
+        json.dumps(
+            [
+                {
+                    "history_days": item["history_days"],
+                    "global_model_status": item["global_model_status"],
+                    "selected_series_by_cohort": item["selected_series_by_cohort"],
+                }
+                for item in result["scenarios"]
+            ],
+            indent=2,
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()
