@@ -1,13 +1,18 @@
 from __future__ import annotations
 
-from multiprocessing import get_context
-from multiprocessing.connection import Connection
-from time import perf_counter
-from typing import Any, Callable, TypeVar
+# SPDX-FileCopyrightText: 2026 Mojtaba Arvin
+# SPDX-License-Identifier: MIT
+
+from __future__ import annotations
+
 import contextlib
 import io
 import sys
 import traceback
+from multiprocessing import get_context
+from multiprocessing.connection import Connection
+from time import perf_counter
+from typing import Any, Callable, TypeVar
 
 T = TypeVar("T")
 
@@ -111,7 +116,8 @@ def run_isolated(
     child.close()
 
     if not parent.poll(timeout_seconds):
-        if process.is_alive():
+        timed_out = process.is_alive()
+        if timed_out:
             process.terminate()
         process.join(timeout=5)
         if process.is_alive():  # pragma: no cover - defensive process cleanup
@@ -119,13 +125,17 @@ def run_isolated(
             process.join()
         parent.close()
         return {
-            "status": "timeout",
+            "status": "timeout" if timed_out else "error",
             "result": None,
             "elapsed_seconds": perf_counter() - started,
             "peak_rss_mb": None,
             "exit_code": process.exitcode,
-            "error_type": "TimeoutError",
-            "error": f"candidate exceeded {timeout_seconds} seconds",
+            "error_type": "TimeoutError" if timed_out else "ChildProcessError",
+            "error": (
+                f"candidate exceeded {timeout_seconds} seconds"
+                if timed_out
+                else "candidate exited without returning a result"
+            ),
             "traceback": None,
             "python_stderr": "",
         }
