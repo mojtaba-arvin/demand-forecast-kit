@@ -237,13 +237,21 @@ def _run_scenario(
     covariance_condition = float(np.linalg.cond(np.cov(residuals, rowvar=False)))
     comparison_classification: list[dict[str, Any]] = []
     if local_metrics["coherence_max_violation"] > 1e-7:
-        comparison_classification.append(
-            {
-                "implementation": "local",
-                "classification": "genuine_defect",
-                "reason": "local reconciled outputs violate the hierarchy coherence tolerance",
-            }
-        )
+        local_classification = "genuine_defect"
+        local_reason = "local reconciled outputs violate the hierarchy coherence tolerance"
+    elif local_metrics["coherence_max_violation"] > 0.0:
+        local_classification = "numerical_tolerance"
+        local_reason = "local coherence residual is non-zero but within the declared tolerance"
+    else:
+        local_classification = "expected_semantic_difference"
+        local_reason = "local implementation is the retained reference point for comparison"
+    comparison_classification.append(
+        {
+            "implementation": "local",
+            "classification": local_classification,
+            "reason": local_reason,
+        }
+    )
     for method_result in reference_results:
         if (
             method_result["coherence_max_violation"] > 1e-7
@@ -254,6 +262,9 @@ def _run_scenario(
         ):
             classification = "genuine_defect"
             reason = "reference output violates a declared coherence or nonnegative invariant"
+        elif method_result["coherence_max_violation"] > 0.0:
+            classification = "numerical_tolerance"
+            reason = "coherence residual is non-zero but within the declared tolerance"
         else:
             classification = "expected_semantic_difference"
             reason = (
