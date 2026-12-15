@@ -8,7 +8,7 @@ from evals.run_hierarchicalforecast_comparison import _run_scenario
 def run_optional_scenario(name: str, *, seed: int = 42) -> dict[str, object]:
     pytest.importorskip("numpy")
     pytest.importorskip("hierarchicalforecast")
-    return _run_scenario(name, seed=seed, residual_count=16, forecast_samples=8)
+    return _run_scenario(name, seed=seed, residual_count=64, forecast_samples=8)
 
 
 @pytest.mark.parametrize("scenario", ["simple-tree", "sku-location-grouped-dag", "sparse-warehouse-product-dag", "medium-warehouse-product-dag"])
