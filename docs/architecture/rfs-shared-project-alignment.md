@@ -158,3 +158,8 @@ Stage 1 and Stage 5 are coordination/verification stages in Issue #369 rather th
 - Optimization & Simulation shared-project specification (internal research record)
 - Integration Connector shared-project specification (internal research record)
 - Experimentation & Incrementality shared-project specification (internal research record)
+
+
+### MinT differential follow-up
+
+The initial synthetic comparison establishes coherence and separates estimator/constraint semantics, but its former `delta_from_local_mae` field was not an accuracy metric. The runner now labels this quantity `mean_absolute_difference_from_local` and adds a known-truth coherent synthetic forecast target so local and reference reconciled MAE can be reported separately from output distance. It also reports process-wide cumulative peak RSS with an explicit warning that memory is not isolated by implementation. Unit tests cover short residual rejection and regularized constant/singular residual covariance. These remain synthetic numerical diagnostics; production MinT is unchanged and no real-world forecast-quality claim is implied.

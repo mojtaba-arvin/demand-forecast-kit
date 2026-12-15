@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import resource
+import sys
 from importlib.metadata import version
 from pathlib import Path
 from time import perf_counter
@@ -102,11 +104,10 @@ def _run_scenario(
         raise RuntimeError("reference and local implementations do not share identical residuals")
 
     # Include negative base values to exercise the nonnegative reconciliation boundary.
-    bottom_base = rng.normal(12.0, 10.0, size=(forecast_samples, bottom_count))
-    aggregate_base = bottom_base @ summing_matrix[:aggregate_count].T + rng.normal(
-        0.0, 4.0, size=(forecast_samples, aggregate_count)
-    )
-    base_samples = np.column_stack((aggregate_base, bottom_base))
+    true_bottom = rng.uniform(5.0, 25.0, size=(forecast_samples, bottom_count))
+    true_aggregate = true_bottom @ summing_matrix[:aggregate_count].T
+    true_samples = np.column_stack((true_aggregate, true_bottom))
+    base_samples = true_samples + rng.normal(0.0, 5.0, size=true_samples.shape)
 
     local = MinTReconciler(
         node_ids=node_ids,
@@ -122,6 +123,12 @@ def _run_scenario(
     local_metrics.update(
         {
             "mean_absolute_adjustment": float(np.mean(np.abs(local_values - base_samples))),
+            "base_forecast_mae_against_known_truth": float(
+                np.mean(np.abs(base_samples - true_samples))
+            ),
+            "reconciled_mae_against_known_truth": float(
+                np.mean(np.abs(local_values - true_samples))
+            ),
             "runtime_seconds": local_seconds,
             "covariance_shrinkage": 0.2,
             "ridge": 1e-8,
@@ -154,7 +161,12 @@ def _run_scenario(
                         "method": method,
                         "nonnegative": nonnegative,
                         "mean_absolute_adjustment": float(np.mean(np.abs(values - base_samples))),
-                        "delta_from_local_mae": float(np.mean(np.abs(values - local_values))),
+                        "mean_absolute_difference_from_local": float(
+                            np.mean(np.abs(values - local_values))
+                        ),
+                        "reconciled_mae_against_known_truth": float(
+                            np.mean(np.abs(values - true_samples))
+                        ),
                         "runtime_seconds": elapsed,
                     }
                 )
@@ -169,6 +181,8 @@ def _run_scenario(
                 )
 
     covariance_condition = float(np.linalg.cond(np.cov(residuals, rowvar=False)))
+    peak_rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    process_peak_rss_bytes = int(peak_rss if sys.platform == "darwin" else peak_rss * 1024)
     return {
         "scenario": scenario_name,
         "node_count": node_count,
@@ -176,6 +190,10 @@ def _run_scenario(
         "residual_count": residual_count,
         "forecast_sample_count": forecast_samples,
         "seed": seed,
+        "process_peak_rss_bytes": process_peak_rss_bytes,
+        "memory_measurement_scope": (
+            "process-wide cumulative peak RSS; not isolated by implementation"
+        ),
         "covariance_condition_number": (
             covariance_condition if np.isfinite(covariance_condition) else None
         ),
@@ -232,8 +250,9 @@ def run_comparison(
             "they do not prove forecast accuracy or retail outcomes.",
             "The local fixed-shrinkage covariance estimator is not identical to "
             "HierarchicalForecast's Schäfer-Strimmer mint_shrink estimator.",
-            "Runtime values on small synthetic fixtures are diagnostic and must not "
-            "be used as production-scale performance rankings.",
+            "Runtime and process-wide peak RSS on small synthetic fixtures are diagnostic; "
+            "memory is not isolated by implementation; neither metric is a production-scale "
+            "ranking.",
             "This comparison evaluates point reconciliation, not probabilistic "
             "interval calibration.",
         ],
