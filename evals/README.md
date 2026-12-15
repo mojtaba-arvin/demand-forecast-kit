@@ -27,20 +27,20 @@ These synthetic comparisons verify adapter execution, rolling-origin integration
 
 Use `demand_forecast_kit.backtesting.run_backtest` for user datasets and compare models only with matching dataset fingerprints, split settings, quantile levels, and seeds.
 
-## MinT differential comparison
+## Global MLForecast panel comparison
 
-The optional HierarchicalForecast comparison is run with deterministic synthetic residuals and base forecast samples:
+The opt-in UCI Online Retail workflow also runs `evals/run_mlforecast_panel_comparison.py`. It fits one global MLForecast LightGBM model to the complete multi-SKU panel at each rolling origin, then compares it with the existing per-series LightGBM and StatsForecast adapters on the same 180-day initial window, 14-day horizon, and 7-day origin step.
+
+Install the optional research dependencies and run locally after obtaining the UCI workbook under its CC BY 4.0 terms:
 
 ```bash
-python -m pip install -e ".[dev,reconciliation-research]"
-python evals/run_hierarchicalforecast_comparison.py \
-  --seed 42 \
-  --output artifacts/hierarchicalforecast-mint-comparison.json
+python -m pip install -e ".[benchmark,lightgbm,panel-research]"
+python evals/run_mlforecast_panel_comparison.py "/path/to/Online Retail.xlsx" \
+  --max-skus-per-cohort 10 \
+  --output artifacts/uci-online-retail-mlforecast-comparison.json
 ```
 
-The runner compares the current fixed-shrinkage MinT implementation with HierarchicalForecast 1.5.3 `MinTrace` using both `mint_cov` and `mint_shrink`, with nonnegative constraints enabled and disabled. It uses the same aligned residual observations and base forecasts for each method, and covers both a simple tree and the SKU/location grouped DAG. The optional research extra is Apache-2.0 and is not part of the base installation.
-
-The artifact records coherence violations, negative forecasts, adjustment size, delta from the current implementation, covariance condition number, and runtime. It is a numerical/structural comparison only: synthetic fixtures do not establish forecast accuracy, inventory savings, or production performance. The reference shrinkage estimator and nonnegative QP solver differ from the current fixed-shrinkage-plus-clipping behavior, so the report must distinguish estimator effects from constraint effects.
+This is a point-forecast comparison (P50/MASE/WAPE/bias), not a probabilistic interval-calibration comparison. Signed bias is forecast minus actual, so positive values indicate overforecasting. MLForecast is evaluated as a global panel learner; the current `ForecastAdapter` and `run_backtest` remain per-series. The runner does not force a global model into that per-series protocol. The output records package versions, dataset fingerprint, source-file hash, fold timings, cohort-level metrics, and explicit baseline failures. It also reports process-wide peak RSS (not isolated per model) and explicitly marks cold-start behavior as unevaluated because the protocol requires 180 days of history. UCI Online Retail does not contain stock-on-hand, stockout, purchase-order, physical-receipt, or realized supplier lead-time evidence.
 
 ## Independent real-data benchmarks
 
