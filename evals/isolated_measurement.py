@@ -34,6 +34,20 @@ def _current_rss_mb() -> float | None:
         return _peak_rss_mb()
 
 
+def _rss_measurement(baseline_rss_mb: float | None) -> dict[str, float | None]:
+    peak_rss_mb = _peak_rss_mb()
+    peak_rss_delta_mb = (
+        max(0.0, peak_rss_mb - baseline_rss_mb)
+        if baseline_rss_mb is not None and peak_rss_mb is not None
+        else None
+    )
+    return {
+        "baseline_rss_mb": baseline_rss_mb,
+        "peak_rss_mb": peak_rss_mb,
+        "peak_rss_delta_mb": peak_rss_delta_mb,
+    }
+
+
 def _worker(
     connection: Connection,
     target: Callable[..., Any],
@@ -50,13 +64,7 @@ def _worker(
             "status": "success",
             "result": result,
             "elapsed_seconds": perf_counter() - started,
-            "baseline_rss_mb": baseline_rss_mb,
-            "peak_rss_mb": _peak_rss_mb(),
-            "peak_rss_delta_mb": (
-                max(0.0, _peak_rss_mb() - baseline_rss_mb)
-                if baseline_rss_mb is not None and _peak_rss_mb() is not None
-                else None
-            ),
+            **_rss_measurement(baseline_rss_mb),
             "error_type": None,
             "error": None,
             "traceback": None,
@@ -70,13 +78,7 @@ def _worker(
                     "status": "error",
                     "result": None,
                     "elapsed_seconds": perf_counter() - started,
-                    "baseline_rss_mb": baseline_rss_mb,
-                    "peak_rss_mb": _peak_rss_mb(),
-                    "peak_rss_delta_mb": (
-                        max(0.0, _peak_rss_mb() - baseline_rss_mb)
-                        if baseline_rss_mb is not None and _peak_rss_mb() is not None
-                        else None
-                    ),
+                    **_rss_measurement(baseline_rss_mb),
                     "error_type": type(exc).__name__,
                     "error": f"worker result could not be serialized: {exc}",
                     "traceback": traceback.format_exc(),
@@ -89,13 +91,7 @@ def _worker(
                 "status": "error",
                 "result": None,
                 "elapsed_seconds": perf_counter() - started,
-                "baseline_rss_mb": baseline_rss_mb,
-                "peak_rss_mb": _peak_rss_mb(),
-                "peak_rss_delta_mb": (
-                    max(0.0, _peak_rss_mb() - baseline_rss_mb)
-                    if baseline_rss_mb is not None and _peak_rss_mb() is not None
-                    else None
-                ),
+                **_rss_measurement(baseline_rss_mb),
                 "error_type": type(exc).__name__,
                 "error": str(exc),
                 "traceback": traceback.format_exc(),
