@@ -1,0 +1,66 @@
+# SPDX-FileCopyrightText: 2026 Mojtaba Arvin
+# SPDX-License-Identifier: MIT
+name: Stockpyl safety-stock comparison
+
+on:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - ".github/workflows/stockpyl-safety-stock.yml"
+      - "evals/run_stockpyl_safety_stock_comparison.py"
+      - "tests/test_stockpyl_safety_stock_comparison.py"
+      - "src/demand_forecast_kit/replenishment.py"
+      - "pyproject.toml"
+  push:
+    branches: ["main"]
+    paths:
+      - ".github/workflows/stockpyl-safety-stock.yml"
+      - "evals/run_stockpyl_safety_stock_comparison.py"
+      - "tests/test_stockpyl_safety_stock_comparison.py"
+      - "src/demand_forecast_kit/replenishment.py"
+      - "pyproject.toml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stockpyl-inventory-\${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  comparison:
+    name: Compare quantile and Stockpyl (r,Q) policies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install optional inventory research dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev,inventory-research]"
+
+      - name: Run Stockpyl comparison tests
+        run: python -m pytest tests/test_stockpyl_safety_stock_comparison.py -q -o addopts=""
+
+      - name: Run deterministic comparison report
+        run: |
+          python evals/run_stockpyl_safety_stock_comparison.py \
+            --output artifacts/stockpyl-safety-stock-comparison.json
+
+      - name: Upload comparison report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: stockpyl-safety-stock-comparison
+          path: artifacts/stockpyl-safety-stock-comparison.json
+          if-no-files-found: error
+          retention-days: 30
