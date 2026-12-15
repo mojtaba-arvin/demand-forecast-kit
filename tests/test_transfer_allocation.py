@@ -6,7 +6,6 @@ import pytest
 
 from demand_forecast_kit.transfer_allocation import (
     InboundShipment,
-    InboundShipment,
     TransferLane,
     TransferPlan,
     WarehouseDemand,
