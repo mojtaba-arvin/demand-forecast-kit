@@ -24,7 +24,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: hierarchicalforecast-mint
+  group: hierarchicalforecast-mint-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
