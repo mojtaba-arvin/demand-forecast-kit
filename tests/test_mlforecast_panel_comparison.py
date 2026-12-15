@@ -154,6 +154,14 @@ def test_isolated_measurement_reports_unpicklable_results() -> None:
     assert "could not be serialized" in measurement["error"]
     assert measurement["exit_code"] == 0
 
+def _allocate_memory_for_sampling() -> int:
+    import time
+
+    payload = bytearray(16 * 1024 * 1024)
+    time.sleep(0.1)
+    return len(payload)
+
+
 def test_isolated_measurement_samples_child_rss_growth() -> None:
     from evals.isolated_measurement import run_isolated
 
