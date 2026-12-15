@@ -10,6 +10,9 @@ from importlib import import_module
 from typing import Any, cast
 
 
+MAX_INT64 = (1 << 63) - 1
+
+
 @dataclass(frozen=True, slots=True)
 class WarehouseInventory:
     """Timestamped inventory position for one warehouse/SKU/lot."""
@@ -25,6 +28,7 @@ class WarehouseInventory:
     in_transit_units: int = 0
     protection_floor_units: int = 0
     handling_class: str = "ambient"
+    expires_at: str | None = None
 
     @property
     def transferable_units(self) -> int:
@@ -48,8 +52,11 @@ class TransferLane:
     unit_cost: int
     capacity_units: int
     transit_days: int
+    lane_id: str
+    currency: str
     available: bool = True
     handling_class: str = "ambient"
+    min_remaining_shelf_life_days: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,12 +87,14 @@ class InboundShipment:
 
 @dataclass(frozen=True, slots=True)
 class TransferAllocation:
+    lane_id: str
     source_warehouse_id: str
     destination_warehouse_id: str
     sku_id: str
     lot_id: str
     units: int
     unit_cost: int
+    currency: str
     transit_days: int
     total_cost: int
 
@@ -97,6 +106,7 @@ class TransferPlan:
     status: str
     planning_timestamp: str
     sku_id: str
+    currency: str | None
     allocations: tuple[TransferAllocation, ...]
     unmet_by_warehouse: dict[str, int]
     inbound_coverage_by_warehouse: dict[str, int]
@@ -137,6 +147,8 @@ def _validate_inventory(rows: tuple[WarehouseInventory, ...], sku_id: str) -> No
             raise ValueError("inventory quantities must be non-negative integers")
         if row.reserved_units + row.damaged_units + row.expired_units > row.available_units:
             raise ValueError(f"inventory status quantities exceed available units for {key!r}")
+        if row.expires_at is not None:
+            _parse_timestamp("inventory expires_at", row.expires_at)
 
 
 def _parse_timestamp(name: str, value: str) -> datetime:
@@ -149,6 +161,52 @@ def _parse_timestamp(name: str, value: str) -> datetime:
     if parsed.tzinfo is None or parsed.utcoffset() is None:
         raise ValueError(f"{name} must be timezone-aware")
     return parsed
+
+
+def _available_lot_units(row: WarehouseInventory, planning_start: datetime) -> int:
+    if row.expires_at is not None and _parse_timestamp("inventory expires_at", row.expires_at) < planning_start:
+        return 0
+    return row.transferable_units
+
+
+def _lot_meets_lane_shelf_life(
+    row: WarehouseInventory, lane: TransferLane, planning_start: datetime
+) -> bool:
+    if row.handling_class != lane.handling_class:
+        return False
+    if _available_lot_units(row, planning_start) <= 0:
+        return False
+    if row.expires_at is None:
+        return True
+    expiry = _parse_timestamp("inventory expires_at", row.expires_at)
+    required_expiry = planning_start + timedelta(
+        days=lane.transit_days + lane.min_remaining_shelf_life_days
+    )
+    return expiry >= required_expiry
+
+
+def _validate_lanes(lanes: tuple[TransferLane, ...]) -> str | None:
+    lane_ids: set[str] = set()
+    currencies: set[str] = set()
+    for lane in lanes:
+        if type(lane.lane_id) is not str or not lane.lane_id.strip():
+            raise ValueError("lane_id must be non-blank")
+        if lane.lane_id in lane_ids:
+            raise ValueError(f"duplicate lane_id: {lane.lane_id}")
+        lane_ids.add(lane.lane_id)
+        if (
+            type(lane.currency) is not str
+            or len(lane.currency) != 3
+            or not lane.currency.isalpha()
+            or not lane.currency.isupper()
+        ):
+            raise ValueError("lane currency must be a three-letter uppercase code")
+        currencies.add(lane.currency)
+        if type(lane.min_remaining_shelf_life_days) is not int or lane.min_remaining_shelf_life_days < 0:
+            raise ValueError("min_remaining_shelf_life_days must be a non-negative integer")
+    if len(currencies) > 1:
+        raise ValueError("all transfer lanes in one plan must use the same currency")
+    return next(iter(currencies)) if currencies else None
 
 
 def _net_destination_demands(
