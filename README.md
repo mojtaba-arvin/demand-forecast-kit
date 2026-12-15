@@ -297,4 +297,4 @@ The repository currently contains an MIT license. The project brief leaves MIT v
 
 ## Data enablement roadmap
 
-This repository's BYOD, self-hosted data intake, qualification, provenance, and evaluation decisions are recorded in the [data enablement adoption roadmap](docs/data-enablement-roadmap.md). The shared architecture principles are maintained in [commands](https://github.com/mojtaba-arvin/commands/blob/main/docs/data-enablement-architecture.md); implementation remains repository-owned.
+This repository's BYOD, self-hosted data intake, qualification, provenance, and evaluation decisions are recorded in the [data enablement adoption roadmap](docs/data-enablement-roadmap.md). Shared architecture principles were reviewed as internal design guidance and are intentionally not linked from this public repository; implementation remains repository-owned.
