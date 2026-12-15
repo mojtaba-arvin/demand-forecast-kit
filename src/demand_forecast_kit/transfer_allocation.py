@@ -123,11 +123,9 @@ class TransferPlan:
 def _validate_inventory(rows: tuple[WarehouseInventory, ...], sku_id: str) -> None:
     seen: set[tuple[str, str]] = set()
     for row in rows:
-        if (
-            not row.warehouse_id.strip()
-            or not row.lot_id.strip()
-            or not row.as_of.strip()
-            or not row.handling_class.strip()
+        if any(
+            type(value) is not str or not value.strip()
+            for value in (row.warehouse_id, row.sku_id, row.lot_id, row.as_of, row.handling_class)
         ):
             raise ValueError("inventory warehouse_id, lot_id, and as_of must be non-blank")
         if row.sku_id != sku_id:
@@ -194,6 +192,11 @@ def _validate_lanes(lanes: tuple[TransferLane, ...]) -> str | None:
     for lane in lanes:
         if type(lane.lane_id) is not str or not lane.lane_id.strip():
             raise ValueError("lane_id must be non-blank")
+        if any(
+            type(value) is not str or not value.strip()
+            for value in (lane.source_warehouse_id, lane.destination_warehouse_id)
+        ):
+            raise ValueError("lane source and destination IDs must be non-blank")
         if lane.lane_id in lane_ids:
             raise ValueError(f"duplicate lane_id: {lane.lane_id}")
         lane_ids.add(lane.lane_id)
@@ -406,7 +409,10 @@ def allocate_interwarehouse_transfers(
     demand_by_warehouse: dict[str, int] = {}
     for row in demands:
         if (
-            not row.warehouse_id.strip()
+            type(row.warehouse_id) is not str
+            or not row.warehouse_id.strip()
+            or type(row.handling_class) is not str
+            or not row.handling_class.strip()
             or type(row.required_units) is not int
             or row.required_units < 0
         ):
@@ -446,7 +452,7 @@ def allocate_interwarehouse_transfers(
             raise ValueError("lane handling_class must be non-blank")
 
     for demand in demands:
-        if not demand.handling_class.strip():
+        if type(demand.handling_class) is not str or not demand.handling_class.strip():
             raise ValueError("demand handling_class must be non-blank")
 
     total_demand = sum(demand_by_warehouse.values())
