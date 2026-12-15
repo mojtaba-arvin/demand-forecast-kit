@@ -9,6 +9,7 @@ import json
 import platform
 import sys
 from datetime import date, datetime
+from importlib import import_module
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from statistics import fmean, median
@@ -33,30 +34,20 @@ from demand_forecast_kit.models.statistical import (
 )
 from demand_forecast_kit.retail_benchmark import sha256_file
 
-try:
-    from .cold_start_cohorts import (
-        COHORTS,
-        build_cold_start_panel,
-        mase_scale_denominator,
+_cohort_module = import_module(
+    f"{__package__}.cold_start_cohorts" if __package__ else "cold_start_cohorts"
 )
-    from .run_mlforecast_panel_comparison import (
-        _build_paired_comparisons,
-        _run_global_mlforecast,
-        _summarize_backtest,
-    )
-except ImportError:
-    from cold_start_cohorts import (
-        COHORTS,
-        build_cold_start_panel,
-        mase_scale_denominator,
+_panel_module = import_module(
+    f"{__package__}.run_mlforecast_panel_comparison"
+    if __package__
+    else "run_mlforecast_panel_comparison"
 )
-    from run_mlforecast_panel_comparison import (
-        _build_paired_comparisons,
-        _run_global_mlforecast,
-        _summarize_backtest,
-    )
-
-HORIZON_DAYS = 7
+COHORTS = _cohort_module.COHORTS
+build_cold_start_panel = _cohort_module.build_cold_start_panel
+mase_scale_denominator = _cohort_module.mase_scale_denominator
+_build_paired_comparisons = _panel_module._build_paired_comparisons
+_run_global_mlforecast = _panel_module._run_global_mlforecast
+_summarize_backtest = _panel_module._summarize_backtestHORIZON_DAYS = 7
 ORIGIN_STEP_DAYS = 90
 HISTORY_WINDOWS_DAYS = (1, 7, 14, 30)
 
