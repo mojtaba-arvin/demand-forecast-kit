@@ -180,9 +180,7 @@ def run_comparison(
             baseline_evaluations.extend(result["evaluations"])
 
     global_result = _run_global_mlforecast(panel, config)
-    comparisons = _build_paired_comparisons(
-        global_result["evaluations"], baseline_evaluations
-    )
+    comparisons = _build_paired_comparisons(global_result["evaluations"], baseline_evaluations)
     payload: dict[str, Any] = {
         "schema_version": 1,
         "benchmark": "uci-electricity-global-mlforecast-confirmatory",
