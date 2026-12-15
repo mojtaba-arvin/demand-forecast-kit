@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from math import isfinite
 from types import MappingProxyType
-from typing import Protocol
+from typing import Protocol, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
@@ -248,28 +248,32 @@ EVENT_NONNEGATIVE_QUANTITY_FIELDS: dict[EventType, tuple[str, ...]] = {
 
 
 def _nonblank(name: str, value: str) -> None:
-    if not isinstance(value, str) or not value.strip():
+    if type(value) is not str or not value.strip():
         raise ValueError(f"{name} must be a non-empty string")
 
 
 def _aware_datetime(name: str, value: datetime) -> None:
-    if not isinstance(value, datetime) or value.tzinfo is None or value.utcoffset() is None:
+    if type(value) is not datetime or value.tzinfo is None or value.utcoffset() is None:
         raise ValueError(f"{name} must be a timezone-aware datetime")
 
 
 def _freeze(value: object) -> object:
-    if isinstance(value, dict):
-        return MappingProxyType({str(key): _freeze(item) for key, item in value.items()})
+    if isinstance(value, Mapping):
+        mapping = cast(Mapping[str, object], value)
+        return MappingProxyType({str(key): _freeze(item) for key, item in mapping.items()})
     if isinstance(value, list):
-        return tuple(_freeze(item) for item in value)
+        items = cast(list[object], value)
+        return tuple(_freeze(item) for item in items)
     return value
 
 
 def _thaw(value: object) -> object:
     if isinstance(value, Mapping):
-        return {key: _thaw(item) for key, item in value.items()}
+        mapping = cast(Mapping[str, object], value)
+        return {key: _thaw(item) for key, item in mapping.items()}
     if isinstance(value, tuple):
-        return [_thaw(item) for item in value]
+        items = cast(tuple[object, ...], value)
+        return [_thaw(item) for item in items]
     return value
 
 
@@ -377,16 +381,19 @@ class CanonicalEventEnvelope:
             _nonblank("source_revision", self.source_revision)
         if self.supersedes_event_id is not None:
             _nonblank("supersedes_event_id", self.supersedes_event_id)
-        if not isinstance(self.provenance, Provenance):
+        if type(self.provenance) is not Provenance:
             raise ValueError("provenance must be a Provenance record")
-        if not isinstance(self.payload, Mapping):
+        if not callable(getattr(self.payload, "items", None)):
             raise ValueError("payload must be a JSON object")
         try:
-            copied = json.loads(json.dumps(dict(self.payload), sort_keys=True, allow_nan=False))
+            copied_raw = json.loads(
+                json.dumps(dict(self.payload), sort_keys=True, allow_nan=False)
+            )
         except (TypeError, ValueError) as exc:
             raise ValueError("payload must contain finite JSON-compatible values") from exc
-        if not isinstance(copied, dict):
+        if not isinstance(copied_raw, dict):
             raise ValueError("payload must be a JSON object")
+        copied = cast(dict[str, object], copied_raw)
         missing_fields = EVENT_REQUIRED_FIELDS[event_type] - copied.keys()
         if missing_fields:
             raise ValueError(
@@ -621,11 +628,11 @@ class ReferenceFixtureConnector:
         config: ConnectorConfig,
         events: tuple[CanonicalEventEnvelope, ...],
     ) -> None:
-        if not isinstance(config, ConnectorConfig):
+        if type(config) is not ConnectorConfig:
             raise ValueError("config must be a ConnectorConfig record")
-        if not isinstance(events, tuple):
+        if type(events) is not tuple:
             raise ValueError("fixture events must be an immutable tuple")
-        if any(not isinstance(item, CanonicalEventEnvelope) for item in events):
+        if any(type(item) is not CanonicalEventEnvelope for item in events):
             raise ValueError("fixture events must contain canonical event envelopes")
         if any(item.schema_version != config.schema_version for item in events):
             raise ValueError("fixture event schema_version does not match connector config")
@@ -640,7 +647,7 @@ class ReferenceFixtureConnector:
         self._fixture_fingerprint = hashlib.sha256(fixture_json).hexdigest()
 
     def validate_config(self) -> None:
-        if not isinstance(self.config, ConnectorConfig):
+        if type(self.config) is not ConnectorConfig:
             raise ConnectorError("INVALID_CONFIG", "connector config is invalid")
 
     def health(self) -> ConnectorHealth:
