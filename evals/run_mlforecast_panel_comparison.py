@@ -539,6 +539,7 @@ def run_comparison(
                         "timing_granularity": "combined_backtest_per_cohort",
                         "baseline_rss_mb": measurement["baseline_rss_mb"],
                         "peak_rss_mb": measurement["peak_rss_mb"],
+                        "rss_measurement_method": measurement["rss_measurement_method"],
                         "peak_rss_delta_mb": measurement["peak_rss_delta_mb"],
                         "exit_code": measurement["exit_code"],
                         "error_type": measurement["error_type"],
@@ -572,6 +573,7 @@ def run_comparison(
                     "timing_granularity": "combined_backtest_per_cohort",
                     "baseline_rss_mb": measurement["baseline_rss_mb"],
                     "peak_rss_mb": measurement["peak_rss_mb"],
+                    "rss_measurement_method": measurement["rss_measurement_method"],
                     "peak_rss_delta_mb": measurement["peak_rss_delta_mb"],
                     "exit_code": measurement["exit_code"],
                     "error_type": None,
@@ -626,6 +628,7 @@ def run_comparison(
             "timing_granularity": "separate_fit_and_predict",
             "baseline_rss_mb": global_measurement["baseline_rss_mb"],
             "peak_rss_mb": global_measurement["peak_rss_mb"],
+            "rss_measurement_method": global_measurement["rss_measurement_method"],
             "peak_rss_delta_mb": global_measurement["peak_rss_delta_mb"],
             "exit_code": global_measurement["exit_code"],
             "error_type": global_measurement["error_type"],
@@ -689,6 +692,10 @@ def run_comparison(
             "baseline_rss_measurement": (
                 "current resident pages from /proc/self/statm where available; "
                 "resource high-water mark is the portable fallback"
+            ),
+            "peak_rss_measurement": (
+                "10 ms sampled current RSS from /proc/self/statm; resource ru_maxrss "
+                "is used only when /proc is unavailable and is labelled per worker"
             ),
             "peak_rss_delta_definition": (
                 "max(0, child peak RSS minus child baseline RSS); use for incremental "
