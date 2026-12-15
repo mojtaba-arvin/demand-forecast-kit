@@ -49,7 +49,7 @@ The dedicated UCI workflow additionally runs a panel-level point-forecast compar
 - Resource caveats: process-wide peak RSS is reported but is not isolated per model; cold-start is not evaluated because each SKU requires 180 days of initial history.
 - Artifact: `uci-online-retail-mlforecast-panel-comparison`.
 
-This comparison evaluates point forecasts only. It does not evaluate probabilistic interval calibration, inventory costs, stockout censoring, physical receipts, or supplier lead-time performance. The UCI dataset is transaction sales history and cannot establish those outcomes. The global model is trained across the panel; current per-series adapters are evaluated independently. Results must be interpreted by cohort and are not universal accuracy claims.
+This comparison evaluates point forecasts only. It also reports paired SKU-cluster bootstrap confidence intervals and randomization-inference p-values for MASE, WAPE, and absolute signed bias; rolling-origin folds are aggregated within each SKU before resampling so correlated folds are not treated as independent. It does not evaluate probabilistic interval calibration, inventory costs, stockout censoring, physical receipts, or supplier lead-time performance. The UCI dataset is transaction sales history and cannot establish those outcomes. The global model is trained across the panel; current per-series adapters are evaluated independently. Results must be interpreted by cohort and are not universal accuracy claims. Paired inference is based on the 10 selected SKUs per cohort and has limited power; confidence intervals and effect sizes matter more than a single p-value.
 
 ## Preprocessing contract
 
