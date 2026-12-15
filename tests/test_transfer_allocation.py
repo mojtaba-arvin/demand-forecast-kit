@@ -11,6 +11,68 @@ from demand_forecast_kit.transfer_allocation import (
 )
 
 
+
+class _FakeMinCostFlow:
+    OPTIMAL = 0
+
+    def __init__(self) -> None:
+        self.arcs: list[dict[str, int]] = []
+        self.supplies: dict[int, int] = {}
+
+    def add_arc_with_capacity_and_unit_cost(
+        self, tail: int, head: int, capacity: int, cost: int
+    ) -> int:
+        self.arcs.append(
+            {"tail": tail, "head": head, "capacity": capacity, "cost": cost, "flow": 0}
+        )
+        return len(self.arcs) - 1
+
+    def set_node_supply(self, node: int, supply: int) -> None:
+        self.supplies[node] = supply
+
+    def solve(self) -> int:
+        sink = max(self.supplies)
+        dummy_source = sink - 1
+        source_remaining = {
+            node: supply for node, supply in self.supplies.items() if supply > 0 and node != dummy_source
+        }
+        demand_remaining = {
+            node: -supply for node, supply in self.supplies.items() if supply < 0 and node != sink
+        }
+        for index, arc in sorted(
+            enumerate(self.arcs), key=lambda item: (item[1]["cost"], item[1]["tail"], item[1]["head"])
+        ):
+            tail, head = arc["tail"], arc["head"]
+            if tail in source_remaining and head in demand_remaining:
+                moved = min(
+                    arc["capacity"],
+                    source_remaining[tail],
+                    demand_remaining[head],
+                )
+                arc["flow"] = moved
+                source_remaining[tail] -= moved
+                demand_remaining[head] -= moved
+        dummy_remaining = self.supplies[dummy_source]
+        for arc in self.arcs:
+            if arc["tail"] == dummy_source and arc["head"] in demand_remaining:
+                moved = demand_remaining[arc["head"]]
+                arc["flow"] = moved
+                dummy_remaining -= moved
+                demand_remaining[arc["head"]] = 0
+        for arc in self.arcs:
+            if arc["tail"] in source_remaining and arc["head"] == sink:
+                moved = source_remaining[arc["tail"]]
+                arc["flow"] = moved
+                source_remaining[arc["tail"]] = 0
+            elif arc["tail"] == dummy_source and arc["head"] == sink:
+                arc["flow"] = dummy_remaining
+        return self.OPTIMAL
+
+    def flow(self, arc: int) -> int:
+        return self.arcs[arc]["flow"]
+
+
+
 def inventory(warehouse: str, units: int, protection: int = 0) -> WarehouseInventory:
     return WarehouseInventory(
         warehouse_id=warehouse,
