@@ -6,10 +6,11 @@ import pytest
 
 from demand_forecast_kit.transfer_allocation import (
     InboundShipment,
+    InboundShipment,
     TransferLane,
+    TransferPlan,
     WarehouseDemand,
     WarehouseInventory,
-    TransferPlan,
     allocate_greedy_interwarehouse_transfers,
     allocate_interwarehouse_transfers,
 )
@@ -545,6 +546,17 @@ def test_partial_inbound_receipt_nets_only_outstanding_units_within_horizon(
     assert_plan_invariants(
         plan, stock, (TransferLane("A", "B", 2, 10, 2),)
     )
+    greedy = allocate_greedy_interwarehouse_transfers(
+        stock,
+        (TransferLane("A", "B", 2, 10, 2),),
+        (WarehouseDemand("B", "sku-1", 10),),
+        planning_timestamp="2026-01-01T00:00:00Z",
+        inbound_shipments=(inbound,),
+        planning_horizon_days=7,
+    )
+    assert greedy.inbound_coverage_by_warehouse == {"B": 6}
+    assert greedy.net_demand_by_warehouse == {"B": 4}
+    assert greedy.total_transferred_units == 4
 
 
 def test_inbound_after_horizon_or_already_received_does_not_reduce_shortage(
@@ -577,6 +589,24 @@ def test_inbound_after_horizon_or_already_received_does_not_reduce_shortage(
         status="partially_received",
         received_lots=(("received-lot-1", 4),),
     )
+    planned = InboundShipment(
+        "shipment-planned",
+        "B",
+        "sku-1",
+        "2026-01-03T00:00:00Z",
+        expected_units=10,
+        status="planned",
+    )
+    cancelled = InboundShipment(
+        "shipment-cancelled",
+        "B",
+        "sku-1",
+        "2026-01-03T00:00:00Z",
+        expected_units=10,
+        received_units=4,
+        status="cancelled",
+        received_lots=(("received-lot-1", 4),),
+    )
     received = InboundShipment(
         "shipment-received",
         "B",
@@ -593,7 +623,7 @@ def test_inbound_after_horizon_or_already_received_does_not_reduce_shortage(
         (TransferLane("A", "B", 2, 10, 2),),
         (WarehouseDemand("B", "sku-1", 10),),
         planning_timestamp="2026-01-01T00:00:00Z",
-        inbound_shipments=(late, received),
+        inbound_shipments=(late, planned, cancelled, received),
         planning_horizon_days=7,
     )
 
