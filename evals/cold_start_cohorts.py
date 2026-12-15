@@ -61,6 +61,9 @@ def build_cold_start_panel(
     cutoff = first_day + timedelta(days=history_days)
     initial = daily.filter(pl.col("timestamp") < cutoff)
     calendar_days = daily.get_column("timestamp").n_unique()
+    calendar_span_days = (last_day - first_day).days + 1
+    if calendar_days != calendar_span_days:
+        raise ValueError("daily history must contain a gap-free daily calendar")
     total_series_count = daily.get_column("series_id").n_unique()
     calendar_counts = daily.group_by("series_id").agg(
         pl.len().alias("total_days"),
