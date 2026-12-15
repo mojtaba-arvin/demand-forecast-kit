@@ -1,0 +1,410 @@
+# SPDX-FileCopyrightText: 2026 Mojtaba Arvin
+# SPDX-License-Identifier: MIT
+"""Compare global MLForecast panel training with per-series LightGBM/StatsForecast."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from importlib.metadata import version
+from pathlib import Path
+from statistics import fmean
+from time import perf_counter
+from typing import Any
+
+import polars as pl
+
+from demand_forecast_kit.backtesting import (
+    BacktestConfig,
+    BacktestReport,
+    qualify_backtest_history,
+    rolling_origin_splits,
+    run_backtest,
+)
+from demand_forecast_kit.metrics import mean_absolute_scaled_error
+from demand_forecast_kit.models.lightgbm import LightGBMAdapter
+from demand_forecast_kit.models.seasonal_naive import SeasonalNaiveAdapter
+from demand_forecast_kit.models.statistical import (
+    AutoETSAdapter,
+    CrostonAdapter,
+    TSBAdapter,
+    ThetaAdapter,
+)
+from demand_forecast_kit.retail_benchmark import (
+    COHORTS,
+    build_cohort_panel,
+    prepare_daily_demand,
+    sha256_file,
+)
+
+DATASET_DOI = "https://doi.org/10.24432/C5BW33"
+DATASET_URL = "https://archive.ics.uci.edu/dataset/352/online-retail"
+INITIAL_TRAIN_SIZE = 180
+HORIZON = 14
+STEP = 7
+SEASON_LENGTH = 7
+
+
+def _macro(values: list[float | None]) -> float | None:
+    defined = [value for value in values if value is not None]
+    return fmean(defined) if defined else None
+
+
+def _summarize_backtest(report: BacktestReport, *, cohort: str) -> dict[str, Any]:
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for item in report.evaluations:
+        actual = item.actuals
+        predicted = item.quantile_forecasts[0.5]
+        denominator = sum(actual)
+        wape = (
+            sum(abs(left - right) for left, right in zip(actual, predicted, strict=True))
+            / denominator
+            if denominator > 0.0
+            else None
+        )
+        bias = (
+            sum(right - left for left, right in zip(actual, predicted, strict=True))
+            / denominator
+            if denominator > 0.0
+            else None
+        )
+        grouped.setdefault(item.model_id, []).append(
+            {
+                "series_id": item.series_id,
+                "fold": item.fold,
+                "mase": item.mase,
+                "wape": wape,
+                "signed_bias": bias,
+            }
+        )
+
+    summaries: list[dict[str, Any]] = []
+    versions = {item.model_id: item.model_version for item in report.model_summaries}
+    for model_id, rows in sorted(grouped.items()):
+        summaries.append(
+            {
+                "cohort": cohort,
+                "model_id": model_id,
+                "model_version": versions[model_id],
+                "series_count": len({row["series_id"] for row in rows}),
+                "fold_count": len(rows),
+                "macro_mean_mase": _macro([row["mase"] for row in rows]),
+                "macro_mean_wape": _macro([row["wape"] for row in rows]),
+                "macro_signed_bias": _macro([row["signed_bias"] for row in rows]),
+            }
+        )
+    return {
+        "dataset_fingerprint": report.dataset_fingerprint,
+        "summaries": summaries,
+    }
+
+
+def _run_global_mlforecast(
+    panel: pl.DataFrame,
+    config: BacktestConfig,
+) -> dict[str, Any]:
+    """Fit one global LightGBM model per origin on the complete eligible SKU panel."""
+    try:
+        from lightgbm import LGBMRegressor
+        from mlforecast import MLForecast
+    except ImportError as exc:
+        raise RuntimeError(
+            'Install the optional "panel-research" and "lightgbm" extras to run this benchmark.'
+        ) from exc
+
+    series_groups = panel.partition_by("series_id", maintain_order=True)
+    if len(series_groups) < 2:
+        raise ValueError("global panel evaluation requires at least two series")
+    timestamps = tuple(series_groups[0].get_column("timestamp").to_list())
+    if any(tuple(group.get_column("timestamp").to_list()) != timestamps for group in series_groups):
+        raise ValueError("all selected panel series must share the same complete daily calendar")
+
+    histories = {
+        str(group.get_column("series_id")[0]): tuple(
+            float(value) for value in group.get_column("demand").to_list()
+        )
+        for group in series_groups
+    }
+    cohort_by_series = {
+        str(group.get_column("series_id")[0]): str(group.get_column("cohort")[0])
+        for group in series_groups
+    }
+    splits = rolling_origin_splits(len(timestamps), config)
+    evaluations: list[dict[str, Any]] = []
+    fold_runtimes: list[float] = []
+
+    for split in splits:
+        train_end = timestamps[split.train_end - 1]
+        test_start = timestamps[split.test_start]
+        test_end = timestamps[split.test_end - 1]
+        training_panel = (
+            panel.filter(pl.col("timestamp") <= train_end)
+            .select(
+                pl.col("series_id").alias("unique_id"),
+                pl.col("timestamp").alias("ds"),
+                pl.col("demand").alias("y"),
+            )
+            .sort(["unique_id", "ds"])
+        )
+        started = perf_counter()
+        forecaster = MLForecast(
+            models={
+                "mlforecast_global_lgbm": LGBMRegressor(
+                    objective="quantile",
+                    alpha=0.5,
+                    n_estimators=100,
+                    num_leaves=15,
+                    min_child_samples=5,
+                    random_state=config.seed,
+                    n_jobs=1,
+                    verbosity=-1,
+                    deterministic=True,
+                    force_col_wise=True,
+                )
+            },
+            freq="D",
+            lags=[1, 7, 14, 28],
+            date_features=["dayofweek"],
+            num_threads=1,
+        )
+        forecaster.fit(training_panel)
+        predictions_raw = forecaster.predict(h=config.horizon)
+        elapsed = perf_counter() - started
+        fold_runtimes.append(elapsed)
+
+        predictions = (
+            predictions_raw
+            if isinstance(predictions_raw, pl.DataFrame)
+            else pl.from_pandas(predictions_raw)
+        )
+        predictions = predictions.rename(
+            {
+                "unique_id": "series_id",
+                "ds": "timestamp",
+                "mlforecast_global_lgbm": "forecast",
+            }
+        ).with_columns(pl.col("forecast").cast(pl.Float64, strict=True).clip(lower_bound=0.0))
+        actual = panel.filter(
+            (pl.col("timestamp") >= test_start) & (pl.col("timestamp") <= test_end)
+        ).select("series_id", "timestamp", "demand")
+        joined = actual.join(
+            predictions.select("series_id", "timestamp", "forecast"),
+            on=["series_id", "timestamp"],
+            how="inner",
+        ).sort(["series_id", "timestamp"])
+        expected_rows = len(histories) * config.horizon
+        if joined.height != expected_rows:
+            raise RuntimeError(
+                f"MLForecast returned {joined.height} aligned rows; expected {expected_rows}"
+            )
+
+        for series_id, history in histories.items():
+            series_rows = joined.filter(pl.col("series_id") == series_id)
+            actuals = tuple(float(value) for value in series_rows.get_column("demand").to_list())
+            forecasts = tuple(
+                float(value) for value in series_rows.get_column("forecast").to_list()
+            )
+            training_values = history[split.train_start : split.train_end]
+            denominator = sum(actuals)
+            absolute_error = sum(
+                abs(left - right)
+                for left, right in zip(actuals, forecasts, strict=True)
+            )
+            signed_error = sum(
+                right - left for left, right in zip(actuals, forecasts, strict=True)
+            )
+            evaluations.append(
+                {
+                    "cohort": cohort_by_series[series_id],
+                    "series_id": series_id,
+                    "fold": split.fold,
+                    "train_size": len(training_values),
+                    "train_end_timestamp": str(train_end),
+                    "test_start_timestamp": str(test_start),
+                    "test_end_timestamp": str(test_end),
+                    "mase": mean_absolute_scaled_error(
+                        actuals,
+                        forecasts,
+                        training_values,
+                        season_length=config.season_length,
+                    ),
+                    "wape": absolute_error / denominator if denominator > 0.0 else None,
+                    "signed_bias": signed_error / denominator if denominator > 0.0 else None,
+                }
+            )
+
+    summaries: list[dict[str, Any]] = []
+    for cohort in COHORTS:
+        rows = [item for item in evaluations if item["cohort"] == cohort]
+        if not rows:
+            continue
+        summaries.append(
+            {
+                "cohort": cohort,
+                "model_id": "mlforecast-global-lgbm",
+                "model_version": (
+                    f"mlforecast-{version('mlforecast')}+lightgbm-{version('lightgbm')}"
+                ),
+                "series_count": len({item["series_id"] for item in rows}),
+                "fold_count": len(rows),
+                "macro_mean_mase": _macro([item["mase"] for item in rows]),
+                "macro_mean_wape": _macro([item["wape"] for item in rows]),
+                "macro_signed_bias": _macro([item["signed_bias"] for item in rows]),
+            }
+        )
+
+    return {
+        "model_id": "mlforecast-global-lgbm",
+        "model_version": f"mlforecast-{version('mlforecast')}+lightgbm-{version('lightgbm')}",
+        "training_scope": "one global model fitted to the complete multi-series panel at each origin",
+        "features": {
+            "lags": [1, 7, 14, 28],
+            "date_features": ["dayofweek"],
+            "future_covariates": [],
+        },
+        "fold_count": len(splits),
+        "series_count": len(histories),
+        "total_fit_predict_seconds": sum(fold_runtimes),
+        "mean_fit_predict_seconds_per_fold": fmean(fold_runtimes),
+        "summaries_by_cohort": summaries,
+        "evaluations": evaluations,
+    }
+
+
+def run_comparison(
+    workbook: Path,
+    *,
+    max_skus_per_cohort: int = 10,
+    output: Path = Path("artifacts/uci-online-retail-mlforecast-comparison.json"),
+) -> dict[str, Any]:
+    """Run panel-global MLForecast and per-series baselines on identical origins."""
+    transactions = pl.read_excel(workbook, engine="calamine")
+    daily = prepare_daily_demand(transactions)
+    panel, cohort_counts = build_cohort_panel(
+        daily,
+        max_skus_per_cohort=max_skus_per_cohort,
+        cohort_window_days=INITIAL_TRAIN_SIZE,
+    )
+    config = BacktestConfig(
+        initial_train_size=INITIAL_TRAIN_SIZE,
+        horizon=HORIZON,
+        step=STEP,
+        season_length=SEASON_LENGTH,
+        quantile_levels=(0.5,),
+        coverage_levels=(),
+        seed=42,
+    )
+    qualification = qualify_backtest_history(
+        panel.select("series_id", "timestamp", "demand"),
+        config,
+    )
+
+    baseline_summaries: list[dict[str, Any]] = []
+    baseline_fingerprints: dict[str, str] = {}
+    for cohort in COHORTS:
+        cohort_panel = panel.filter(pl.col("cohort") == cohort).drop("cohort")
+        if cohort_panel.is_empty():
+            continue
+        adapters: list[Any] = [SeasonalNaiveAdapter(season_length=SEASON_LENGTH)]
+        if cohort == "dense":
+            adapters.extend(
+                [
+                    LightGBMAdapter(num_boost_round=100),
+                    AutoETSAdapter(season_length=SEASON_LENGTH),
+                    ThetaAdapter(
+                        season_length=SEASON_LENGTH,
+                        decomposition_type="additive",
+                    ),
+                ]
+            )
+        else:
+            adapters.extend(
+                [
+                    CrostonAdapter(variant="sba", conformal_windows=2),
+                    TSBAdapter(conformal_windows=2),
+                ]
+            )
+        report = run_backtest(cohort_panel, adapters, config)
+        baseline_fingerprints[cohort] = report.dataset_fingerprint
+        baseline_summaries.extend(
+            _summarize_backtest(report, cohort=cohort)["summaries"]
+        )
+
+    global_result = _run_global_mlforecast(panel, config)
+    if qualification.dataset_fingerprint != next(iter(baseline_fingerprints.values())):
+        raise RuntimeError("global and per-series benchmark fingerprints do not match")
+
+    payload: dict[str, Any] = {
+        "schema_version": 1,
+        "benchmark": "uci-online-retail-global-mlforecast-comparison",
+        "provenance": {
+            "dataset": "UCI Online Retail",
+            "creator": "Daqing Chen",
+            "citation": "Chen, D. (2015). Online Retail. UCI Machine Learning Repository.",
+            "doi": DATASET_DOI,
+            "source_url": DATASET_URL,
+            "license": "CC BY 4.0",
+            "source_file_sha256": sha256_file(workbook),
+            "dataset_fingerprint": qualification.dataset_fingerprint,
+            "preprocessing": (
+                "Exclude cancellation invoices and non-positive quantities; aggregate positive "
+                "quantities by StockCode and calendar day; fill no-sale days with zero. "
+                "This measures gross outbound unit demand, not net returns."
+            ),
+        },
+        "configuration": {
+            "initial_train_size_days": INITIAL_TRAIN_SIZE,
+            "forecast_horizon_days": HORIZON,
+            "origin_step_days": STEP,
+            "season_length": SEASON_LENGTH,
+            "quantile_levels": [0.5],
+            "seed": config.seed,
+            "max_skus_per_cohort": max_skus_per_cohort,
+            "series_counts_by_cohort": cohort_counts,
+            "fold_count": global_result["fold_count"],
+        },
+        "global_model": global_result,
+        "per_series_baselines": baseline_summaries,
+        "limitations": [
+            "This is a point-forecast comparison; it does not evaluate probabilistic interval calibration.",
+            "UCI Online Retail contains transaction sales, not numeric on-hand snapshots, stockout labels, purchase-order events, physical receipts, or supplier realized lead times.",
+            "Results apply only to the deterministic selected SKU sample and this historical retailer.",
+            "This benchmark does not establish inventory savings, service-level improvement, or production performance.",
+            "The global model is trained across the panel at each origin; per-series baselines retain their existing one-series adapter lifecycle.",
+        ],
+    }
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(
+        json.dumps(
+            payload,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    return payload
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("workbook", type=Path, help="Path to the UCI Online Retail.xlsx file")
+    parser.add_argument("--max-skus-per-cohort", type=int, default=10)
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path("artifacts/uci-online-retail-mlforecast-comparison.json"),
+    )
+    args = parser.parse_args()
+    result = run_comparison(
+        args.workbook,
+        max_skus_per_cohort=args.max_skus_per_cohort,
+        output=args.output,
+    )
+    print(json.dumps(result["global_model"]["summaries_by_cohort"], ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()
