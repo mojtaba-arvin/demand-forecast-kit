@@ -35,13 +35,13 @@ from demand_forecast_kit.models.statistical import (
     ThetaAdapter,
     TSBAdapter,
 )
-from evals.isolated_measurement import run_isolated
 from demand_forecast_kit.retail_benchmark import (
     COHORTS,
     build_cohort_panel,
     prepare_daily_demand,
     sha256_file,
 )
+from evals.isolated_measurement import run_isolated
 
 DATASET_DOI = "https://doi.org/10.24432/C5BW33"
 DATASET_URL = "https://archive.ics.uci.edu/dataset/352/online-retail"
