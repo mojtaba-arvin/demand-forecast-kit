@@ -228,9 +228,7 @@ def allocate_interwarehouse_transfers(
         raise ValueError("unmet_penalty_cost must exceed the maximum possible aggregate lane cost")
 
     try:
-        min_cost_flow = cast(
-            Any, import_module("ortools.graph.python.min_cost_flow")
-        )
+        min_cost_flow = cast(Any, import_module("ortools.graph.python.min_cost_flow"))
     except ImportError as exc:
         raise RuntimeError(
             'Install the optional "allocation-research" extra to run OR-Tools.'
