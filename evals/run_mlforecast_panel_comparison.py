@@ -351,6 +351,37 @@ def _series_metric_means(
     return {series_id: fmean(values) for series_id, values in grouped.items() if values}
 
 
+def _apply_holm_adjustment(
+    comparisons: list[dict[str, Any]],
+    *,
+    primary_metrics: tuple[str, ...] = ("mase", "wape"),
+) -> list[dict[str, Any]]:
+    """Apply Holm step-down correction across evaluated primary comparisons."""
+    family = [
+        index
+        for index, row in enumerate(comparisons)
+        if row.get("status") == "evaluated"
+        and row.get("metric") in primary_metrics
+        and isinstance(row.get("p_value"), (int, float))
+    ]
+    ordered = sorted(family, key=lambda index: float(comparisons[index]["p_value"]))
+    family_size = len(ordered)
+    running_adjusted = 0.0
+    for rank, index in enumerate(ordered):
+        raw = float(comparisons[index]["p_value"])
+        candidate = min(1.0, (family_size - rank) * raw)
+        running_adjusted = max(running_adjusted, candidate)
+        comparisons[index]["holm_adjusted_p_value"] = running_adjusted
+        comparisons[index]["holm_family_size"] = family_size
+        comparisons[index]["primary_metric"] = True
+    for index, row in enumerate(comparisons):
+        if index not in family:
+            row["holm_adjusted_p_value"] = None
+            row["holm_family_size"] = family_size
+            row["primary_metric"] = row.get("metric") in primary_metrics
+    return comparisons
+
+
 def _build_paired_comparisons(
     global_evaluations: list[dict[str, Any]],
     baseline_evaluations: list[dict[str, Any]],
@@ -408,7 +439,7 @@ def _build_paired_comparisons(
                         **asdict(comparison),
                     }
                 )
-    return comparisons
+    return _apply_holm_adjustment(comparisons)
 
 
 def run_comparison(
