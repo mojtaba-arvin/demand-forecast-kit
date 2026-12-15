@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import date
 
 import polars as pl
+import pytest
 
 from evals.run_mlforecast_panel_comparison import _training_panel_for_origin
 
