@@ -7,7 +7,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from importlib import import_module
-from typing import Any, cast
+from typing import Any
+from typing import cast
 
 
 MAX_INT64 = (1 << 63) - 1
@@ -648,7 +649,12 @@ def allocate_interwarehouse_transfers(
                 unused[warehouse] = solver.flow(arc)
 
     allocations.sort(
-        key=lambda row: (row.source_warehouse_id, row.destination_warehouse_id, row.lane_id, row.lot_id)
+        key=lambda row: (
+            row.source_warehouse_id,
+            row.destination_warehouse_id,
+            row.lane_id,
+            row.lot_id,
+        )
     )
     total_unmet = sum(unmet.values())
     total_transferred = sum(row.units for row in allocations)
