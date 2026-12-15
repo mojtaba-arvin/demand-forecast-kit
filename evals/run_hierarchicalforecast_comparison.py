@@ -123,8 +123,12 @@ def _run_scenario(
     local_metrics.update(
         {
             "mean_absolute_adjustment": float(np.mean(np.abs(local_values - base_samples))),
-            "base_forecast_mae_against_known_truth": float(np.mean(np.abs(base_samples - true_samples))),
-            "reconciled_mae_against_known_truth": float(np.mean(np.abs(local_values - true_samples))),
+            "base_forecast_mae_against_known_truth": float(
+                np.mean(np.abs(base_samples - true_samples))
+            ),
+            "reconciled_mae_against_known_truth": float(
+                np.mean(np.abs(local_values - true_samples))
+            ),
             "runtime_seconds": local_seconds,
             "covariance_shrinkage": 0.2,
             "ridge": 1e-8,
@@ -247,7 +251,8 @@ def run_comparison(
             "The local fixed-shrinkage covariance estimator is not identical to "
             "HierarchicalForecast's Schäfer-Strimmer mint_shrink estimator.",
             "Runtime and process-wide peak RSS on small synthetic fixtures are diagnostic; "
-            "memory is not isolated by implementation; neither metric is a production-scale ranking.",
+            "memory is not isolated by implementation; neither metric is a production-scale "
+            "ranking.",
             "This comparison evaluates point reconciliation, not probabilistic "
             "interval calibration.",
         ],
