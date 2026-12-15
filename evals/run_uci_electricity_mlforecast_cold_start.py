@@ -163,7 +163,7 @@ def run_cold_start_comparison(
     scenarios: list[dict[str, Any]] = []
 
     for history_days in history_windows_days:
-        panel, cohort_counts = build_cold_start_panel(
+        panel, cohort_counts, eligibility_summary = build_cold_start_panel(
             daily,
             history_days=history_days,
             horizon_days=HORIZON_DAYS,
@@ -329,6 +329,7 @@ def run_cold_start_comparison(
                 "dataset_fingerprint": qualification.dataset_fingerprint,
                 "qualification": qualification.to_dict(),
                 "selected_series_by_cohort": cohort_counts,
+                "eligibility_summary": eligibility_summary,
                 "global_model_status": (
                     "evaluated" if global_result is not None else "unsupported_or_failed"
                 ),
