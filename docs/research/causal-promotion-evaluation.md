@@ -6,16 +6,16 @@
 
 ## Implemented first causal path: randomized holdout
 
-The optional randomized promotion estimator accepts one row per independently randomized unit (for example, store × SKU or store). It requires a declared randomized assignment design, assignment probability, randomization seed, analysis unit, outcome definition/unit, and predeclared outcome window.
+The optional randomized promotion estimator accepts one row per independently randomized unit (for example, store × SKU or store). It requires a caller-declared complete-randomization assignment design, assignment probability and assignment seed as provenance, an analysis unit, outcome definition/unit, and a predeclared outcome window. The analysis seed used for bootstrap/permutation resampling is a separate parameter.
 
 The primary estimand is intention-to-treat (ITT): treatment assignment defines the arm, not actual exposure. Non-exposed assigned-treatment units and exposed control units are counted as contamination/non-compliance but remain in their assigned groups. This avoids silently switching to a biased per-protocol comparison.
 
 The estimator returns:
 - treatment/control unit counts and mean outcomes;
-- absolute difference in means and relative lift when control mean is positive;
+- absolute difference in means and relative lift only when control mean is positive (signed outcomes are supported);
 - unit-level bootstrap confidence interval;
-- two-sided randomization-inference p-value preserving the observed treatment count;
-- contamination counts and the experiment seed.
+- two-sided Monte Carlo randomization-inference p-value preserving the observed treatment count, valid for complete randomization;
+- assignment method/seed, treatment probability, outcome metadata, analysis unit, contamination counts, bootstrap/permutation sample counts, and analysis seed.
 
 Repeated observations must be aggregated to the randomization unit before estimation. The implementation rejects duplicate unit IDs, incomplete outcomes, non-random designs, and arms with fewer than two independent units.
 
@@ -30,7 +30,7 @@ Before analysis, predeclare:
 - baseline covariates, exclusions, concurrent campaign handling, and missingness rules;
 - interference/spillover assumptions and multiple-testing policy.
 
-Randomization inference supports the assignment mechanism; it does not repair broken randomization, differential outcome missingness, cross-arm interference, or post-treatment selection. The estimator's `randomized=True` flag is a caller-supplied design assertion, not an independent audit of assignment logs.
+The current fixed-count permutation test supports complete randomization only. Bernoulli, blocked/stratified, cluster, and switchback designs require their own assignment-mechanism-preserving permutation implementation and are rejected by this estimator. Randomization inference does not repair broken randomization, differential outcome missingness, cross-arm interference, or post-treatment selection. The estimator's `randomized=True` flag and assignment metadata are caller-supplied assertions, not an independent audit of assignment logs. The recorded assignment seed is not used as the analysis resampling seed; the separate `analysis_seed` makes the bootstrap/permutation run reproducible.
 
 ## Explicitly deferred
 
