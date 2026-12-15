@@ -2,7 +2,7 @@
 
 ## Initial decision boundary
 
-The first OR-Tools experiment is intentionally limited to one SKU, one planning timestamp, one planning period, and directed transfer lanes. It returns recommendations only; it does not dispatch, reserve, or receive stock.
+The first OR-Tools experiment is intentionally limited to one SKU, one planning timestamp, one planning period, and directed transfer lanes. The planning horizon defaults to seven days and is recorded in every plan; only lanes whose transit time fits the horizon are eligible. It returns recommendations only; it does not dispatch, reserve, or receive stock.
 
 ## Input contract
 
@@ -10,7 +10,7 @@ The first OR-Tools experiment is intentionally limited to one SKU, one planning 
 - `available_units` is the recorded available balance. Reserved, damaged, expired, and source-protection-floor quantities are subtracted before a lot can supply transfers.
 - In-transit units are recorded but are not treated as immediately available source supply.
 - Each lot has a handling class. A lane can move only lots whose handling class matches the lane and destination demand.
-- A lane is directed and has a unique stable `lane_id`, a three-letter uppercase currency code, integer unit cost in that currency's minor units, capacity, transit days, availability, handling class, and a minimum remaining shelf-life threshold in days. All lanes in one plan must use the same currency; currency conversion is outside the model.
+- A lane is directed and has a unique stable `lane_id`, a three-letter uppercase currency code, integer unit cost in that currency's minor units, capacity, transit days, availability, handling class, and a minimum remaining shelf-life threshold in days. Lanes whose transit days exceed the planning horizon are ineligible. All lanes in one plan must use the same currency; currency conversion is outside the model.
 - Each destination demand is the shortage before committed inbound arrivals are netted, after the caller has already accounted for on-hand stock; it has required units, a non-negative priority, and a handling class. Priority affects only the penalty assigned to unmet demand; it is not a full service-level objective.
 - Inbound shipments are separate records with shipment ID, destination, SKU, ETA, expected units, received units, lifecycle status, handling class, and received lot references. Only outstanding units from `in_transit` or `partially_received` shipments with ETA inside the explicit planning horizon reduce destination shortage. `planned`, `cancelled`, `received`, and out-of-horizon shipments do not reduce it.
 - Received units are not netted a second time: each received quantity must already be represented by destination on-hand lot records, and the shipment's received-lot references are validated against those lots.
@@ -18,9 +18,9 @@ The first OR-Tools experiment is intentionally limited to one SKU, one planning 
 
 ## Optimization semantics
 
-The model uses OR-Tools `SimpleMinCostFlow`. A dummy source represents unmet demand at a penalty greater than the maximum possible aggregate lane cost (maximum eligible unit cost × total destination demand). This makes minimizing unmet units lexicographically prior to lane-cost minimization; destination priority multiplies the unmet penalty. Real warehouse supply can either flow along a permitted lane or to a sink as unused surplus. This yields a complete diagnostic allocation even when network capacity or protected supply is insufficient.
+The model uses OR-Tools `SimpleMinCostFlow` after validating immutable input tuples and the explicit horizon. It rejects mixed currencies, duplicate lane IDs, invalid currency codes, and objectives that exceed signed 64-bit solver bounds. A dummy source represents unmet demand at a penalty greater than the maximum possible aggregate lane cost (maximum eligible unit cost × total destination demand). This makes minimizing unmet units lexicographically prior to lane-cost minimization; destination priority multiplies the unmet penalty. Real warehouse supply can either flow along a permitted lane or to a sink as unused surplus. This yields a complete diagnostic allocation even when network capacity or protected supply is insufficient.
 
-A deterministic priority-first, cheapest-lane greedy heuristic is retained as a transparent baseline. Stable lane IDs are unique within a plan and are the final deterministic tie-break key; allocations retain lane identity and currency. The report distinguishes actual lane transfer cost from the penalty cost assigned to unmet units. It reports unused source surplus, unmet destination demand, and deterministic lot-level allocations. The solver objective is checked against the signed 64-bit integer range before OR-Tools is loaded. The benchmark compares objective cost, transferred/unmet units, mean runtime, network size, and process-wide peak RSS (not solver-isolated). It never fabricates transfers across missing, unavailable, zero-capacity, or handling-incompatible lanes.
+A zero-net-demand plan short-circuits without importing OR-Tools. A deterministic priority-first, cheapest-lane greedy heuristic is retained as a transparent baseline. Stable lane IDs are unique within a plan and are the final deterministic tie-break key; allocations retain lane identity and currency. The report distinguishes actual lane transfer cost from the penalty cost assigned to unmet units. It reports unused source surplus, unmet destination demand, and deterministic lot-level allocations. The solver objective is checked against the signed 64-bit integer range before OR-Tools is loaded. The benchmark compares objective cost, transferred/unmet units, mean runtime, network size, and process-wide peak RSS (not solver-isolated). It never fabricates transfers across missing, unavailable, zero-capacity, or handling-incompatible lanes.
 
 ## Explicit non-goals
 
