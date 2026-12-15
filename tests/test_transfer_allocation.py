@@ -76,7 +76,6 @@ class _FakeMinCostFlow:
         return self.arcs[arc]["flow"]
 
 
-
 def inventory(warehouse: str, units: int, protection: int = 0) -> WarehouseInventory:
     return WarehouseInventory(
         warehouse_id=warehouse,
