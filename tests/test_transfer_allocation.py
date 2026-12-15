@@ -104,6 +104,7 @@ def assert_plan_invariants(
     assert all(
         units <= capacity_by_lane.get(lane_key, 0) for lane_key, units in moved_by_lane.items()
     )
+    assert all(row.currency == plan.currency for row in allocations)
     assert plan.total_transferred_units == sum(row.units for row in allocations)
     assert plan.total_transferred_units + plan.total_unmet_units == sum(
         plan.net_demand_by_warehouse.values()
@@ -211,6 +212,7 @@ def test_missing_lane_is_reported_as_unmet_not_a_fabricated_transfer() -> None:
     assert plan.status == "optimal_with_unmet_demand"
     assert plan.allocations == ()
     assert plan.total_unmet_units == 4
+    assert plan.currency is None
     assert any("no eligible available lane" in item for item in plan.diagnostics)
 
 
