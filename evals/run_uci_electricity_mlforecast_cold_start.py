@@ -180,6 +180,7 @@ def run_cold_start_comparison(
         baseline_summaries: list[dict[str, Any]] = []
         baseline_evaluations: list[dict[str, Any]] = []
         baseline_failures: list[dict[str, str]] = []
+        mase_scale_cache: dict[tuple[str, str], float | None] = {}
         for cohort in COHORTS:
             cohort_panel = panel.filter(pl.col("cohort") == cohort).drop("cohort")
             if cohort_panel.is_empty():
@@ -224,18 +225,22 @@ def run_cold_start_comparison(
                     (item.model_id, item.series_id, item.fold): sum(item.actuals)
                     for item in report.evaluations
                 }
-                mase_scales = {
-                    (item.model_id, item.series_id, item.fold): mase_scale_denominator(
-                        _training_values_for_series(
-                            panel,
-                            series_id=item.series_id,
-                            train_end_timestamp=item.train_end_timestamp,
-                            history_days=history_days,
-                        ),
-                        season_length=7,
+                mase_scales: dict[tuple[str, str, int], float | None] = {}
+                for item in report.evaluations:
+                    cache_key = (str(item.series_id), item.train_end_timestamp)
+                    if cache_key not in mase_scale_cache:
+                        mase_scale_cache[cache_key] = mase_scale_denominator(
+                            _training_values_for_series(
+                                panel,
+                                series_id=item.series_id,
+                                train_end_timestamp=item.train_end_timestamp,
+                                history_days=history_days,
+                            ),
+                            season_length=7,
+                        )
+                    mase_scales[(item.model_id, item.series_id, item.fold)] = (
+                        mase_scale_cache[cache_key]
                     )
-                    for item in report.evaluations
-                }
                 for row in summarized["evaluations"]:
                     key = (row["model_id"], row["series_id"], row["fold"])
                     denominator = float(denominators[key])
@@ -284,15 +289,18 @@ def run_cold_start_comparison(
                 row["wape_defined"] = denominator > 0.0
                 row["signed_bias_defined"] = denominator > 0.0
                 row["mase_defined"] = row["mase"] is not None
-                row["mase_scale_denominator"] = mase_scale_denominator(
-                    _training_values_for_series(
-                        panel,
-                        series_id=row["series_id"],
-                        train_end_timestamp=row["train_end_timestamp"],
-                        history_days=history_days,
-                    ),
-                    season_length=7,
-                )
+                cache_key = (str(row["series_id"]), row["train_end_timestamp"])
+                if cache_key not in mase_scale_cache:
+                    mase_scale_cache[cache_key] = mase_scale_denominator(
+                        _training_values_for_series(
+                            panel,
+                            series_id=row["series_id"],
+                            train_end_timestamp=row["train_end_timestamp"],
+                            history_days=history_days,
+                        ),
+                        season_length=7,
+                    )
+                row["mase_scale_denominator"] = mase_scale_cache[cache_key]
             _add_metric_denominators(
                 global_result["evaluations"],
                 global_result["summaries_by_cohort"],
