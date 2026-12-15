@@ -278,6 +278,7 @@ def run_cold_start_comparison(
                 summary["model_id"] = "mlforecast-global-lgbm"
             for row in global_result["evaluations"]:
                 row["evaluation_role"] = "global_panel_candidate"
+                row["model_id"] = "mlforecast-global-lgbm"
                 test_start = date.fromisoformat(row["test_start_timestamp"])
                 test_end = date.fromisoformat(row["test_end_timestamp"])
                 actuals = panel.filter(
