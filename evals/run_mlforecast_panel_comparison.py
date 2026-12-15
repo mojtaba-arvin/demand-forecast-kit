@@ -593,9 +593,7 @@ def run_comparison(
         timeout_seconds=3600.0,
     )
     global_result = (
-        global_measurement["result"]
-        if global_measurement["status"] == "success"
-        else None
+        global_measurement["result"] if global_measurement["status"] == "success" else None
     )
     isolated_resource_measurements.append(
         {
@@ -608,19 +606,13 @@ def run_comparison(
                 global_result["model_version"] if global_result is not None else None
             ),
             "dataset_fingerprint": (
-                global_result["dataset_fingerprint"]
-                if global_result is not None
-                else None
+                global_result["dataset_fingerprint"] if global_result is not None else None
             ),
             "fit_seconds": (
-                global_result["total_fit_seconds"]
-                if global_result is not None
-                else None
+                global_result["total_fit_seconds"] if global_result is not None else None
             ),
             "predict_seconds": (
-                global_result["total_predict_seconds"]
-                if global_result is not None
-                else None
+                global_result["total_predict_seconds"] if global_result is not None else None
             ),
             "fit_predict_seconds": global_measurement["elapsed_seconds"],
             "timing_granularity": "separate_fit_and_predict",
