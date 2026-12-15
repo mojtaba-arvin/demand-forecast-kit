@@ -135,3 +135,17 @@ def test_isolated_measurement_terminates_timed_out_candidate() -> None:
     assert measurement["termination_reason"] == "timeout"
     assert measurement["error_type"] == "TimeoutError"
     assert measurement["exit_code"] is not None
+
+
+
+def test_isolated_measurement_reports_unpicklable_results() -> None:
+    import os
+
+    from evals.isolated_measurement import run_isolated
+
+    measurement = run_isolated(open, args=(os.devnull, "r"), timeout_seconds=10.0)
+
+    assert measurement["status"] == "error"
+    assert measurement["termination_reason"] == "serialization_error"
+    assert "could not be serialized" in measurement["error"]
+    assert measurement["exit_code"] == 0
