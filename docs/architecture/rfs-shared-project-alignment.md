@@ -16,6 +16,20 @@ The product boundary is therefore:
 - Connect forecasts to lead-time, inventory, BOM, raw-material and capacity scenarios only through separately validated inputs.
 - Keep procurement/production decisions human-reviewed; the RFS does not authorize autonomous execution.
 
+### RFS #010 — Inventory Allocation & Inter-Warehouse Decision Intelligence
+
+RFS #010 is a direct adjacent capability for the inventory/network side of this repository. It describes demand-aware shortage/surplus detection and transfer recommendations across factories, central warehouses and regional warehouses. Its historical duplicate title under RFS #061 is explicitly cross-referenced to #010; do not treat it as a second independent idea or research stream.
+
+The target repository currently has lead-time replenishment policy evaluation and echelon-position calculation, but these are not a full inter-warehouse transfer optimizer. RFS #010 research supplies a concrete next-stage candidate stack:
+- **OR-Tools SimpleMinCostFlow (Apache-2.0):** first candidate for a transparent single-period, single-commodity transfer allocation baseline with node supply/demand, lane capacity and unit cost. It does not by itself model multi-period inventory, expiry, fixed dispatch cost, multi-commodity coupling or service penalties.
+- **Stockpyl (MIT):** use selectively for multi-echelon safety-stock and inventory-policy benchmarks. It is not a lane-specific transfer router or WMS execution system.
+- **Pyomo (BSD-3-Clause):** optional escalation if real requirements require richer multi-period/multi-commodity LP/MIP formulations. Pyomo is a modeler, not a solver; backend availability and license must be checked separately.
+- **OpenBoxes (EPL-1.0) and ERPNext (GPL-3.0):** operational transfer/stock-ledger references or integration targets, not the optimization layer. Review copyleft obligations before embedding or distributing modifications.
+- **ipveka/Optimizer:** do not adopt on current evidence; its README permits mock optimization results when solvers are unavailable and implementation/tests were not verified.
+- **Dimitres-Kisimov/supply-network-opt:** no code reuse; the inspected license grants read-only viewing permission and reserves other rights.
+
+**Adoption gate:** do not add a solver dependency merely because the RFS research found one. First define a canonical timestamped warehouse/SKU/lot inventory position, directed lane costs/times/capacities, source protection floors, destination shortage, shelf-life/handling, in-transit and partial-receipt semantics. Then compare a solver-backed transfer baseline with current manual/business-rule decisions on authorized first-party history. Synthetic scenarios can test feasibility and failure paths, not prove savings or service improvement.
+
 ### RFS #013 — Industrial Customer Demand Intelligence
 
 RFS #013 is adjacent, not interchangeable. Its primary target is customer-level next-order likelihood/timing/product-volume for industrial B2B customers, using pre-order inquiry, quote and negotiation signals. Its research identifies frePPLe as a manufacturing planning/APS analogue, StatsForecast for intermittent customer/product demand, and HierarchicalForecast for aggregate reconciliation. It explicitly warns that aggregate SKU forecasts do not predict a named customer's next order.
