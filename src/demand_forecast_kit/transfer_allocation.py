@@ -15,7 +15,7 @@ MAX_INT64 = (1 << 63) - 1
 
 @dataclass(frozen=True, slots=True)
 class WarehouseInventory:
-    """Timestamped inventory position for one warehouse/SKU/lot."""
+    """Timestamped inventory position for one warehouse/SKU/lot, including expiry."""
 
     warehouse_id: str
     sku_id: str
@@ -45,7 +45,7 @@ class WarehouseInventory:
 
 @dataclass(frozen=True, slots=True)
 class TransferLane:
-    """Directed, single-period transfer lane with explicit unit cost and capacity."""
+    """Stable-identified lane with explicit currency, capacity, transit, and shelf-life rules."""
 
     source_warehouse_id: str
     destination_warehouse_id: str
@@ -164,7 +164,7 @@ def _parse_timestamp(name: str, value: str) -> datetime:
 
 
 def _available_lot_units(row: WarehouseInventory, planning_start: datetime) -> int:
-    if row.expires_at is not None and _parse_timestamp("inventory expires_at", row.expires_at) < planning_start:
+    if row.expires_at is not None and _parse_timestamp("inventory expires_at", row.expires_at) <= planning_start:
         return 0
     return row.transferable_units
 
@@ -204,6 +204,16 @@ def _validate_lanes(lanes: tuple[TransferLane, ...]) -> str | None:
         currencies.add(lane.currency)
         if type(lane.min_remaining_shelf_life_days) is not int or lane.min_remaining_shelf_life_days < 0:
             raise ValueError("min_remaining_shelf_life_days must be a non-negative integer")
+        if type(lane.available) is not bool:
+            raise ValueError("lane available must be a boolean")
+        if type(lane.handling_class) is not str or not lane.handling_class.strip():
+            raise ValueError("lane handling_class must be non-blank")
+        if type(lane.unit_cost) is not int or lane.unit_cost < 0:
+            raise ValueError("lane unit_cost must be a non-negative integer cost unit")
+        if type(lane.capacity_units) is not int or lane.capacity_units < 0:
+            raise ValueError("lane capacity must be a non-negative integer")
+        if type(lane.transit_days) is not int or lane.transit_days < 0:
+            raise ValueError("lane transit_days must be a non-negative integer")
     if len(currencies) > 1:
         raise ValueError("all transfer lanes in one plan must use the same currency")
     return next(iter(currencies)) if currencies else None
@@ -343,8 +353,8 @@ def allocate_interwarehouse_transfers(
     the real network cannot satisfy all destinations.
 
     This is a recommendation only: no dispatch, receipt, lot substitution,
-    multi-period, expiry-during-transit, fixed dispatch cost, or service-level
-    optimization is performed.
+    multi-period optimization, fixed dispatch cost, or service-level optimization
+    beyond the priority-weighted unmet-demand penalty is performed.
     """
     if not inventory or not demands:
         raise ValueError("inventory and destination demands are required")
