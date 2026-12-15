@@ -6,9 +6,9 @@
 
 ## 1. Relevant RFS scope
 
-### RFS #008 — Demand Intelligence & Forecasting
+### RFS-008 — Demand Intelligence & Forecasting
 
-RFS #008 is the closest product-level match. It describes SKU/region short-horizon demand forecasting with uncertainty, change alerts and scenarios affecting raw-material needs and production capacity. It names Dena Food Industries Group as problem owner and Sasan Company as initial pilot partner, but the source record does not establish access to either organization's systems or data.
+RFS-008 is the closest product-level match. It describes SKU/region short-horizon demand forecasting with uncertainty, change alerts and scenarios affecting raw-material needs and production capacity. It names Dena Food Industries Group as problem owner and Sasan Company as initial pilot partner, but the source record does not establish access to either organization's systems or data.
 
 The product boundary is therefore:
 - Forecast observed demand at the SKU/location and product/region levels, with explicit uncertainty.
@@ -16,11 +16,11 @@ The product boundary is therefore:
 - Connect forecasts to lead-time, inventory, BOM, raw-material and capacity scenarios only through separately validated inputs.
 - Keep procurement/production decisions human-reviewed; the RFS does not authorize autonomous execution.
 
-### RFS #010 — Inventory Allocation & Inter-Warehouse Decision Intelligence
+### RFS-010 — Inventory Allocation & Inter-Warehouse Decision Intelligence
 
-RFS #010 is a direct adjacent capability for the inventory/network side of this repository. It describes demand-aware shortage/surplus detection and transfer recommendations across factories, central warehouses and regional warehouses. Its historical duplicate title under RFS #061 is explicitly cross-referenced to #010; do not treat it as a second independent idea or research stream.
+RFS-010 is a direct adjacent capability for the inventory/network side of this repository. It describes demand-aware shortage/surplus detection and transfer recommendations across factories, central warehouses and regional warehouses. Its historical duplicate title under RFS-061 is explicitly cross-referenced to #010; do not treat it as a second independent idea or research stream.
 
-The target repository currently has lead-time replenishment policy evaluation and echelon-position calculation, but these are not a full inter-warehouse transfer optimizer. RFS #010 research supplies a concrete next-stage candidate stack:
+The target repository currently has lead-time replenishment policy evaluation and echelon-position calculation, but these are not a full inter-warehouse transfer optimizer. RFS-010 research supplies a concrete next-stage candidate stack:
 - **OR-Tools SimpleMinCostFlow (Apache-2.0):** first candidate for a transparent single-period, single-commodity transfer allocation baseline with node supply/demand, lane capacity and unit cost. It does not by itself model multi-period inventory, expiry, fixed dispatch cost, multi-commodity coupling or service penalties.
 - **Stockpyl (MIT):** use selectively for multi-echelon safety-stock and inventory-policy benchmarks. It is not a lane-specific transfer router or WMS execution system.
 - **Pyomo (BSD-3-Clause):** optional escalation if real requirements require richer multi-period/multi-commodity LP/MIP formulations. Pyomo is a modeler, not a solver; backend availability and license must be checked separately.
@@ -30,9 +30,9 @@ The target repository currently has lead-time replenishment policy evaluation an
 
 **Adoption gate:** do not add a solver dependency merely because the RFS research found one. First define a canonical timestamped warehouse/SKU/lot inventory position, directed lane costs/times/capacities, source protection floors, destination shortage, shelf-life/handling, in-transit and partial-receipt semantics. Then compare a solver-backed transfer baseline with current manual/business-rule decisions on authorized first-party history. Synthetic scenarios can test feasibility and failure paths, not prove savings or service improvement.
 
-### RFS #013 — Industrial Customer Demand Intelligence
+### RFS-013 — Industrial Customer Demand Intelligence
 
-RFS #013 is adjacent, not interchangeable. Its primary target is customer-level next-order likelihood/timing/product-volume for industrial B2B customers, using pre-order inquiry, quote and negotiation signals. Its research identifies frePPLe as a manufacturing planning/APS analogue, StatsForecast for intermittent customer/product demand, and HierarchicalForecast for aggregate reconciliation. It explicitly warns that aggregate SKU forecasts do not predict a named customer's next order.
+RFS-013 is adjacent, not interchangeable. Its primary target is customer-level next-order likelihood/timing/product-volume for industrial B2B customers, using pre-order inquiry, quote and negotiation signals. Its research identifies frePPLe as a manufacturing planning/APS analogue, StatsForecast for intermittent customer/product demand, and HierarchicalForecast for aggregate reconciliation. It explicitly warns that aggregate SKU forecasts do not predict a named customer's next order.
 
 Reuse #013's event-time, sparse-demand and customer-level evaluation lessons only if this product adds an explicitly scoped B2B customer-order forecasting mode. Do not mix customer-intent labels into retail/SKU demand series.
 
@@ -80,7 +80,7 @@ Therefore preserve #120's full-chain evidence gate and #75's frozen independent-
 
 1. **MLForecast adapter evaluation:** compare it with the existing LightGBM and StatsForecast stack on identical leakage-safe rolling origins, series cohorts and forecast horizons. Record WAPE/MASE, signed bias, pinball loss/interval coverage where supported, runtime, cold-start behavior and feature availability. Add it only if it provides repeatable segment-level benefit and passes the existing adapter contract.
 2. **MinT differential tests:** use the same summing matrices, residual origins and path samples to compare the custom reconciler with HierarchicalForecast. Test coherence, non-negativity, quantile monotonicity, prequential leakage boundaries and numerical stability. Do not replace the custom implementation merely because a library exists.
-3. **Promotion causal boundary:** current price/promotion driver diagnostics are associative. The RFS #065 research (historical folder now cross-referenced to current #005) says incremental sales, cannibalization and pull-forward require randomized holdouts or defensible quasi-experimental designs with margin and stockout controls. Keep the existing output labelled association unless such a design is implemented and validated.
+3. **Promotion causal boundary:** current price/promotion driver diagnostics are associative. The RFS-065 research (historical folder now cross-referenced to current #005) says incremental sales, cannibalization and pull-forward require randomized holdouts or defensible quasi-experimental designs with margin and stockout controls. Keep the existing output labelled association unless such a design is implemented and validated.
 4. **Industrial customer forecast boundary:** if B2B next-order prediction is added, create a separate target and event contract for customer × product × time, with inquiries/quotes/orders and event-time cutoffs. Do not treat SKU aggregate demand, Croston point forecasts or APS schedules as calibrated probability that a named customer will order.
 
 ## 4. Shared-project decision
@@ -97,7 +97,23 @@ The internal shared-product register contains the following relevant projects. I
 
 **Shared-project conclusion:** use no new shared project today. The only existing relevant shared repository is Data-to-Decision Copilot, and its present public API is not a forecast/optimization replacement. The connector, optimization/simulation and experimentation projects are specifications, not available dependencies.
 
-## 5. Execution order
+## 5. Five-stage execution plan and workstream tracking
+
+The coordination record is [Issue #369](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/369). Its five stages are: (1) freeze the implementation/data/benchmark baseline; (2) complete four independent P1 evaluations; (3) define and prove the two P2 integration boundaries; (4) validate the P3 promotion-causality boundary; and (5) integrate only accepted outcomes through reviewed PRs and exact-head verification.
+
+| Stage | Workstream | Tracking |
+|---|---|---|
+| 2 / P1 | MLForecast vs LightGBM and StatsForecast | [#371](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/371) |
+| 2 / P1 | MinT vs HierarchicalForecast | [#372](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/372) |
+| 2 / P1 | OR-Tools inter-warehouse allocation | [#373](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/373) |
+| 2 / P1 | Stockpyl Safety Stock comparison | [#374](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/374) |
+| 3 / P2 | Data-to-Decision integration fit | [#375](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/375) |
+| 3 / P2 | ERP/WMS/MES connector contracts | [#376](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/376) |
+| 4 / P3 | Promotion causal evaluation | [#377](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/377) |
+
+Stage 1 and Stage 5 are coordination/verification stages in Issue #369 rather than duplicate implementation Issues. Each child Issue defines its own acceptance criteria and completion boundary.
+
+## 6. Execution order
 
 1. Preserve current evidence and acceptance gates (#31, #73, #75, #120).
 2. Complete the MLForecast-versus-current-stack evaluation before adding a new adapter.
@@ -105,14 +121,14 @@ The internal shared-product register contains the following relevant projects. I
 4. Keep dataset licensing, provenance, source independence, chronology and stockout semantics attached to every benchmark.
 5. Revisit Data-to-Decision or another shared project only after an exact public contract and conformance test prove the boundary fits.
 
-## 6. Source records
+## 7. Source records
 
-- RFS #008 — Demand Intelligence & Forecasting (internal research record)
-- RFS #008 dataset sourcing research (internal research record)
-- RFS #008 open-source codebase research (internal research record)
-- RFS #013 — Industrial Customer Demand Intelligence (internal research record)
-- RFS #013 dataset sourcing research (internal research record)
-- RFS #013 open-source codebase research (internal research record)
+- RFS-008 — Demand Intelligence & Forecasting (internal research record)
+- RFS-008 dataset sourcing research (internal research record)
+- RFS-008 open-source codebase research (internal research record)
+- RFS-013 — Industrial Customer Demand Intelligence (internal research record)
+- RFS-013 dataset sourcing research (internal research record)
+- RFS-013 open-source codebase research (internal research record)
 - Shared-product portfolio register (internal research record)
 - Data-to-Decision shared-project specification (internal research record)
 - [Optimization & Simulation shared-project specification](https://github.com/mojtaba-arvin/commands/blob/main/rfs/shared-products/optimization-simulation-engine/README.md)
