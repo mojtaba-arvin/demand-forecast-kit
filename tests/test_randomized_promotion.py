@@ -60,7 +60,7 @@ def test_noncompliance_is_reported_but_assignment_defines_itt() -> None:
             unit_id=f"unit-{index}",
             assigned_treatment=index < 4,
             outcome=15.0 + (4.0 if index < 4 else 0.0),
-            exposed=index not in {0, 5},
+            exposed=index in {1, 2, 3, 5},
         )
         for index in range(8)
     )
