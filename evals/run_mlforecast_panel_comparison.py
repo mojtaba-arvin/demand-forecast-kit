@@ -534,7 +534,9 @@ def run_comparison(
                         "status": measurement["status"],
                         "fit_predict_seconds": measurement["elapsed_seconds"],
                         "timing_granularity": "combined_adapter_predict",
+                        "baseline_rss_mb": measurement["baseline_rss_mb"],
                         "peak_rss_mb": measurement["peak_rss_mb"],
+                        "peak_rss_delta_mb": measurement["peak_rss_delta_mb"],
                         "exit_code": measurement["exit_code"],
                         "error_type": measurement["error_type"],
                         "error": measurement["error"],
@@ -564,7 +566,9 @@ def run_comparison(
                     "status": measurement["status"],
                     "fit_predict_seconds": measurement["elapsed_seconds"],
                     "timing_granularity": "combined_adapter_predict",
+                    "baseline_rss_mb": measurement["baseline_rss_mb"],
                     "peak_rss_mb": measurement["peak_rss_mb"],
+                    "peak_rss_delta_mb": measurement["peak_rss_delta_mb"],
                     "exit_code": measurement["exit_code"],
                     "error_type": None,
                     "error": None,
@@ -596,7 +600,9 @@ def run_comparison(
             "predict_seconds": global_measurement["result"]["total_predict_seconds"] if global_measurement["status"] == "success" else None,
             "fit_predict_seconds": global_measurement["elapsed_seconds"],
             "timing_granularity": "separate_fit_and_predict",
+            "baseline_rss_mb": global_measurement["baseline_rss_mb"],
             "peak_rss_mb": global_measurement["peak_rss_mb"],
+            "peak_rss_delta_mb": global_measurement["peak_rss_delta_mb"],
             "exit_code": global_measurement["exit_code"],
             "error_type": global_measurement["error_type"],
             "error": global_measurement["error"],
@@ -657,6 +663,10 @@ def run_comparison(
         ),
         "resource_measurement_protocol": {
             "process_start_method": "spawn",
+            "baseline_rss_measurement": (
+                "current resident pages from /proc/self/statm where available; "
+                "resource high-water mark is the portable fallback"
+            ),
             "timeout_seconds_per_candidate": 3600.0,
             "cpu_time_limit_seconds": None,
             "address_space_limit_bytes": None,
