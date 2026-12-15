@@ -7,16 +7,12 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from importlib import import_module
 from importlib.metadata import version
 from pathlib import Path
 from statistics import fmean
 from time import perf_counter
 from typing import Any
-
-try:
-    import resource
-except ImportError:  # pragma: no cover - unavailable on some platforms
-    resource = None
 
 import polars as pl
 
@@ -52,7 +48,9 @@ SEASON_LENGTH = 7
 
 
 def _process_peak_rss_mb() -> float | None:
-    if resource is None:
+    try:
+        resource = import_module("resource")
+    except ImportError:  # pragma: no cover - unavailable on some platforms
         return None
     peak = float(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
     return peak / (1024.0 * 1024.0 if sys.platform == "darwin" else 1024.0)
