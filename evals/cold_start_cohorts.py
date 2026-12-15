@@ -106,11 +106,7 @@ def build_cold_start_panel(
             key=lambda value: hashlib.sha256(value.encode("utf-8")).hexdigest(),
         )[:max_series_per_cohort]
 
-    selected_ids = [
-        series_id
-        for cohort in COHORTS
-        for series_id in selected_by_cohort[cohort]
-    ]
+    selected_ids = [series_id for cohort in COHORTS for series_id in selected_by_cohort[cohort]]
     if len(selected_ids) < 2:
         raise ValueError("at least two eligible series are required for panel evaluation")
 
@@ -132,24 +128,16 @@ def build_cold_start_panel(
     if any(calendar != calendars[0] for calendar in calendars[1:]):
         raise ValueError("selected cold-start series must share one complete daily calendar")
 
-    cohort_counts = {
-        cohort: len(selected_by_cohort[cohort]) for cohort in COHORTS
-    }
+    cohort_counts = {cohort: len(selected_by_cohort[cohort]) for cohort in COHORTS}
     selected_series_count = sum(cohort_counts.values())
     eligibility_summary = {
         "total_series_count": total_series_count,
         "complete_calendar_series_count": complete_calendar.height,
         "eligible_series_count": eligible.height,
-        "excluded_incomplete_calendar_count": (
-            total_series_count - complete_calendar.height
-        ),
-        "excluded_insufficient_history_count": (
-            complete_calendar.height - eligible.height
-        ),
+        "excluded_incomplete_calendar_count": (total_series_count - complete_calendar.height),
+        "excluded_insufficient_history_count": (complete_calendar.height - eligible.height),
         "selected_series_count": selected_series_count,
-        "unselected_due_to_cohort_cap_count": (
-            eligible.height - selected_series_count
-        ),
+        "unselected_due_to_cohort_cap_count": (eligible.height - selected_series_count),
         "required_observations": history_days + horizon_days,
     }
     return panel, cohort_counts, eligibility_summary
