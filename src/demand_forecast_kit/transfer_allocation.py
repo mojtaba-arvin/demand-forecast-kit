@@ -503,7 +503,7 @@ def allocate_interwarehouse_transfers(
         )
         and any(
             demand.warehouse_id == lane.destination_warehouse_id
-            and demand.handling_class == lane.handling_class
+            and _lane_accepts_handling_class(lane, demand.handling_class)
             for demand in demands
         )
     )
@@ -793,7 +793,7 @@ def allocate_greedy_interwarehouse_transfers(
         )
         and any(
             demand.warehouse_id == lane.destination_warehouse_id
-            and demand.handling_class == lane.handling_class
+            and _lane_accepts_handling_class(lane, demand.handling_class)
             for demand in demands
         )
     ]
