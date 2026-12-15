@@ -163,3 +163,8 @@ Stage 1 and Stage 5 are coordination/verification stages in Issue #369 rather th
 ### MinT differential follow-up
 
 The initial synthetic comparison establishes coherence and separates estimator/constraint semantics, but its former `delta_from_local_mae` field was not an accuracy metric. The runner now labels this quantity `mean_absolute_difference_from_local` and adds a known-truth coherent synthetic forecast target so local and reference reconciled MAE can be reported separately from output distance. It also reports process-wide cumulative peak RSS with an explicit warning that memory is not isolated by implementation. Unit tests cover short residual rejection and regularized constant/singular residual covariance. These remain synthetic numerical diagnostics; production MinT is unchanged and no real-world forecast-quality claim is implied.
+
+
+### MinT sparse hierarchy and scale follow-up
+
+The differential harness now includes four deterministic shapes: a three-node tree, the existing grouped SKU/location DAG, a sparse 2×2 warehouse/product DAG, and a 4×8 warehouse/product DAG (45 nodes, 32 bottom series). Each method is checked against the declared coherence tolerance; constrained methods are also checked for nonnegative outputs. The report classifies violations above tolerance as genuine defects, non-zero residuals within tolerance as numerical tolerance, and estimator/constraint mismatches as expected semantic differences. Fixed-seed tests verify repeatability. Runtime is recorded per implementation and process-wide cumulative peak RSS per scenario; memory remains explicitly non-isolated by implementation, so no resource winner is claimed.
