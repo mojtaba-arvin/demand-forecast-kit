@@ -1,0 +1,548 @@
+# SPDX-FileCopyrightText: 2026 Mojtaba Arvin
+# SPDX-License-Identifier: MIT
+"""Single-period, single-commodity inter-warehouse transfer allocation."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from importlib import import_module
+from typing import Any, cast
+
+
+@dataclass(frozen=True, slots=True)
+class WarehouseInventory:
+    """Timestamped inventory position for one warehouse/SKU/lot."""
+
+    warehouse_id: str
+    sku_id: str
+    lot_id: str
+    as_of: str
+    available_units: int
+    reserved_units: int = 0
+    damaged_units: int = 0
+    expired_units: int = 0
+    in_transit_units: int = 0
+    protection_floor_units: int = 0
+    handling_class: str = "ambient"
+
+    @property
+    def transferable_units(self) -> int:
+        """Available, unreserved units above the source protection floor."""
+        return max(
+            0,
+            self.available_units
+            - self.reserved_units
+            - self.damaged_units
+            - self.expired_units
+            - self.protection_floor_units,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class TransferLane:
+    """Directed, single-period transfer lane with explicit unit cost and capacity."""
+
+    source_warehouse_id: str
+    destination_warehouse_id: str
+    unit_cost: int
+    capacity_units: int
+    transit_days: int
+    available: bool = True
+    handling_class: str = "ambient"
+
+
+@dataclass(frozen=True, slots=True)
+class WarehouseDemand:
+    """Destination requirement for one SKU and planning period."""
+
+    warehouse_id: str
+    sku_id: str
+    required_units: int
+    priority: int = 0
+    handling_class: str = "ambient"
+
+
+@dataclass(frozen=True, slots=True)
+class TransferAllocation:
+    source_warehouse_id: str
+    destination_warehouse_id: str
+    sku_id: str
+    lot_id: str
+    units: int
+    unit_cost: int
+    transit_days: int
+    total_cost: int
+
+
+@dataclass(frozen=True, slots=True)
+class TransferPlan:
+    """Auditable recommendation; it never executes a warehouse movement."""
+
+    status: str
+    planning_timestamp: str
+    sku_id: str
+    allocations: tuple[TransferAllocation, ...]
+    unmet_by_warehouse: dict[str, int]
+    unused_surplus_by_warehouse: dict[str, int]
+    total_transferred_units: int
+    total_unmet_units: int
+    total_cost: int
+    solver: str
+    diagnostics: tuple[str, ...]
+
+
+def _validate_inventory(rows: tuple[WarehouseInventory, ...], sku_id: str) -> None:
+    seen: set[tuple[str, str]] = set()
+    for row in rows:
+        if (
+            not row.warehouse_id.strip()
+            or not row.lot_id.strip()
+            or not row.as_of.strip()
+            or not row.handling_class.strip()
+        ):
+            raise ValueError("inventory warehouse_id, lot_id, and as_of must be non-blank")
+        if row.sku_id != sku_id:
+            raise ValueError("one planning run may contain exactly one SKU")
+        key = (row.warehouse_id, row.lot_id)
+        if key in seen:
+            raise ValueError(f"duplicate warehouse/lot inventory row: {key!r}")
+        seen.add(key)
+        quantities = (
+            row.available_units,
+            row.reserved_units,
+            row.damaged_units,
+            row.expired_units,
+            row.in_transit_units,
+            row.protection_floor_units,
+        )
+        if any(type(value) is not int or value < 0 for value in quantities):
+            raise ValueError("inventory quantities must be non-negative integers")
+        if row.reserved_units + row.damaged_units + row.expired_units > row.available_units:
+            raise ValueError(f"inventory status quantities exceed available units for {key!r}")
+
+
+def allocate_interwarehouse_transfers(
+    inventory: tuple[WarehouseInventory, ...],
+    lanes: tuple[TransferLane, ...],
+    demands: tuple[WarehouseDemand, ...],
+    *,
+    planning_timestamp: str,
+    unmet_penalty_cost: int | None = None,
+) -> TransferPlan:
+    """Solve a one-period, one-SKU min-cost transfer problem.
+
+    Inventory available for dispatch excludes reserved, damaged, expired and
+    protected units. In-transit stock is reported in the source contract but
+    is deliberately not treated as available supply. A high-cost dummy source
+    represents unmet demand, allowing a feasible diagnostic plan even when
+    the real network cannot satisfy all destinations.
+
+    This is a recommendation only: no dispatch, receipt, lot substitution,
+    multi-period, expiry-during-transit, fixed dispatch cost, or service-level
+    optimization is performed.
+    """
+    if not inventory or not demands:
+        raise ValueError("inventory and destination demands are required")
+    if not planning_timestamp.strip():
+        raise ValueError("planning_timestamp must be non-blank")
+    sku_ids = {row.sku_id for row in inventory} | {row.sku_id for row in demands}
+    if len(sku_ids) != 1:
+        raise ValueError("one planning run may contain exactly one SKU")
+    sku_id = next(iter(sku_ids))
+    inventory_timestamps = {row.as_of for row in inventory}
+    if inventory_timestamps != {planning_timestamp}:
+        raise ValueError("all inventory rows must match the planning timestamp")
+    inventory = tuple(sorted(inventory, key=lambda row: (row.warehouse_id, row.lot_id)))
+    lanes = tuple(
+        sorted(
+            lanes,
+            key=lambda row: (row.source_warehouse_id, row.destination_warehouse_id, row.unit_cost),
+        )
+    )
+    demands = tuple(sorted(demands, key=lambda row: row.warehouse_id))
+    _validate_inventory(inventory, sku_id)
+
+    positions: dict[str, int] = {}
+    for row in inventory:
+        positions[row.warehouse_id] = positions.get(row.warehouse_id, 0) + row.transferable_units
+    demand_by_warehouse: dict[str, int] = {}
+    for row in demands:
+        if (
+            not row.warehouse_id.strip()
+            or type(row.required_units) is not int
+            or row.required_units < 0
+        ):
+            raise ValueError("destination warehouse and demand units must be valid")
+        if type(row.priority) is not int or row.priority < 0:
+            raise ValueError("demand priority must be a non-negative integer")
+        if row.warehouse_id in demand_by_warehouse:
+            raise ValueError(f"duplicate destination demand: {row.warehouse_id}")
+        demand_by_warehouse[row.warehouse_id] = row.required_units
+
+    for lane in lanes:
+        if (
+            lane.source_warehouse_id not in positions
+            or lane.destination_warehouse_id not in demand_by_warehouse
+        ):
+            raise ValueError(
+                "each lane must connect a known inventory source to a demanded destination"
+            )
+        if lane.source_warehouse_id == lane.destination_warehouse_id:
+            raise ValueError("self-transfer lanes are not allowed")
+        if type(lane.unit_cost) is not int or lane.unit_cost < 0:
+            raise ValueError("lane unit_cost must be a non-negative integer cost unit")
+        if type(lane.capacity_units) is not int or lane.capacity_units < 0:
+            raise ValueError("lane capacity must be a non-negative integer")
+        if type(lane.transit_days) is not int or lane.transit_days < 0:
+            raise ValueError("lane transit_days must be a non-negative integer")
+        if not lane.handling_class.strip():
+            raise ValueError("lane handling_class must be non-blank")
+
+    for demand in demands:
+        if not demand.handling_class.strip():
+            raise ValueError("demand handling_class must be non-blank")
+
+    eligible_lanes = tuple(
+        lane
+        for lane in lanes
+        if lane.available
+        and lane.capacity_units > 0
+        and any(
+            row.warehouse_id == lane.source_warehouse_id
+            and row.transferable_units > 0
+            and row.handling_class == lane.handling_class
+            for row in inventory
+        )
+        and any(
+            demand.warehouse_id == lane.destination_warehouse_id
+            and demand.handling_class == lane.handling_class
+            for demand in demands
+        )
+    )
+    total_supply = sum(positions.values())
+    total_demand = sum(demand_by_warehouse.values())
+    maximum_lane_cost = max((lane.unit_cost for lane in eligible_lanes), default=0)
+    maximum_total_lane_cost = maximum_lane_cost * total_demand
+    penalty = unmet_penalty_cost if unmet_penalty_cost is not None else maximum_total_lane_cost + 1
+    if type(penalty) is not int or penalty <= maximum_total_lane_cost:
+        raise ValueError("unmet_penalty_cost must exceed the maximum possible aggregate lane cost")
+
+    try:
+        min_cost_flow = cast(
+            Any, import_module("ortools.graph.python.min_cost_flow")
+        )
+    except ImportError as exc:
+        raise RuntimeError(
+            'Install the optional "allocation-research" extra to run OR-Tools.'
+        ) from exc
+
+    source_nodes = {warehouse: index for index, warehouse in enumerate(sorted(positions))}
+    demand_offset = len(source_nodes)
+    demand_nodes = {
+        warehouse: demand_offset + index
+        for index, warehouse in enumerate(sorted(demand_by_warehouse))
+    }
+    dummy_source = demand_offset + len(demand_nodes)
+    sink = dummy_source + 1
+    solver = min_cost_flow.SimpleMinCostFlow()
+    arc_meta: list[tuple[str, Any]] = []
+
+    for lane in eligible_lanes:
+        lot_rows = tuple(
+            row
+            for row in inventory
+            if row.warehouse_id == lane.source_warehouse_id
+            and row.transferable_units > 0
+            and row.handling_class == lane.handling_class
+        )
+        capacity = min(lane.capacity_units, sum(row.transferable_units for row in lot_rows))
+        if capacity <= 0:
+            continue
+        arc = solver.add_arc_with_capacity_and_unit_cost(
+            source_nodes[lane.source_warehouse_id],
+            demand_nodes[lane.destination_warehouse_id],
+            capacity,
+            lane.unit_cost,
+        )
+        arc_meta.append(("lane", (lane, lot_rows, arc)))
+
+    for warehouse, supply in sorted(positions.items()):
+        if supply:
+            arc = solver.add_arc_with_capacity_and_unit_cost(
+                source_nodes[warehouse], sink, supply, 0
+            )
+            arc_meta.append(("unused", (warehouse, arc)))
+
+    solver.add_arc_with_capacity_and_unit_cost(dummy_source, sink, total_demand, 0)
+
+    for warehouse, required in sorted(demand_by_warehouse.items()):
+        if required:
+            demand_priority = next(row.priority for row in demands if row.warehouse_id == warehouse)
+            destination_penalty = penalty * (demand_priority + 1)
+            arc = solver.add_arc_with_capacity_and_unit_cost(
+                dummy_source, demand_nodes[warehouse], required, destination_penalty
+            )
+            arc_meta.append(("unmet", (warehouse, arc, destination_penalty)))
+
+    for warehouse, node in source_nodes.items():
+        solver.set_node_supply(node, positions[warehouse])
+    for warehouse, node in demand_nodes.items():
+        solver.set_node_supply(node, -demand_by_warehouse[warehouse])
+    solver.set_node_supply(dummy_source, total_demand)
+    solver.set_node_supply(sink, -total_supply)
+
+    status = solver.solve()
+    if status != solver.OPTIMAL:
+        return TransferPlan(
+            status="solver_failure",
+            planning_timestamp=planning_timestamp,
+            sku_id=sku_id,
+            allocations=(),
+            unmet_by_warehouse=dict(demand_by_warehouse),
+            unused_surplus_by_warehouse=dict(positions),
+            total_transferred_units=0,
+            total_unmet_units=total_demand,
+            total_cost=0,
+            solver="OR-Tools SimpleMinCostFlow",
+            diagnostics=(f"solver returned non-optimal status {status}",),
+        )
+
+    allocations: list[TransferAllocation] = []
+    remaining_lot_units = {
+        (row.warehouse_id, row.lot_id): row.transferable_units for row in inventory
+    }
+    penalty_by_warehouse = {
+        metadata[0]: metadata[2] for kind, metadata in arc_meta if kind == "unmet"
+    }
+    unmet: dict[str, int] = {}
+    unused: dict[str, int] = {}
+    for kind, metadata in arc_meta:
+        if kind == "lane":
+            lane, lot_rows, arc = metadata
+            units = solver.flow(arc)
+            remaining = units
+            for lot in lot_rows:
+                lot_key = (lot.warehouse_id, lot.lot_id)
+                moved = min(remaining, remaining_lot_units[lot_key])
+                if moved:
+                    remaining_lot_units[lot_key] -= moved
+                    allocations.append(
+                        TransferAllocation(
+                            source_warehouse_id=lane.source_warehouse_id,
+                            destination_warehouse_id=lane.destination_warehouse_id,
+                            sku_id=sku_id,
+                            lot_id=lot.lot_id,
+                            units=moved,
+                            unit_cost=lane.unit_cost,
+                            transit_days=lane.transit_days,
+                            total_cost=moved * lane.unit_cost,
+                        )
+                    )
+                    remaining -= moved
+                if remaining == 0:
+                    break
+            if remaining:
+                raise RuntimeError("solver flow could not be assigned to source lots")
+        elif kind == "unmet":
+            warehouse, arc, _destination_penalty = metadata
+            if solver.flow(arc):
+                unmet[warehouse] = solver.flow(arc)
+        else:
+            warehouse, arc = metadata
+            if solver.flow(arc):
+                unused[warehouse] = solver.flow(arc)
+
+    allocations.sort(
+        key=lambda row: (row.source_warehouse_id, row.destination_warehouse_id, row.lot_id)
+    )
+    total_unmet = sum(unmet.values())
+    total_transferred = sum(row.units for row in allocations)
+    diagnostics = []
+    if total_unmet:
+        diagnostics.append(
+            "network capacity or protected source supply is insufficient for all demand"
+        )
+    if not eligible_lanes and total_demand:
+        diagnostics.append(
+            "no eligible available lane connects transferable stock to destination demand"
+        )
+    return TransferPlan(
+        status="optimal_with_unmet_demand" if total_unmet else "optimal",
+        planning_timestamp=planning_timestamp,
+        sku_id=sku_id,
+        allocations=tuple(allocations),
+        unmet_by_warehouse=unmet,
+        unused_surplus_by_warehouse=unused,
+        total_transferred_units=total_transferred,
+        total_unmet_units=total_unmet,
+        total_cost=sum(row.total_cost for row in allocations)
+        + sum(units * penalty_by_warehouse[warehouse] for warehouse, units in unmet.items()),
+        solver="OR-Tools SimpleMinCostFlow",
+        diagnostics=tuple(diagnostics),
+    )
+
+
+def allocate_greedy_interwarehouse_transfers(
+    inventory: tuple[WarehouseInventory, ...],
+    lanes: tuple[TransferLane, ...],
+    demands: tuple[WarehouseDemand, ...],
+    *,
+    planning_timestamp: str,
+    unmet_penalty_cost: int | None = None,
+) -> TransferPlan:
+    """Return a deterministic priority-first, cheapest-lane greedy baseline.
+
+    This heuristic is intentionally transparent and not globally optimal.
+    It is used only as a comparison baseline for the min-cost-flow evaluation.
+    """
+    if not inventory or not demands:
+        raise ValueError("inventory and destination demands are required")
+    if not planning_timestamp.strip():
+        raise ValueError("planning_timestamp must be non-blank")
+    sku_ids = {row.sku_id for row in inventory} | {row.sku_id for row in demands}
+    if len(sku_ids) != 1:
+        raise ValueError("one planning run may contain exactly one SKU")
+    sku_id = next(iter(sku_ids))
+    if {row.as_of for row in inventory} != {planning_timestamp}:
+        raise ValueError("all inventory rows must match the planning timestamp")
+    _validate_inventory(inventory, sku_id)
+
+    demand_by_warehouse: dict[str, int] = {}
+    for demand in demands:
+        if (
+            not demand.warehouse_id.strip()
+            or type(demand.required_units) is not int
+            or demand.required_units < 0
+            or type(demand.priority) is not int
+            or demand.priority < 0
+            or not demand.handling_class.strip()
+        ):
+            raise ValueError("destination demand fields are invalid")
+        if demand.warehouse_id in demand_by_warehouse:
+            raise ValueError(f"duplicate destination demand: {demand.warehouse_id}")
+        demand_by_warehouse[demand.warehouse_id] = demand.required_units
+
+    positions: dict[str, int] = {}
+    remaining_by_lot: dict[tuple[str, str], int] = {}
+    for row in inventory:
+        positions[row.warehouse_id] = positions.get(row.warehouse_id, 0) + row.transferable_units
+        remaining_by_lot[(row.warehouse_id, row.lot_id)] = row.transferable_units
+
+    for lane in lanes:
+        if (
+            lane.source_warehouse_id not in positions
+            or lane.destination_warehouse_id not in demand_by_warehouse
+            or lane.source_warehouse_id == lane.destination_warehouse_id
+            or type(lane.unit_cost) is not int
+            or lane.unit_cost < 0
+            or type(lane.capacity_units) is not int
+            or lane.capacity_units < 0
+            or type(lane.transit_days) is not int
+            or lane.transit_days < 0
+            or not lane.handling_class.strip()
+        ):
+            raise ValueError("transfer lane fields are invalid")
+
+    ordered_lanes = tuple(
+        sorted(
+            enumerate(lanes),
+            key=lambda item: (
+                item[1].unit_cost,
+                item[1].transit_days,
+                item[1].source_warehouse_id,
+                item[1].destination_warehouse_id,
+                item[0],
+            ),
+        )
+    )
+    lane_remaining = {
+        index: lane.capacity_units if lane.available else 0 for index, lane in ordered_lanes
+    }
+    eligible_costs = [
+        lane.unit_cost for _, lane in ordered_lanes if lane.available and lane.capacity_units > 0
+    ]
+    total_demand = sum(demand_by_warehouse.values())
+    maximum_total_lane_cost = max(eligible_costs, default=0) * total_demand
+    penalty = unmet_penalty_cost if unmet_penalty_cost is not None else maximum_total_lane_cost + 1
+    if type(penalty) is not int or penalty <= maximum_total_lane_cost:
+        raise ValueError("unmet_penalty_cost must exceed the maximum possible aggregate lane cost")
+
+    allocations: list[TransferAllocation] = []
+    unmet: dict[str, int] = {}
+    penalty_by_warehouse: dict[str, int] = {}
+    for demand in sorted(demands, key=lambda row: (-row.priority, row.warehouse_id)):
+        remaining = demand.required_units
+        for lane_index, lane in ordered_lanes:
+            if (
+                remaining == 0
+                or lane.destination_warehouse_id != demand.warehouse_id
+                or not lane.available
+                or lane_remaining[lane_index] == 0
+                or lane.handling_class != demand.handling_class
+            ):
+                continue
+            lots = sorted(
+                (
+                    row
+                    for row in inventory
+                    if row.warehouse_id == lane.source_warehouse_id
+                    and row.handling_class == lane.handling_class
+                    and remaining_by_lot[(row.warehouse_id, row.lot_id)] > 0
+                ),
+                key=lambda row: row.lot_id,
+            )
+            for lot in lots:
+                moved = min(
+                    remaining,
+                    lane_remaining[lane_index],
+                    remaining_by_lot[(lot.warehouse_id, lot.lot_id)],
+                )
+                if moved <= 0:
+                    continue
+                allocations.append(
+                    TransferAllocation(
+                        source_warehouse_id=lane.source_warehouse_id,
+                        destination_warehouse_id=lane.destination_warehouse_id,
+                        sku_id=sku_id,
+                        lot_id=lot.lot_id,
+                        units=moved,
+                        unit_cost=lane.unit_cost,
+                        transit_days=lane.transit_days,
+                        total_cost=moved * lane.unit_cost,
+                    )
+                )
+                remaining -= moved
+                lane_remaining[lane_index] -= moved
+                remaining_by_lot[(lot.warehouse_id, lot.lot_id)] -= moved
+                if remaining == 0 or lane_remaining[lane_index] == 0:
+                    break
+        if remaining:
+            unmet[demand.warehouse_id] = remaining
+            penalty_by_warehouse[demand.warehouse_id] = penalty * (demand.priority + 1)
+
+    unused: dict[str, int] = {}
+    for row in inventory:
+        remaining = remaining_by_lot[(row.warehouse_id, row.lot_id)]
+        if remaining:
+            unused[row.warehouse_id] = unused.get(row.warehouse_id, 0) + remaining
+
+    allocations.sort(
+        key=lambda row: (row.source_warehouse_id, row.destination_warehouse_id, row.lot_id)
+    )
+    total_unmet = sum(unmet.values())
+    total_transferred = sum(row.units for row in allocations)
+    diagnostics = ("greedy baseline left demand unmet",) if total_unmet else ()
+    return TransferPlan(
+        status="greedy_with_unmet_demand" if total_unmet else "greedy_complete",
+        planning_timestamp=planning_timestamp,
+        sku_id=sku_id,
+        allocations=tuple(allocations),
+        unmet_by_warehouse=unmet,
+        unused_surplus_by_warehouse=unused,
+        total_transferred_units=total_transferred,
+        total_unmet_units=total_unmet,
+        total_cost=sum(row.total_cost for row in allocations)
+        + sum(units * penalty_by_warehouse[warehouse] for warehouse, units in unmet.items()),
+        solver="deterministic priority-first cheapest-lane greedy",
+        diagnostics=diagnostics,
+    )
