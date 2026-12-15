@@ -14,9 +14,9 @@ from demand_forecast_kit.randomized_promotion import (
 def design(*, randomized: bool = True) -> RandomizedPromotionDesign:
     return RandomizedPromotionDesign(
         experiment_id="promo-holdout-001",
-        assignment_method="randomized",
+        assignment_method="complete_randomization",
         randomized=randomized,
-        randomization_seed=42,
+        assignment_seed=42,
         treatment_probability=0.5,
         outcome_name="net_units",
         outcome_unit="units",
@@ -46,6 +46,12 @@ def test_randomized_estimator_recovers_known_itt_effect_with_uncertainty() -> No
     )
 
     assert result.estimand == "intention-to-treat"
+    assert result.assignment_method == "complete_randomization"
+    assert result.assignment_seed == 42
+    assert result.analysis_seed == 0
+    assert result.treatment_probability == 0.5
+    assert result.outcome_name == "net_units"
+    assert result.analysis_unit == "store-sku"
     assert result.treatment_units == 100
     assert result.control_units == 100
     assert result.absolute_effect == pytest.approx(5.0, abs=0.35)
@@ -85,7 +91,7 @@ def test_associational_or_nonrandom_design_cannot_return_a_causal_estimate() -> 
         for index in range(6)
     )
 
-    with pytest.raises(ValueError, match="randomized assignment"):
+    with pytest.raises(ValueError, match="complete_randomization"):
         estimate_randomized_promotion_effect(units, design(randomized=False))
 
 
@@ -100,3 +106,54 @@ def test_duplicate_units_and_incomplete_arms_are_rejected() -> None:
     incomplete = (PromotionExperimentUnit("only", True, 10.0, True),)
     with pytest.raises(ValueError, match="at least two"):
         estimate_randomized_promotion_effect(incomplete, design())
+
+
+def test_randomization_inference_rejects_non_complete_assignment_methods() -> None:
+    units = tuple(
+        PromotionExperimentUnit(
+            unit_id=f"unit-{index}",
+            assigned_treatment=index < 4,
+            outcome=float(index),
+            exposed=index < 4,
+        )
+        for index in range(8)
+    )
+    bernoulli_design = RandomizedPromotionDesign(
+        experiment_id="promo-bernoulli-001",
+        assignment_method="bernoulli_randomization",
+        randomized=True,
+        assignment_seed=42,
+        treatment_probability=0.5,
+        outcome_name="net_revenue",
+        outcome_unit="EUR",
+        outcome_window_start="2026-01-01",
+        outcome_window_end="2026-01-14",
+        analysis_unit="store",
+    )
+
+    with pytest.raises(ValueError, match="complete_randomization"):
+        estimate_randomized_promotion_effect(units, bernoulli_design)
+
+
+def test_signed_outcomes_are_supported_and_relative_lift_requires_positive_control() -> None:
+    units = tuple(
+        PromotionExperimentUnit(
+            unit_id=f"unit-{index}",
+            assigned_treatment=index < 4,
+            outcome=-5.0 if index < 4 else -10.0,
+            exposed=index < 4,
+        )
+        for index in range(8)
+    )
+
+    result = estimate_randomized_promotion_effect(
+        units,
+        design(),
+        bootstrap_samples=100,
+        permutation_samples=100,
+        analysis_seed=7,
+    )
+
+    assert result.absolute_effect == pytest.approx(5.0)
+    assert result.relative_lift is None
+    assert result.analysis_seed == 7
