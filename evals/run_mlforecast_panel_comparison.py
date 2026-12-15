@@ -7,6 +7,8 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections import defaultdict
+from dataclasses import asdict
 from importlib import import_module
 from importlib.metadata import version
 from pathlib import Path
@@ -23,6 +25,7 @@ from demand_forecast_kit.backtesting import (
     rolling_origin_splits,
     run_backtest,
 )
+from demand_forecast_kit.comparison import compare_paired_series_metrics
 from demand_forecast_kit.metrics import mean_absolute_scaled_error
 from demand_forecast_kit.models.lightgbm import LightGBMAdapter
 from demand_forecast_kit.models.seasonal_naive import SeasonalNaiveAdapter
@@ -314,7 +317,7 @@ def _run_global_mlforecast(
         ),
         "features": {
             "lags": [1, 7, 14, 28],
-            "date_features": ["dayofweek"],
+            "date_features": ["weekday"],
             "future_covariates": [],
         },
         "fold_count": len(splits),
@@ -324,6 +327,88 @@ def _run_global_mlforecast(
         "summaries_by_cohort": summaries,
         "evaluations": evaluations,
     }
+
+
+def _series_metric_means(
+    evaluations: list[dict[str, Any]],
+    *,
+    cohort: str,
+    metric: str,
+) -> dict[str, float]:
+    grouped: dict[str, list[float]] = defaultdict(list)
+    for row in evaluations:
+        if row["cohort"] != cohort:
+            continue
+        value = row.get("signed_bias") if metric == "absolute_signed_bias" else row.get(metric)
+        if value is not None:
+            normalized = float(value)
+            if metric == "absolute_signed_bias":
+                grouped[row["series_id"]].append(normalized)
+            else:
+                grouped[row["series_id"]].append(normalized)
+    if metric == "absolute_signed_bias":
+        return {series_id: abs(fmean(values)) for series_id, values in grouped.items() if values}
+    return {series_id: fmean(values) for series_id, values in grouped.items() if values}
+
+
+def _build_paired_comparisons(
+    global_evaluations: list[dict[str, Any]],
+    baseline_evaluations: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Compare global forecasts with per-series baselines at the SKU cluster level."""
+    comparisons: list[dict[str, Any]] = []
+    metrics = ("mase", "wape", "absolute_signed_bias")
+    cohorts = sorted({row["cohort"] for row in global_evaluations})
+    baseline_models = sorted({row["model_id"] for row in baseline_evaluations})
+    for cohort in cohorts:
+        candidate_by_metric = {
+            metric: _series_metric_means(global_evaluations, cohort=cohort, metric=metric)
+            for metric in metrics
+        }
+        for baseline_model in baseline_models:
+            baseline_rows = [
+                row
+                for row in baseline_evaluations
+                if row["cohort"] == cohort and row["model_id"] == baseline_model
+            ]
+            if not baseline_rows:
+                continue
+            for metric in metrics:
+                baseline_values = _series_metric_means(baseline_rows, cohort=cohort, metric=metric)
+                candidate_values = candidate_by_metric[metric]
+                common_series = sorted(set(baseline_values) & set(candidate_values))
+                if len(common_series) < 2:
+                    comparisons.append(
+                        {
+                            "cohort": cohort,
+                            "baseline_model": baseline_model,
+                            "metric": metric,
+                            "status": "insufficient_paired_series",
+                            "paired_series_count": len(common_series),
+                        }
+                    )
+                    continue
+                comparison = compare_paired_series_metrics(
+                    {key: baseline_values[key] for key in common_series},
+                    {key: candidate_values[key] for key in common_series},
+                    baseline_name=baseline_model,
+                    candidate_name="mlforecast-global-lgbm",
+                    bootstrap_samples=2000,
+                    permutation_samples=5000,
+                    seed=42,
+                )
+                comparisons.append(
+                    {
+                        "cohort": cohort,
+                        "baseline_model": baseline_model,
+                        "metric": metric,
+                        "status": "evaluated",
+                        "paired_series_ids": common_series,
+                        "paired_series_count": len(common_series),
+                        **asdict(comparison),
+                    }
+                )
+    return comparisons
 
 
 def run_comparison(
@@ -438,6 +523,9 @@ def run_comparison(
         "global_model": global_result,
         "per_series_baselines": baseline_summaries,
         "per_series_baseline_evaluations": baseline_evaluations,
+        "paired_comparisons": _build_paired_comparisons(
+            global_result["evaluations"], baseline_evaluations
+        ),
         "baseline_dataset_fingerprints_by_cohort": baseline_fingerprints,
         "baseline_failures": baseline_failures,
         "process_peak_rss_mb": _process_peak_rss_mb(),
