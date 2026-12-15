@@ -116,12 +116,8 @@ def _add_metric_denominators(
                 ),
                 "mase_scale_defined_count": len(mase_scale_values),
                 "mase_scale_undefined_count": len(rows) - len(mase_scale_values),
-                "mase_scale_mean": (
-                    fmean(mase_scale_values) if mase_scale_values else None
-                ),
-                "mase_scale_median": (
-                    median(mase_scale_values) if mase_scale_values else None
-                ),
+                "mase_scale_mean": (fmean(mase_scale_values) if mase_scale_values else None),
+                "mase_scale_median": (median(mase_scale_values) if mase_scale_values else None),
                 "mase_scale_min": min(mase_scale_values) if mase_scale_values else None,
                 "mase_scale_max": max(mase_scale_values) if mase_scale_values else None,
             }
