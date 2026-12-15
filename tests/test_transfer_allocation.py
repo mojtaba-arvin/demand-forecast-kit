@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from demand_forecast_kit.transfer_allocation import (
+    InboundShipment,
     TransferLane,
     WarehouseDemand,
     WarehouseInventory,
@@ -450,4 +451,157 @@ def test_greedy_baseline_validates_demands_and_lanes() -> None:
             (TransferLane("X", "B", 1, 2, 1),),
             (WarehouseDemand("B", "sku-1", 1),),
             planning_timestamp="2026-01-01T00:00:00Z",
+        )
+
+
+
+def test_partial_inbound_receipt_nets_only_outstanding_units_within_horizon(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import demand_forecast_kit.transfer_allocation as allocation_module
+
+    monkeypatch.setattr(
+        allocation_module,
+        "import_module",
+        lambda _name: SimpleNamespace(SimpleMinCostFlow=_FakeMinCostFlow),
+    )
+    stock = (
+        inventory("A", 10),
+        WarehouseInventory(
+            "B",
+            "sku-1",
+            "received-lot-1",
+            "2026-01-01T00:00:00Z",
+            available_units=4,
+        ),
+    )
+    inbound = InboundShipment(
+        shipment_id="shipment-1",
+        destination_warehouse_id="B",
+        sku_id="sku-1",
+        eta="2026-01-03T00:00:00Z",
+        expected_units=10,
+        received_units=4,
+        status="partially_received",
+        received_lots=(("received-lot-1", 4),),
+    )
+
+    plan = allocate_interwarehouse_transfers(
+        stock,
+        (TransferLane("A", "B", 2, 10, 2),),
+        (WarehouseDemand("B", "sku-1", 10),),
+        planning_timestamp="2026-01-01T00:00:00Z",
+        inbound_shipments=(inbound,),
+        planning_horizon_days=7,
+    )
+
+    assert plan.inbound_coverage_by_warehouse == {"B": 6}
+    assert plan.net_demand_by_warehouse == {"B": 4}
+    assert plan.total_transferred_units == 4
+    assert plan.total_unmet_units == 0
+
+
+def test_inbound_after_horizon_or_already_received_does_not_reduce_shortage(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import demand_forecast_kit.transfer_allocation as allocation_module
+
+    monkeypatch.setattr(
+        allocation_module,
+        "import_module",
+        lambda _name: SimpleNamespace(SimpleMinCostFlow=_FakeMinCostFlow),
+    )
+    stock = (
+        inventory("A", 10),
+        WarehouseInventory(
+            "B",
+            "sku-1",
+            "received-lot-1",
+            "2026-01-01T00:00:00Z",
+            available_units=10,
+        ),
+    )
+    late = InboundShipment(
+        "shipment-late",
+        "B",
+        "sku-1",
+        "2026-01-20T00:00:00Z",
+        expected_units=10,
+        received_units=4,
+        status="partially_received",
+        received_lots=(("received-lot-1", 4),),
+    )
+    received = InboundShipment(
+        "shipment-received",
+        "B",
+        "sku-1",
+        "2026-01-03T00:00:00Z",
+        expected_units=10,
+        received_units=10,
+        status="received",
+        received_lots=(("received-lot-1", 10),),
+    )
+
+    plan = allocate_interwarehouse_transfers(
+        stock,
+        (TransferLane("A", "B", 2, 10, 2),),
+        (WarehouseDemand("B", "sku-1", 10),),
+        planning_timestamp="2026-01-01T00:00:00Z",
+        inbound_shipments=(late, received),
+        planning_horizon_days=7,
+    )
+
+    assert plan.inbound_coverage_by_warehouse == {"B": 0}
+    assert plan.net_demand_by_warehouse == {"B": 10}
+    assert plan.total_transferred_units == 10
+
+
+def test_inbound_contract_rejects_received_units_not_recorded_in_on_hand_lots() -> None:
+    inbound = InboundShipment(
+        "shipment-1",
+        "B",
+        "sku-1",
+        "2026-01-03T00:00:00Z",
+        expected_units=10,
+        received_units=4,
+        status="partially_received",
+        received_lots=(("missing-lot", 4),),
+    )
+    with pytest.raises(ValueError, match="already be represented"):
+        allocate_interwarehouse_transfers(
+            (inventory("A", 10),),
+            (TransferLane("A", "B", 2, 10, 2),),
+            (WarehouseDemand("B", "sku-1", 10),),
+            planning_timestamp="2026-01-01T00:00:00Z",
+            inbound_shipments=(inbound,),
+            planning_horizon_days=7,
+        )
+
+
+def test_inbound_contract_rejects_invalid_status_quantity_and_horizon() -> None:
+    invalid_status = InboundShipment(
+        "shipment-1",
+        "B",
+        "sku-1",
+        "2026-01-03T00:00:00Z",
+        expected_units=10,
+        received_units=0,
+        status="partially_received",
+    )
+    with pytest.raises(ValueError, match="partial receipt"):
+        allocate_interwarehouse_transfers(
+            (inventory("A", 10),),
+            (TransferLane("A", "B", 2, 10, 2),),
+            (WarehouseDemand("B", "sku-1", 10),),
+            planning_timestamp="2026-01-01T00:00:00Z",
+            inbound_shipments=(invalid_status,),
+            planning_horizon_days=7,
+        )
+    with pytest.raises(ValueError, match="planning_horizon_days"):
+        allocate_interwarehouse_transfers(
+            (inventory("A", 10),),
+            (TransferLane("A", "B", 2, 10, 2),),
+            (WarehouseDemand("B", "sku-1", 10),),
+            planning_timestamp="2026-01-01T00:00:00Z",
+            planning_horizon_days=-1,
         )
