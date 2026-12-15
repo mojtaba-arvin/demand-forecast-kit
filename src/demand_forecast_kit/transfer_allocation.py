@@ -355,7 +355,7 @@ def allocate_interwarehouse_transfers(
     )
     total_unmet = sum(unmet.values())
     total_transferred = sum(row.units for row in allocations)
-    diagnostics = []
+    diagnostics: list[str] = []
     if total_unmet:
         diagnostics.append(
             "network capacity or protected source supply is insufficient for all demand"
