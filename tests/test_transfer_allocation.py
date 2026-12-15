@@ -1032,3 +1032,22 @@ def test_lane_handling_allowlist_accepts_only_declared_classes() -> None:
 
     assert plan.total_transferred_units == 5
     assert plan.allocations[0].lane_id == "multi-class-lane"
+
+    rejected = allocate_greedy_interwarehouse_transfers(
+        (inventory("A", 5, handling_class="ambient"),),
+        (
+            _lane(
+                "A",
+                "B",
+                1,
+                5,
+                1,
+                lane_id="multi-class-lane",
+                allowed_handling_classes=("chilled", "frozen"),
+            ),
+        ),
+        (WarehouseDemand("B", "sku-1", 5, handling_class="ambient"),),
+        planning_timestamp="2026-01-01T00:00:00Z",
+    )
+    assert rejected.total_transferred_units == 0
+    assert rejected.total_unmet_units == 5
