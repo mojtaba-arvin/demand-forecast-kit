@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import os
 import sys
 import traceback
 from multiprocessing import get_context
@@ -24,6 +25,15 @@ def _peak_rss_mb() -> float | None:
     return peak / (1024.0 * 1024.0 if sys.platform == "darwin" else 1024.0)
 
 
+def _current_rss_mb() -> float | None:
+    try:
+        with open("/proc/self/statm", encoding="ascii") as statm:
+            resident_pages = int(statm.read().split()[1])
+        return resident_pages * os.sysconf("SC_PAGE_SIZE") / (1024.0 * 1024.0)
+    except (OSError, IndexError, ValueError, AttributeError):
+        return _peak_rss_mb()
+
+
 def _worker(
     connection: Connection,
     target: Callable[..., Any],
@@ -31,6 +41,7 @@ def _worker(
     kwargs: dict[str, Any],
 ) -> None:
     started = perf_counter()
+    baseline_rss_mb = _current_rss_mb()
     stderr = io.StringIO()
     try:
         with contextlib.redirect_stderr(stderr):
@@ -39,7 +50,13 @@ def _worker(
             "status": "success",
             "result": result,
             "elapsed_seconds": perf_counter() - started,
+            "baseline_rss_mb": baseline_rss_mb,
             "peak_rss_mb": _peak_rss_mb(),
+            "peak_rss_delta_mb": (
+                max(0.0, _peak_rss_mb() - baseline_rss_mb)
+                if baseline_rss_mb is not None and _peak_rss_mb() is not None
+                else None
+            ),
             "error_type": None,
             "error": None,
             "traceback": None,
@@ -53,7 +70,13 @@ def _worker(
                     "status": "error",
                     "result": None,
                     "elapsed_seconds": perf_counter() - started,
+                    "baseline_rss_mb": baseline_rss_mb,
                     "peak_rss_mb": _peak_rss_mb(),
+                    "peak_rss_delta_mb": (
+                        max(0.0, _peak_rss_mb() - baseline_rss_mb)
+                        if baseline_rss_mb is not None and _peak_rss_mb() is not None
+                        else None
+                    ),
                     "error_type": type(exc).__name__,
                     "error": f"worker result could not be serialized: {exc}",
                     "traceback": traceback.format_exc(),
@@ -66,7 +89,13 @@ def _worker(
                 "status": "error",
                 "result": None,
                 "elapsed_seconds": perf_counter() - started,
+                "baseline_rss_mb": baseline_rss_mb,
                 "peak_rss_mb": _peak_rss_mb(),
+                "peak_rss_delta_mb": (
+                    max(0.0, _peak_rss_mb() - baseline_rss_mb)
+                    if baseline_rss_mb is not None and _peak_rss_mb() is not None
+                    else None
+                ),
                 "error_type": type(exc).__name__,
                 "error": str(exc),
                 "traceback": traceback.format_exc(),
