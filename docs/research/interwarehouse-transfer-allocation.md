@@ -9,7 +9,7 @@ The first OR-Tools experiment is intentionally limited to one SKU, one planning 
 - Inventory is keyed by warehouse, SKU, lot, and one shared `as_of` timestamp. Optional `expires_at` values are timezone-aware timestamps; lots expired at the planning instant are excluded.
 - `available_units` is the recorded available balance. Reserved, damaged, expired, and source-protection-floor quantities are subtracted before a lot can supply transfers.
 - In-transit units are recorded but are not treated as immediately available source supply.
-- Each lot has a handling class. A lane can move only lots whose handling class matches the lane and destination demand.
+- Each lot has a handling class. A lane either declares one `handling_class` or an explicit `allowed_handling_classes` tuple; both the source lot and destination demand must be admitted by that lane policy.
 - A lane is directed and has a unique stable `lane_id`, a three-letter uppercase currency code, integer unit cost in that currency's minor units, capacity, transit days, availability, a handling class or explicit handling-class allowlist, and a minimum remaining shelf-life threshold in days. Lanes whose transit days exceed the planning horizon are ineligible. All lanes in one plan must use the same currency; currency conversion is outside the model.
 - Each destination demand is the shortage before committed inbound arrivals are netted, after the caller has already accounted for on-hand stock; it has required units, a non-negative priority, and a handling class. Priority affects only the penalty assigned to unmet demand; it is not a full service-level objective.
 - Inbound shipments are separate records with shipment ID, destination, SKU, ETA, expected units, received units, lifecycle status, handling class, and received lot references. Only outstanding units from `in_transit` or `partially_received` shipments with ETA inside the explicit planning horizon reduce destination shortage. `planned`, `cancelled`, `received`, and out-of-horizon shipments do not reduce it.
@@ -30,6 +30,10 @@ This initial model does not optimize multiple periods or SKUs jointly; fixed dis
 
 The CI fixtures are synthetic and validate conservation, capacity, protection floors, expiry/shelf-life eligibility, handling restrictions, lane identity/currency, deterministic tie-breaking, objective integer bounds, lane costs, and infeasibility reporting only. They do not establish actual logistics savings, service improvements, inventory accuracy, or real lane costs. Operational adoption requires authorized timestamped warehouse/lot snapshots and lane evidence with a common unit/currency convention.
 
+
+## Latest exact-head validation
+
+PR #436 was merged to `main` as `9e02a4cc7883de92d39320457afc59e219be16a6`. The contract-hardening head passed [CI](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49504116603), [OR-Tools allocation and transitive-license review](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49504116649), [UCI Online Retail real-data benchmark](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49504116634), [reproducible benchmark workflow](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49504116607), and [external acceptance-image validation](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49504116623). Bencher full-profile steps were skipped under the free-tier limit; the successful workflow is not evidence of a full hardware profile. The historical first-run scenario table below remains the original synthetic comparison, not a new operational performance claim.
 
 ## First reproducible benchmark result
 
