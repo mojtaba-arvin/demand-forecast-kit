@@ -108,6 +108,13 @@ def test_incomplete_calendar_series_is_excluded(history_days: int) -> None:
     assert eligibility["excluded_incomplete_calendar_count"] == 1
 
 
+def test_daily_calendar_gaps_are_rejected() -> None:
+    daily = _daily_panel().filter(pl.col("timestamp") != date(2024, 1, 5))
+
+    with pytest.raises(ValueError, match="gap-free daily calendar"):
+        build_cold_start_panel(daily, history_days=7)
+
+
 def test_history_window_must_be_between_one_and_thirty_days() -> None:
     daily = _daily_panel()
 
