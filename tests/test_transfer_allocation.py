@@ -1051,3 +1051,40 @@ def test_lane_handling_allowlist_accepts_only_declared_classes() -> None:
     )
     assert rejected.total_transferred_units == 0
     assert rejected.total_unmet_units == 5
+
+
+def test_lane_identity_currency_and_policy_types_are_strict() -> None:
+    stock = (inventory("A", 5),)
+    demand = (WarehouseDemand("B", "sku-1", 5),)
+    invalid_lanes = (
+        _lane("A", "B", 1, 5, 1, lane_id=" "),
+        _lane("", "B", 1, 5, 1, lane_id="blank-source"),
+        _lane("A", "B", 1, 5, 1, lane_id="non-ascii-currency", currency="€UR"),
+        _lane("A", "B", 1, 5, 1, lane_id="non-boolean-availability", available=1),  # type: ignore[arg-type]
+        _lane(
+            "A",
+            "B",
+            1,
+            5,
+            1,
+            lane_id="mutable-allowlist",
+            allowed_handling_classes=["ambient"],  # type: ignore[arg-type]
+        ),
+        _lane(
+            "A",
+            "B",
+            1,
+            5,
+            1,
+            lane_id="duplicate-allowlist",
+            allowed_handling_classes=("ambient", "ambient"),
+        ),
+    )
+    for lane in invalid_lanes:
+        with pytest.raises(ValueError):
+            allocate_interwarehouse_transfers(
+                stock,
+                (lane,),
+                demand,
+                planning_timestamp="2026-01-01T00:00:00Z",
+            )
