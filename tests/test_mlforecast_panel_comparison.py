@@ -69,3 +69,24 @@ def test_paired_comparisons_use_sku_as_the_independent_cluster() -> None:
     assert all(row["status"] == "evaluated" for row in results)
     assert all(row["paired_series_count"] == 4 for row in results)
     assert all(row["mean_difference"] < 0.0 for row in results)
+
+
+
+def test_holm_adjustment_corrects_primary_comparison_family() -> None:
+    from evals.run_mlforecast_panel_comparison import _apply_holm_adjustment
+
+    rows = [
+        {"status": "evaluated", "metric": "mase", "p_value": 0.01},
+        {"status": "evaluated", "metric": "wape", "p_value": 0.04},
+        {"status": "evaluated", "metric": "mase", "p_value": 0.03},
+        {"status": "evaluated", "metric": "absolute_signed_bias", "p_value": 0.02},
+    ]
+
+    adjusted = _apply_holm_adjustment(rows)
+
+    assert adjusted[0]["holm_adjusted_p_value"] == pytest.approx(0.03)
+    assert adjusted[2]["holm_adjusted_p_value"] == pytest.approx(0.06)
+    assert adjusted[1]["holm_adjusted_p_value"] == pytest.approx(0.06)
+    assert adjusted[0]["holm_family_size"] == 3
+    assert adjusted[3]["holm_adjusted_p_value"] is None
+    assert adjusted[3]["primary_metric"] is False
