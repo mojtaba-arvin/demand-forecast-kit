@@ -92,7 +92,6 @@ def test_holm_adjustment_corrects_primary_comparison_family() -> None:
     assert adjusted[3]["primary_metric"] is False
 
 
-
 def test_isolated_measurement_returns_result_and_child_peak_memory() -> None:
     import operator
 
@@ -141,7 +140,6 @@ def test_isolated_measurement_terminates_timed_out_candidate() -> None:
     assert measurement["exit_code"] is not None
 
 
-
 def test_isolated_measurement_reports_unpicklable_results() -> None:
     import os
 
@@ -153,6 +151,7 @@ def test_isolated_measurement_reports_unpicklable_results() -> None:
     assert measurement["termination_reason"] == "serialization_error"
     assert "could not be serialized" in measurement["error"]
     assert measurement["exit_code"] == 0
+
 
 def _allocate_memory_for_sampling() -> int:
     import time
