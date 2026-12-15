@@ -113,6 +113,19 @@ def _summarize_backtest(
     }
 
 
+def _training_panel_for_origin(panel: pl.DataFrame, train_end: Any) -> pl.DataFrame:
+    """Return only panel rows observable at or before one forecast origin."""
+    return (
+        panel.filter(pl.col("timestamp") <= train_end)
+        .select(
+            pl.col("series_id").alias("unique_id"),
+            pl.col("timestamp").alias("ds"),
+            pl.col("demand").alias("y"),
+        )
+        .sort(["unique_id", "ds"])
+    )
+
+
 def _run_global_mlforecast(
     panel: pl.DataFrame,
     config: BacktestConfig,
@@ -154,15 +167,7 @@ def _run_global_mlforecast(
         train_end = timestamps[split.train_end - 1]
         test_start = timestamps[split.test_start]
         test_end = timestamps[split.test_end - 1]
-        training_panel = (
-            panel.filter(pl.col("timestamp") <= train_end)
-            .select(
-                pl.col("series_id").alias("unique_id"),
-                pl.col("timestamp").alias("ds"),
-                pl.col("demand").alias("y"),
-            )
-            .sort(["unique_id", "ds"])
-        )
+        training_panel = _training_panel_for_origin(panel, train_end)
         started = perf_counter()
         forecaster = MLForecast(
             models={
