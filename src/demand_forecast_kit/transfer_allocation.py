@@ -348,8 +348,11 @@ def allocate_interwarehouse_transfers(
     protected units. In-transit stock is reported in the source contract but
     is deliberately not treated as available supply. Committed inbound shipments
     reduce destination shortage only for outstanding units with ETA inside the
-    explicit planning horizon; received units must already appear in destination
-    on-hand lots. A high-cost dummy source
+    explicit planning horizon. Lanes whose transit days exceed that horizon are
+    ineligible; each eligible lot must also retain its configured minimum
+    shelf life at expected arrival. The horizon defaults to seven days and is
+    included in the returned plan. Received units must already appear in
+    destination on-hand lots. A high-cost dummy source
     represents unmet demand, allowing a feasible diagnostic plan even when
     the real network cannot satisfy all destinations.
 
