@@ -12,6 +12,24 @@ import polars as pl
 COHORTS = ("dense", "intermittent", "very-intermittent")
 
 
+def mase_scale_denominator(
+    training_values: list[float] | tuple[float, ...],
+    *,
+    season_length: int = 7,
+) -> float | None:
+    """Return the in-sample seasonal MASE scale, or None when undefined/zero."""
+    if type(season_length) is not int or season_length < 1:
+        raise ValueError("season_length must be a positive integer")
+    values = tuple(float(value) for value in training_values)
+    if len(values) <= season_length:
+        return None
+    scale = sum(
+        abs(values[index] - values[index - season_length])
+        for index in range(season_length, len(values))
+    ) / (len(values) - season_length)
+    return scale if scale > 0.0 else None
+
+
 def build_cold_start_panel(
     daily: pl.DataFrame,
     *,
