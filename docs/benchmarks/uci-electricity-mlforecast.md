@@ -81,6 +81,11 @@ lag contract; if the history window cannot support that model, the scenario reco
 the failure as unsupported rather than silently switching models. Per-series
 baselines and global panel outcomes remain separately identified.
 
+The report records actual-demand denominators, MASE seasonal-scale denominators,
+defined/undefined counts, model failures, and explicit unsupported outcomes. A very
+large MASE score must be interpreted alongside its reported seasonal scale; zero or
+undefined scales are not replaced with an epsilon.
+
 The workflow uploads a separate
 `uci-electricity-mlforecast-cold-start.json` artifact alongside the 365-day
 confirmatory report. Short-history results characterize model/fallback boundaries;
