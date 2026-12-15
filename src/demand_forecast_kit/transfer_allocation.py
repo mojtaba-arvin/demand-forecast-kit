@@ -165,7 +165,9 @@ def _parse_timestamp(name: str, value: str) -> datetime:
 
 
 def _available_lot_units(row: WarehouseInventory, planning_start: datetime) -> int:
-    if row.expires_at is not None and _parse_timestamp("inventory expires_at", row.expires_at) <= planning_start:
+    if row.expires_at is not None and _parse_timestamp(
+        "inventory expires_at", row.expires_at
+    ) <= planning_start:
         return 0
     return row.transferable_units
 
@@ -198,12 +200,16 @@ def _validate_lanes(lanes: tuple[TransferLane, ...]) -> str | None:
         if (
             type(lane.currency) is not str
             or len(lane.currency) != 3
+            or not lane.currency.isascii()
             or not lane.currency.isalpha()
             or not lane.currency.isupper()
         ):
             raise ValueError("lane currency must be a three-letter uppercase code")
         currencies.add(lane.currency)
-        if type(lane.min_remaining_shelf_life_days) is not int or lane.min_remaining_shelf_life_days < 0:
+        if (
+            type(lane.min_remaining_shelf_life_days) is not int
+            or lane.min_remaining_shelf_life_days < 0
+        ):
             raise ValueError("min_remaining_shelf_life_days must be a non-negative integer")
         if type(lane.available) is not bool:
             raise ValueError("lane available must be a boolean")
