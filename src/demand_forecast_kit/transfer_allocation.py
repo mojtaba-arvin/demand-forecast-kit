@@ -273,6 +273,11 @@ def allocate_interwarehouse_transfers(
         )
 
     allocations: list[TransferAllocation] = []
+    penalty_by_warehouse = {
+        warehouse: metadata[2]
+        for kind, metadata in arc_meta
+        if kind == "unmet"
+    }
     unmet: dict[str, int] = {}
     unused: dict[str, int] = {}
     for kind, metadata in arc_meta:
@@ -301,7 +306,7 @@ def allocate_interwarehouse_transfers(
             if remaining:
                 raise RuntimeError("solver flow could not be assigned to source lots")
         elif kind == "unmet":
-            warehouse, arc = metadata
+            warehouse, arc, destination_penalty = metadata
             if solver.flow(arc):
                 unmet[warehouse] = solver.flow(arc)
         else:
