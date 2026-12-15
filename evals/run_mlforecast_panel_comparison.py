@@ -309,7 +309,9 @@ def _run_global_mlforecast(
         "dataset_fingerprint": dataset_fingerprint,
         "model_id": "mlforecast-global-lgbm",
         "model_version": f"mlforecast-{version('mlforecast')}+lightgbm-{version('lightgbm')}",
-        "training_scope": "one global model fitted to the complete multi-series panel at each origin",
+        "training_scope": (
+            "one global model fitted to the complete multi-series panel at each origin"
+        ),
         "features": {
             "lags": [1, 7, 14, 28],
             "date_features": ["dayofweek"],
@@ -440,17 +442,24 @@ def run_comparison(
         "baseline_failures": baseline_failures,
         "process_peak_rss_mb": _process_peak_rss_mb(),
         "memory_measurement_scope": (
-            "Process-wide high-water mark; not isolated per model and not suitable for ranking memory use."
+            "Process-wide high-water mark; not isolated per model and not suitable "
+            "for ranking memory use."
         ),
         "cold_start_evaluation": (
             "Not evaluated: this benchmark requires a 180-day initial training history per SKU."
         ),
         "limitations": [
-            "This is a point-forecast comparison; it does not evaluate probabilistic interval calibration.",
-            "UCI Online Retail contains transaction sales, not numeric on-hand snapshots, stockout labels, purchase-order events, physical receipts, or supplier realized lead times.",
-            "Results apply only to the deterministic selected SKU sample and this historical retailer.",
-            "This benchmark does not establish inventory savings, service-level improvement, or production performance.",
-            "The global model is trained across the panel at each origin; per-series baselines retain their existing one-series adapter lifecycle.",
+            "This is a point-forecast comparison; it does not evaluate "
+            "probabilistic interval calibration.",
+            "UCI Online Retail contains transaction sales, not numeric on-hand snapshots, "
+            "stockout labels, purchase-order events, physical receipts, or supplier "
+            "realized lead times.",
+            "Results apply only to the deterministic selected SKU sample "
+            "and this historical retailer.",
+            "This benchmark does not establish inventory savings, service-level "
+            "improvement, or production performance.",
+            "The global model is trained across the panel at each origin; per-series "
+            "baselines retain their existing one-series adapter lifecycle.",
         ],
     }
     output.parent.mkdir(parents=True, exist_ok=True)
