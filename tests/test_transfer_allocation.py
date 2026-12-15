@@ -704,3 +704,155 @@ def test_inbound_contract_rejects_invalid_status_quantity_and_horizon() -> None:
             planning_timestamp="2026-01-01T00:00:00Z",
             planning_horizon_days=-1,
         )
+
+
+def test_plan_and_allocations_report_explicit_lane_currency_and_identity() -> None:
+    plan = allocate_interwarehouse_transfers(
+        (inventory("A", 5),),
+        (_lane("A", "B", 2, 5, 1, lane_id="lane-a-b", currency="EUR"),),
+        (WarehouseDemand("B", "sku-1", 5),),
+        planning_timestamp="2026-01-01T00:00:00Z",
+    )
+
+    assert plan.currency == "EUR"
+    assert plan.allocations[0].lane_id == "lane-a-b"
+    assert plan.allocations[0].currency == "EUR"
+
+
+def test_transfer_plan_rejects_duplicate_lane_ids_and_mixed_currencies() -> None:
+    stock = (inventory("A", 5),)
+    demand = (WarehouseDemand("B", "sku-1", 5),)
+    with pytest.raises(ValueError, match="duplicate lane_id"):
+        allocate_interwarehouse_transfers(
+            stock,
+            (
+                _lane("A", "B", 1, 5, 1, lane_id="duplicate"),
+                _lane("A", "B", 2, 5, 1, lane_id="duplicate"),
+            ),
+            demand,
+            planning_timestamp="2026-01-01T00:00:00Z",
+        )
+    with pytest.raises(ValueError, match="same currency"):
+        allocate_interwarehouse_transfers(
+            stock,
+            (
+                _lane("A", "B", 1, 5, 1, lane_id="eur-lane", currency="EUR"),
+                _lane("A", "B", 2, 5, 1, lane_id="usd-lane", currency="USD"),
+            ),
+            demand,
+            planning_timestamp="2026-01-01T00:00:00Z",
+        )
+
+
+def test_lot_expiry_and_minimum_shelf_life_are_checked_at_arrival(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "demand_forecast_kit.transfer_allocation.import_module",
+        lambda _name: SimpleNamespace(SimpleMinCostFlow=_FakeMinCostFlow),
+    )
+    stock = (
+        inventory(
+            "A",
+            5,
+            lot_id="lot-too-short",
+            expires_at="2026-01-03T00:00:00Z",
+        ),
+        inventory(
+            "A",
+            5,
+            lot_id="lot-valid",
+            expires_at="2026-01-05T00:00:00Z",
+        ),
+    )
+    plan = allocate_interwarehouse_transfers(
+        stock,
+        (
+            _lane(
+                "A",
+                "B",
+                1,
+                5,
+                2,
+                lane_id="lane-shelf-life",
+                min_remaining_shelf_life_days=1,
+            ),
+        ),
+        (WarehouseDemand("B", "sku-1", 5),),
+        planning_timestamp="2026-01-01T00:00:00Z",
+    )
+
+    assert plan.total_transferred_units == 5
+    assert {row.lot_id for row in plan.allocations} == {"lot-valid"}
+    assert {row.lane_id for row in plan.allocations} == {"lane-shelf-life"}
+
+
+def test_lots_expired_before_planning_are_not_counted_as_source_supply(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "demand_forecast_kit.transfer_allocation.import_module",
+        lambda _name: SimpleNamespace(SimpleMinCostFlow=_FakeMinCostFlow),
+    )
+    plan = allocate_interwarehouse_transfers(
+        (
+            inventory(
+                "A",
+                5,
+                expires_at="2025-12-31T23:59:59Z",
+            ),
+        ),
+        (_lane("A", "B", 1, 5, 1, lane_id="expired-source"),),
+        (WarehouseDemand("B", "sku-1", 5),),
+        planning_timestamp="2026-01-01T00:00:00Z",
+    )
+
+    assert plan.total_transferred_units == 0
+    assert plan.total_unmet_units == 5
+    assert plan.unused_surplus_by_warehouse == {}
+
+
+def test_equivalent_lane_tie_break_is_stable_by_lane_id(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "demand_forecast_kit.transfer_allocation.import_module",
+        lambda _name: SimpleNamespace(SimpleMinCostFlow=_FakeMinCostFlow),
+    )
+    stock = (inventory("A", 5),)
+    demand = (WarehouseDemand("B", "sku-1", 5),)
+    lanes = (
+        _lane("A", "B", 1, 5, 1, lane_id="z-lane"),
+        _lane("A", "B", 1, 5, 1, lane_id="a-lane"),
+    )
+    plans = tuple(
+        allocate_interwarehouse_transfers(
+            stock,
+            lane_order,
+            demand,
+            planning_timestamp="2026-01-01T00:00:00Z",
+        )
+        for lane_order in (lanes, tuple(reversed(lanes)))
+    )
+
+    assert all(plan.allocations[0].lane_id == "a-lane" for plan in plans)
+
+
+def test_solver_objective_overflow_is_rejected_before_loading_ortools() -> None:
+    with pytest.raises(ValueError, match="signed 64-bit"):
+        allocate_interwarehouse_transfers(
+            (inventory("A", 1),),
+            (),
+            (WarehouseDemand("B", "sku-1", 10**18, priority=10**18),),
+            planning_timestamp="2026-01-01T00:00:00Z",
+        )
+
+
+def test_inventory_expiry_requires_timezone_aware_timestamp() -> None:
+    with pytest.raises(ValueError, match="timezone-aware"):
+        allocate_interwarehouse_transfers(
+            (inventory("A", 5, expires_at="2026-01-03T00:00:00"),),
+            (_lane("A", "B", 1, 5, 1, lane_id="naive-expiry"),),
+            (WarehouseDemand("B", "sku-1", 5),),
+            planning_timestamp="2026-01-01T00:00:00Z",
+        )
