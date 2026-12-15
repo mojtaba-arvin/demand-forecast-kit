@@ -103,17 +103,13 @@ def _summarize_backtest(
                 "fit_predict_seconds": elapsed_seconds,
                 "macro_mean_mase": _macro([row["mase"] for row in rows]),
                 "mase_population_std": (
-                    pstdev(
-                        [float(row["mase"]) for row in rows if row["mase"] is not None]
-                    )
+                    pstdev([float(row["mase"]) for row in rows if row["mase"] is not None])
                     if sum(row["mase"] is not None for row in rows) > 1
                     else None
                 ),
                 "macro_mean_wape": _macro([row["wape"] for row in rows]),
                 "wape_population_std": (
-                    pstdev(
-                        [float(row["wape"]) for row in rows if row["wape"] is not None]
-                    )
+                    pstdev([float(row["wape"]) for row in rows if row["wape"] is not None])
                     if sum(row["wape"] is not None for row in rows) > 1
                     else None
                 ),
