@@ -4,8 +4,8 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
 import hashlib
+from datetime import timedelta
 
 import polars as pl
 
