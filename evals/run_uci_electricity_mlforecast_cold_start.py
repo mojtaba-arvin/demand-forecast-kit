@@ -305,6 +305,13 @@ def run_cold_start_comparison(
         scenarios.append(
             {
                 "history_days": history_days,
+                "history_bucket": (
+                    "1-7 days"
+                    if history_days <= 7
+                    else "8-14 days"
+                    if history_days <= 14
+                    else "15-30 days"
+                ),
                 "horizon_days": HORIZON_DAYS,
                 "max_train_size_days": history_days,
                 "origin_step_days": ORIGIN_STEP_DAYS,
