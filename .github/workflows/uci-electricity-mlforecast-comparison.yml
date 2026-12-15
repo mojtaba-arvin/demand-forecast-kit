@@ -1,0 +1,74 @@
+# SPDX-FileCopyrightText: 2026 Mojtaba Arvin
+# SPDX-License-Identifier: MIT
+name: UCI Electricity independent MLForecast comparison
+
+on:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - ".github/workflows/uci-electricity-mlforecast-comparison.yml"
+      - "evals/run_uci_electricity_mlforecast_comparison.py"
+      - "evals/run_mlforecast_panel_comparison.py"
+      - "src/demand_forecast_kit/datasets.py"
+      - "src/demand_forecast_kit/backtesting.py"
+      - "pyproject.toml"
+  workflow_dispatch:
+    inputs:
+      max_series_per_cohort:
+        description: "Deterministic maximum client series per frozen activity cohort"
+        required: true
+        default: "20"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uci-electricity-mlforecast-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  confirmatory:
+    name: Compare global panel model on independent electricity data
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install optional panel and benchmark dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev,benchmark,lightgbm,panel-research,stats]"
+
+      - name: Download official UCI Electricity source
+        run: |
+          mkdir -p data/uci-electricity
+          curl --fail --location --retry 3 \
+            "https://archive.ics.uci.edu/ml/machine-learning-databases/00321/LD2011_2014.txt.zip" \
+            --output /tmp/uci-electricity.zip
+          unzip -o /tmp/uci-electricity.zip -d data/uci-electricity
+          test -s data/uci-electricity/LD2011_2014.txt
+
+      - name: Run global MLForecast and per-series baselines
+        run: |
+          python evals/run_uci_electricity_mlforecast_comparison.py \
+            data/uci-electricity/LD2011_2014.txt \
+            --max-series-per-cohort "${{ inputs.max_series_per_cohort || '20' }}" \
+            --output artifacts/uci-electricity-mlforecast-comparison.json
+
+      - name: Upload reproducible comparison report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: uci-electricity-mlforecast-comparison
+          path: artifacts/uci-electricity-mlforecast-comparison.json
+          if-no-files-found: error
+          retention-days: 30
