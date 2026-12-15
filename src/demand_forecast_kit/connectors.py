@@ -386,9 +386,7 @@ class CanonicalEventEnvelope:
         if not callable(getattr(self.payload, "items", None)):
             raise ValueError("payload must be a JSON object")
         try:
-            copied_raw = json.loads(
-                json.dumps(dict(self.payload), sort_keys=True, allow_nan=False)
-            )
+            copied_raw = json.loads(json.dumps(dict(self.payload), sort_keys=True, allow_nan=False))
         except (TypeError, ValueError) as exc:
             raise ValueError("payload must contain finite JSON-compatible values") from exc
         if not isinstance(copied_raw, dict):
