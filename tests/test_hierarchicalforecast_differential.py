@@ -2,17 +2,20 @@ from __future__ import annotations
 
 import pytest
 
-pytest.importorskip("numpy")
-pytest.importorskip("hierarchicalforecast")
-
 from evals.run_hierarchicalforecast_comparison import _run_scenario
+
+
+def run_optional_scenario(name: str) -> dict[str, object]:
+    pytest.importorskip("numpy")
+    pytest.importorskip("hierarchicalforecast")
+    return _run_scenario(name)
 
 
 @pytest.mark.parametrize("scenario", ["simple-tree", "sku-location-grouped-dag"])
 def test_hierarchicalforecast_mintrace_is_coherent_for_supported_hierarchies(
     scenario: str,
 ) -> None:
-    result = _run_scenario(scenario)
+    result = run_optional_scenario(scenario)
 
     assert result["failures"] == []
     assert result["local_implementation"]["coherence_max_violation"] <= 1e-8
@@ -27,7 +30,7 @@ def test_hierarchicalforecast_mintrace_is_coherent_for_supported_hierarchies(
 
 
 def test_hierarchicalforecast_comparison_records_estimator_and_constraint_dimensions() -> None:
-    result = _run_scenario("simple-tree")
+    result = run_optional_scenario("simple-tree")
     dimensions = {
         (item["method"], item["nonnegative"])
         for item in result["hierarchicalforecast"]
