@@ -420,28 +420,6 @@ def allocate_interwarehouse_transfers(
         sku_id=sku_id,
     )
     demand_by_warehouse = net_demand_by_warehouse
-    total_demand = sum(demand_by_warehouse.values())
-    if total_demand == 0:
-        return TransferPlan(
-            status="optimal",
-            planning_timestamp=planning_timestamp,
-            planning_horizon_days=planning_horizon_days,
-            sku_id=sku_id,
-            currency=plan_currency,
-            allocations=(),
-            unmet_by_warehouse={},
-            inbound_coverage_by_warehouse=inbound_coverage,
-            net_demand_by_warehouse=dict(demand_by_warehouse),
-            unused_surplus_by_warehouse={
-                warehouse: units for warehouse, units in positions.items() if units
-            },
-            total_transferred_units=0,
-            total_unmet_units=0,
-            total_cost=0,
-            solver="no-demand short-circuit",
-            diagnostics=("no net demand remains within the planning horizon",),
-        )
-
     for lane in lanes:
         if (
             lane.source_warehouse_id not in positions
@@ -464,6 +442,28 @@ def allocate_interwarehouse_transfers(
     for demand in demands:
         if not demand.handling_class.strip():
             raise ValueError("demand handling_class must be non-blank")
+
+    total_demand = sum(demand_by_warehouse.values())
+    if total_demand == 0:
+        return TransferPlan(
+            status="optimal",
+            planning_timestamp=planning_timestamp,
+            planning_horizon_days=planning_horizon_days,
+            sku_id=sku_id,
+            currency=plan_currency,
+            allocations=(),
+            unmet_by_warehouse={},
+            inbound_coverage_by_warehouse=inbound_coverage,
+            net_demand_by_warehouse=dict(demand_by_warehouse),
+            unused_surplus_by_warehouse={
+                warehouse: units for warehouse, units in positions.items() if units
+            },
+            total_transferred_units=0,
+            total_unmet_units=0,
+            total_cost=0,
+            solver="no-demand short-circuit",
+            diagnostics=("no net demand remains within the planning horizon",),
+        )
 
     eligible_lanes = tuple(
         lane
