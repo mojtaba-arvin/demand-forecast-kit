@@ -78,10 +78,7 @@ class _RssSampler:
             current = _resource_peak_rss_mb()
         if current is not None:
             self._peak_rss_mb = max(self._peak_rss_mb or current, current)
-        if (
-            self._peak_rss_mb is None
-            and self._method == "resource_ru_maxrss_fallback"
-        ):
+        if self._peak_rss_mb is None and self._method == "resource_ru_maxrss_fallback":
             self._peak_rss_mb = _resource_peak_rss_mb()
         delta = (
             max(0.0, self._peak_rss_mb - self._baseline_rss_mb)
