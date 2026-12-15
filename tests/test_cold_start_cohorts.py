@@ -7,7 +7,7 @@ from datetime import date, timedelta
 import polars as pl
 import pytest
 
-from evals.cold_start_cohorts import build_cold_start_panel
+from evals.cold_start_cohorts import build_cold_start_panel, mase_scale_denominator
 
 
 def _daily_panel(days: int = 40) -> pl.DataFrame:
@@ -37,6 +37,12 @@ def _cohorts(panel: pl.DataFrame) -> dict[str, str]:
         str(group.get_column("series_id")[0]): str(group.get_column("cohort")[0])
         for group in panel.partition_by("series_id", maintain_order=True)
     }
+
+
+def test_mase_scale_denominator_is_explicit_for_short_histories() -> None:
+    assert mase_scale_denominator([1.0] * 7, season_length=7) is None
+    assert mase_scale_denominator([1.0] * 14, season_length=7) is None
+    assert mase_scale_denominator(list(range(14)), season_length=7) == 7.0
 
 
 def test_short_history_cohorts_use_only_initial_window() -> None:
