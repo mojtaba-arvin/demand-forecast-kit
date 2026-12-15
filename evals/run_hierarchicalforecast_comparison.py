@@ -177,7 +177,9 @@ def _run_scenario(
         "residual_count": residual_count,
         "forecast_sample_count": forecast_samples,
         "seed": seed,
-        "covariance_condition_number": covariance_condition if np.isfinite(covariance_condition) else None,
+        "covariance_condition_number": (
+            covariance_condition if np.isfinite(covariance_condition) else None
+        ),
         "local_implementation": local_metrics,
         "hierarchicalforecast": reference_results,
         "failures": failures,
@@ -218,7 +220,9 @@ def run_comparison(
             "estimator": "sample covariance with fixed diagonal shrinkage",
             "shrinkage": 0.2,
             "ridge": 1e-8,
-            "nonnegative_behavior": "clip reconciled bottom forecasts at zero and rebuild aggregates",
+            "nonnegative_behavior": (
+                "clip reconciled bottom forecasts at zero and rebuild aggregates"
+            ),
         },
         "reference_methods": [
             {"method": "mint_cov", "nonnegative": False},
@@ -228,10 +232,14 @@ def run_comparison(
         ],
         "results": results,
         "limitations": [
-            "Synthetic fixtures validate numerical and structural behavior only; they do not prove forecast accuracy or retail outcomes.",
-            "The local fixed-shrinkage covariance estimator is not identical to HierarchicalForecast's Schäfer-Strimmer mint_shrink estimator.",
-            "Runtime values on small synthetic fixtures are diagnostic and must not be used as production-scale performance rankings.",
-            "This comparison evaluates point reconciliation, not probabilistic interval calibration.",
+            "Synthetic fixtures validate numerical and structural behavior only; "
+            "they do not prove forecast accuracy or retail outcomes.",
+            "The local fixed-shrinkage covariance estimator is not identical to "
+            "HierarchicalForecast's Schäfer-Strimmer mint_shrink estimator.",
+            "Runtime values on small synthetic fixtures are diagnostic and must not "
+            "be used as production-scale performance rankings.",
+            "This comparison evaluates point reconciliation, not probabilistic "
+            "interval calibration.",
         ],
     }
     output.parent.mkdir(parents=True, exist_ok=True)
