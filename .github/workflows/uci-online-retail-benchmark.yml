@@ -13,6 +13,15 @@ on:
       - "src/demand_forecast_kit/**"
       - "tests/test_uci_benchmark.py"
       - "pyproject.toml"
+  pull_request:
+    paths:
+      - ".github/workflows/uci-online-retail-benchmark.yml"
+      - "evals/run_uci_online_retail_benchmark.py"
+      - "evals/run_mlforecast_panel_comparison.py"
+      - "evals/run_uci_online_retail_e2e.py"
+      - "src/demand_forecast_kit/**"
+      - "tests/test_uci_benchmark.py"
+      - "pyproject.toml"
   workflow_dispatch:
 
 permissions:
