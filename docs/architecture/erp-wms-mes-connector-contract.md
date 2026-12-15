@@ -110,6 +110,7 @@ The canonical event enum must preserve at least:
 - `sales.transaction_completed`
 - `sales.transaction_returned`
 - `sales.transaction_cancelled`
+- `supplier.lead_time_observed`
 
 These events are not interchangeable. In particular, PO confirmation, shipment dispatch, ERP receipt recording, physical arrival, and accepted quantity must never be collapsed into one generic "delivery" event.
 
@@ -138,6 +139,26 @@ A provider adapter must implement:
 - Tenant A credentials cannot read or write Tenant B data; secrets are redacted from errors/logs.
 - Schema additive change, required-field removal, unknown enum, and provider mapping revision.
 
+## Reference fixture adapter
+
+The first target-owned implementation is an in-memory, read-only reference adapter:
+
+- `CanonicalEventEnvelope` validates the versioned event envelope, timezone-aware ingestion/event timestamps, explicit trusted/unknown event-time quality, source timezone, provenance, immutable JSON payload, stable idempotency key, event-specific required payload fields, non-negative quantity fields, and correction references.
+- `ReferenceFixtureConnector` exposes capability metadata and deterministic paginated extraction. Its opaque cursor is bound to tenant, provider, fixture fingerprint, and incremental watermark; a cursor cannot be reused across tenants/providers or changed fixtures.
+- Incremental reads apply the configured overlap window. Duplicate delivery is deduplicated by idempotency key; a duplicate key with conflicting immutable content is rejected. Source revisions create distinct identities and can link to superseded events.
+- Unknown source event time remains null with the raw source timestamp preserved. Ingestion time is never substituted for business event time; it is used only for deterministic ordering of unknown-time records.
+- Event-specific required payload fields, non-negative quantity fields, timezone-aware ISO business timestamps, and correction references are validated. A realized supplier lead-time observation requires both order-created and physical-arrival timestamps plus accepted quantity and evidence reference. Dispatch, goods-receipt recording, physical arrival, and accepted receipt remain distinct canonical event types.
+
+The fixture adapter deliberately has no network calls, credentials, write methods, provider-specific API mapping, rate limiting, retries, timeout/cancellation handling, or live health probes. It is contract/test infrastructure, not a production ERP/WMS/MES connector. Those capabilities must be implemented and contract-tested by each future provider adapter before operational use.
+
+## Schema compatibility and migration
+
+- Schema versions use semantic versioning. Patch revisions may clarify documentation or validation without changing accepted payload meaning; minor revisions may add optional fields or new event types; breaking required-field, identity, timestamp, or event-semantic changes require a new major schema version.
+- Consumers must preserve unknown optional payload fields and raw source references. Unknown schema versions and unknown canonical event types are rejected rather than silently coerced.
+- Provider mapping versions are independent from canonical schema versions and are recorded in provenance.
+- A breaking migration requires an explicit dual-read/dual-write or backfill plan, a bounded compatibility window, fixtures for old and new versions, and a documented rollback. Historical source events are never silently reinterpreted in place.
+- Idempotency identity is stable within a schema/mapping contract; any intentional identity change requires a migration note and replay/deduplication plan.
+
 ## Non-goals
 
-No production credentials, live provider accounts, autonomous write-back, WMS dispatch, or customer data access is required to complete the contract. No claim is made that an ERP goods-receipt timestamp is physical arrival. A reference adapter is a separate implementation step after the schemas and test fixtures stabilize.
+No production credentials, live provider accounts, autonomous write-back, WMS dispatch, or customer data access is required to complete the contract. No claim is made that an ERP goods-receipt timestamp is physical arrival. The in-memory reference fixture is implemented and tested; live provider adapters and operational retry/rate-limit behavior remain separate, provider-specific work.
