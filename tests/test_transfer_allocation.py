@@ -711,6 +711,7 @@ def test_inbound_contract_rejects_invalid_status_quantity_and_horizon() -> None:
 
 
 def test_plan_and_allocations_report_explicit_lane_currency_and_identity() -> None:
+    pytest.importorskip("ortools")
     plan = allocate_interwarehouse_transfers(
         (inventory("A", 5),),
         (_lane("A", "B", 2, 5, 1, lane_id="lane-a-b", currency="EUR"),),
