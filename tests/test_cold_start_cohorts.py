@@ -84,9 +84,14 @@ def test_history_window_must_be_between_one_and_thirty_days() -> None:
 
 
 def test_cohort_selection_is_deterministic_and_bounded() -> None:
-    daily = pl.concat([_daily_panel(), _daily_panel().with_columns(
-        pl.col("series_id").str.replace("sku-", "sku-extra-")
-    )])
+    daily = pl.concat(
+        [
+            _daily_panel(),
+            _daily_panel().with_columns(
+                pl.col("series_id").str.replace("sku-", "sku-extra-")
+            ),
+        ]
+    )
 
     first, first_counts = build_cold_start_panel(
         daily, history_days=7, max_series_per_cohort=1
