@@ -87,8 +87,13 @@ def test_future_target_changes_do_not_change_initial_cohort_assignment() -> None
     assert _cohorts(original_panel) == _cohorts(altered_panel)
 
 
-def test_ineligible_short_series_is_excluded() -> None:
-    panel, counts = build_cold_start_panel(_daily_panel(), history_days=7, horizon_days=7)
+@pytest.mark.parametrize("history_days", [1, 7, 14, 30])
+def test_incomplete_calendar_series_is_excluded(history_days: int) -> None:
+    panel, counts = build_cold_start_panel(
+        _daily_panel(),
+        history_days=history_days,
+        horizon_days=7,
+    )
 
     assert "sku-short" not in _cohorts(panel)
     assert sum(counts.values()) == 3
