@@ -371,6 +371,7 @@ def allocate_interwarehouse_transfers(
         raise ValueError("all inventory rows must match the planning timestamp")
     planning_start = _parse_timestamp("planning_timestamp", planning_timestamp)
     inventory = tuple(sorted(inventory, key=lambda row: (row.warehouse_id, row.lot_id)))
+    plan_currency = _validate_lanes(lanes)
     lanes = tuple(
         sorted(
             lanes,
@@ -385,7 +386,6 @@ def allocate_interwarehouse_transfers(
     )
     demands = tuple(sorted(demands, key=lambda row: row.warehouse_id))
     _validate_inventory(inventory, sku_id)
-    plan_currency = _validate_lanes(lanes)
 
     positions: dict[str, int] = {}
     for row in inventory:
@@ -810,7 +810,12 @@ def allocate_greedy_interwarehouse_transfers(
             unused[row.warehouse_id] = unused.get(row.warehouse_id, 0) + remaining
 
     allocations.sort(
-        key=lambda row: (row.source_warehouse_id, row.destination_warehouse_id, row.lot_id)
+        key=lambda row: (
+            row.source_warehouse_id,
+            row.destination_warehouse_id,
+            row.lane_id,
+            row.lot_id,
+        )
     )
     total_unmet = sum(unmet.values())
     total_transferred = sum(row.units for row in allocations)
