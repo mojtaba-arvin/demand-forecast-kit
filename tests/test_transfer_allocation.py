@@ -86,7 +86,7 @@ def assert_plan_invariants(
     allocations = plan.allocations
     transferable_by_lot = {(row.warehouse_id, row.lot_id): row.transferable_units for row in stock}
     moved_by_lot: dict[tuple[str, str], int] = {}
-    moved_by_lane: dict[tuple[str, str], int] = {}
+    moved_by_lane: dict[str, int] = {}
     moved_by_destination: dict[str, int] = {}
     for allocation in allocations:
         lot_key = (allocation.source_warehouse_id, allocation.lot_id)
@@ -149,7 +149,8 @@ def _lane(
     handling_class: str = "ambient",
     min_remaining_shelf_life_days: int = 0,
     allowed_handling_classes: tuple[str, ...] = (),
- ) -> TransferLane:
+
+) -> TransferLane:
     handling_key = "-".join(allowed_handling_classes) or handling_class
     return TransferLane(
         source_warehouse_id=source,
@@ -157,7 +158,8 @@ def _lane(
         unit_cost=unit_cost,
         capacity_units=capacity_units,
         transit_days=transit_days,
-        lane_id=lane_id or f"{source}-{destination}-{unit_cost}-{transit_days}-{handling_key}-{currency}",
+        lane_id=lane_id
+        or f"{source}-{destination}-{unit_cost}-{transit_days}-{handling_key}-{currency}",
         currency=currency,
         available=available,
         handling_class=handling_class,
