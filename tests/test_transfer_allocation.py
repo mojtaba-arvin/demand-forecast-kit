@@ -85,9 +85,7 @@ def assert_plan_invariants(
     lanes: tuple[TransferLane, ...],
 ) -> None:
     allocations = plan.allocations
-    transferable_by_lot = {
-        (row.warehouse_id, row.lot_id): row.transferable_units for row in stock
-    }
+    transferable_by_lot = {(row.warehouse_id, row.lot_id): row.transferable_units for row in stock}
     moved_by_lot: dict[tuple[str, str], int] = {}
     moved_by_lane: dict[tuple[str, str], int] = {}
     moved_by_destination: dict[str, int] = {}
@@ -97,20 +95,16 @@ def assert_plan_invariants(
         lane_key = (allocation.source_warehouse_id, allocation.destination_warehouse_id)
         moved_by_lane[lane_key] = moved_by_lane.get(lane_key, 0) + allocation.units
         moved_by_destination[allocation.destination_warehouse_id] = (
-            moved_by_destination.get(allocation.destination_warehouse_id, 0)
-            + allocation.units
+            moved_by_destination.get(allocation.destination_warehouse_id, 0) + allocation.units
         )
-    assert all(
-        units <= transferable_by_lot[lot_key] for lot_key, units in moved_by_lot.items()
-    )
+    assert all(units <= transferable_by_lot[lot_key] for lot_key, units in moved_by_lot.items())
     capacity_by_lane: dict[tuple[str, str], int] = {}
     for lane in lanes:
         key = (lane.source_warehouse_id, lane.destination_warehouse_id)
         if lane.available:
             capacity_by_lane[key] = capacity_by_lane.get(key, 0) + lane.capacity_units
     assert all(
-        units <= capacity_by_lane.get(lane_key, 0)
-        for lane_key, units in moved_by_lane.items()
+        units <= capacity_by_lane.get(lane_key, 0) for lane_key, units in moved_by_lane.items()
     )
     assert plan.total_transferred_units == sum(row.units for row in allocations)
     assert plan.total_transferred_units + plan.total_unmet_units == sum(
@@ -315,7 +309,6 @@ def test_multiple_lanes_cannot_overallocate_the_same_source_lot() -> None:
     assert moved_by_lot == {"lot-1": 3, "lot-2": 5}
 
 
-
 def test_allocator_maps_optional_solver_flow_to_lots_without_installing_ortools(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -497,7 +490,6 @@ def test_greedy_baseline_validates_demands_and_lanes() -> None:
         )
 
 
-
 def test_partial_inbound_receipt_nets_only_outstanding_units_within_horizon(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -542,9 +534,7 @@ def test_partial_inbound_receipt_nets_only_outstanding_units_within_horizon(
     assert plan.net_demand_by_warehouse == {"B": 4}
     assert plan.total_transferred_units == 4
     assert plan.total_unmet_units == 0
-    assert_plan_invariants(
-        plan, stock, (TransferLane("A", "B", 2, 10, 2),)
-    )
+    assert_plan_invariants(plan, stock, (TransferLane("A", "B", 2, 10, 2),))
     greedy = allocate_greedy_interwarehouse_transfers(
         stock,
         (TransferLane("A", "B", 2, 10, 2),),
@@ -556,9 +546,7 @@ def test_partial_inbound_receipt_nets_only_outstanding_units_within_horizon(
     assert greedy.inbound_coverage_by_warehouse == {"B": 6}
     assert greedy.net_demand_by_warehouse == {"B": 4}
     assert greedy.total_transferred_units == 4
-    assert_plan_invariants(
-        greedy, stock, (TransferLane("A", "B", 2, 10, 2),)
-    )
+    assert_plan_invariants(greedy, stock, (TransferLane("A", "B", 2, 10, 2),))
 
 
 def test_inbound_after_horizon_or_already_received_does_not_reduce_shortage(
