@@ -314,7 +314,7 @@ The current remaining work is independent review and external data/owner evidenc
 
 ## RFS research and shared-project alignment — 2026-12-15
 
-- Issue #369 records the relevant commands RFS #008 and #013 research and the portfolio shared-project mapping. The detailed implementation boundary, dataset evidence, open-source candidates and reuse decisions are in [RFS research and shared-project alignment](architecture/rfs-shared-project-alignment.md).
+- Issue #369 records the relevant RFS #008 and #013 findings and the shared-project boundary decisions derived from internal research. The detailed implementation boundary, dataset evidence, open-source candidates and reuse decisions are in [RFS research and shared-project alignment](architecture/rfs-shared-project-alignment.md).
 - RFS #008 is the direct product match. RFS #013 is a separate customer-level next-order intelligence problem; its customer-event labels must not be mixed into SKU/location demand series.
 - The research confirms that StatsForecast adapters, rolling-origin evaluation, hierarchy construction/MinT reconciliation and FreshRetailNet-50K work are already present. Do not duplicate them. Evaluate optional MLForecast against the current stack and compare MinT with HierarchicalForecast before any replacement.
 - Shared-project decision: no new shared dependency now. Data-to-Decision Copilot exists but its current public API is governed read-only DuckDB analytics/evidence, not a forecasting or lead-time planning API. Integration Connector and Optimization & Simulation are proposed specifications without repositories; Experimentation & Incrementality is only a future fit for causal promotion analysis.
