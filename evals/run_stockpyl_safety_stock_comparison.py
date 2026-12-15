@@ -56,11 +56,9 @@ def _normal_service_metrics(
     z_score = (reorder_point_value - mean_lead_time_demand) / sd_lead_time_demand
     density = exp(-0.5 * z_score**2) / sqrt(2.0 * pi)
     cycle_service_level = distribution.cdf(reorder_point_value)
-    expected_shortage = (
-        sd_lead_time_demand * density
-        + (mean_lead_time_demand - reorder_point_value)
-        * (1.0 - cycle_service_level)
-    )
+    expected_shortage = sd_lead_time_demand * density + (
+        mean_lead_time_demand - reorder_point_value
+    ) * (1.0 - cycle_service_level)
     expected_end_inventory = (
         sd_lead_time_demand * density
         + (reorder_point_value - mean_lead_time_demand) * cycle_service_level
@@ -100,10 +98,7 @@ def _evaluate_case(
         mu=mean_lead_time_demand,
         sigma=sd_lead_time_demand,
     )
-    quantiles = {
-        level: distribution.inv_cdf(level)
-        for level in QUANTILE_GRID
-    }
+    quantiles = {level: distribution.inv_cdf(level) for level in QUANTILE_GRID}
     current_reorder_point = reorder_point(
         quantiles,
         service_level=service_level,
@@ -191,17 +186,11 @@ def _evaluate_case(
         "current_quantile_reorder_point": current_reorder_point,
         "current_safety_stock": current_safety_stock,
         "stockpyl_cost_optimal_reorder_point": stockpyl_reorder_point,
-        "stockpyl_implied_safety_stock": max(
-            0.0, stockpyl_reorder_point - mean_lead_time_demand
-        ),
-        "normal_quantile_interpolation_error": (
-            current_reorder_point - exact_quantile
-        ),
+        "stockpyl_implied_safety_stock": max(0.0, stockpyl_reorder_point - mean_lead_time_demand),
+        "normal_quantile_interpolation_error": (current_reorder_point - exact_quantile),
         "current_policy_expected_cost_per_period": current_policy_cost,
         "stockpyl_policy_expected_cost_per_period": stockpyl_policy_cost,
-        "expected_cost_difference_per_period": (
-            current_policy_cost - stockpyl_policy_cost
-        ),
+        "expected_cost_difference_per_period": (current_policy_cost - stockpyl_policy_cost),
         "current_policy_service_metrics": current_metrics,
         "stockpyl_policy_service_metrics": stockpyl_metrics,
         "runtime_seconds": perf_counter() - started,
@@ -254,8 +243,7 @@ def run_comparison() -> dict[str, Any]:
             ),
             "quantile_interpolation_grid": list(QUANTILE_GRID),
             "demand_profiles": [
-                {"name": name, "mean": mean, "sd": sd}
-                for name, mean, sd in DEMAND_PROFILES
+                {"name": name, "mean": mean, "sd": sd} for name, mean, sd in DEMAND_PROFILES
             ],
             "lead_times": list(LEAD_TIMES),
             "service_levels": list(SERVICE_LEVELS),
@@ -296,8 +284,7 @@ def main() -> None:
     payload = run_comparison()
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(
-        json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False)
-        + "\n",
+        json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + "\n",
         encoding="utf-8",
     )
     errors = [abs(row["normal_quantile_interpolation_error"]) for row in payload["results"]]
