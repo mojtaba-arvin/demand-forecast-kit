@@ -7,8 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from importlib import import_module
-from typing import Any
-from typing import cast
+from typing import Any, cast
 
 
 MAX_INT64 = (1 << 63) - 1
