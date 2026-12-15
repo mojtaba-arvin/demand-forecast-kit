@@ -214,6 +214,7 @@ def run_cold_start_comparison(
                 except Exception as exc:
                     baseline_failures.append(
                         {
+                            "evaluation_role": "per_series_fallback_candidate",
                             "cohort": cohort,
                             "model_id": adapter.model_id,
                             "reason": f"{type(exc).__name__}: {exc}",
@@ -254,6 +255,10 @@ def run_cold_start_comparison(
                     summarized["evaluations"],
                     summarized["summaries"],
                 )
+                for summary in summarized["summaries"]:
+                    summary["evaluation_role"] = "per_series_fallback_candidate"
+                for evaluation in summarized["evaluations"]:
+                    evaluation["evaluation_role"] = "per_series_fallback_candidate"
                 baseline_summaries.extend(summarized["summaries"])
                 baseline_evaluations.extend(summarized["evaluations"])
 
@@ -263,12 +268,17 @@ def run_cold_start_comparison(
             global_result = _run_global_mlforecast(panel, config)
         except Exception as exc:
             global_failure = {
+                "evaluation_role": "global_panel_candidate",
                 "error_type": type(exc).__name__,
                 "reason": str(exc),
             }
 
         if global_result is not None:
+            global_result["evaluation_role"] = "global_panel_candidate"
+            for summary in global_result["summaries_by_cohort"]:
+                summary["evaluation_role"] = "global_panel_candidate"
             for row in global_result["evaluations"]:
+                row["evaluation_role"] = "global_panel_candidate"
                 test_start = date.fromisoformat(row["test_start_timestamp"])
                 test_end = date.fromisoformat(row["test_end_timestamp"])
                 actuals = panel.filter(
@@ -322,6 +332,15 @@ def run_cold_start_comparison(
                 "global_model_status": (
                     "evaluated" if global_result is not None else "unsupported_or_failed"
                 ),
+                "outcome_classification": {
+                    "global_panel": (
+                        "evaluated" if global_result is not None else "unsupported_or_failed"
+                    ),
+                    "per_series_fallback": (
+                        "evaluated" if baseline_summaries else "unavailable"
+                    ),
+                    "production_default": "unchanged",
+                },
                 "global_model": global_result,
                 "global_model_failure": global_failure,
                 "baseline_summaries": baseline_summaries,
