@@ -12,7 +12,7 @@ import traceback
 from multiprocessing import get_context
 from multiprocessing.connection import Connection
 from time import perf_counter
-from typing import Any, Callable, TypeVar
+from typing import Any, Callable, TypeVar  # noqa: I001
 
 T = TypeVar("T")
 
@@ -113,7 +113,10 @@ def run_isolated(
     kwargs: dict[str, Any] | None = None,
     timeout_seconds: float = 3600.0,
 ) -> dict[str, Any]:
-    """Run one picklable candidate in a fresh spawn process and measure its peak RSS."""
+    """Run one picklable candidate in a fresh spawn process.
+
+    Measure its peak RSS and return structured status.
+    """
     if timeout_seconds <= 0:
         raise ValueError("timeout_seconds must be positive")
 
