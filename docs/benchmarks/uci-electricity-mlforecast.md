@@ -61,3 +61,28 @@ does not satisfy retail stockout, PO, receipt, lead-time or inventory evidence g
 
 MLForecast remains optional and experimental. No production default, per-series
 adapter contract, or existing LightGBM/StatsForecast behavior changes in this work.
+
+
+## Short-history / cold-start characterization
+
+The companion issue-scoped script `evals/run_uci_electricity_mlforecast_cold_start.py`
+evaluates independent 1-, 7-, 14-, and 30-day history windows with a fixed 7-day
+forecast horizon. At each rolling origin, the training window is capped at the
+scenario's declared history length; the origin step remains 90 days. Candidate
+eligibility and activity cohorts are determined only from the first history window,
+and series without a complete initial history plus forecast horizon are excluded
+with explicit counts.
+
+Short-history activity strata use the same descriptive active-day-rate thresholds
+(dense at least 50%, intermittent at least 5% but below 50%, very-intermittent below
+5%), but they are not interchangeable with the 365-day cohorts. In particular,
+some strata may be empty at the shortest windows. The global model uses its existing
+lag contract; if the history window cannot support that model, the scenario records
+the failure as unsupported rather than silently switching models. Per-series
+baselines and global panel outcomes remain separately identified.
+
+The workflow uploads a separate
+`uci-electricity-mlforecast-cold-start.json` artifact alongside the 365-day
+confirmatory report. Short-history results characterize model/fallback boundaries;
+they do not authorize a production default change or establish retail cold-start
+performance.
