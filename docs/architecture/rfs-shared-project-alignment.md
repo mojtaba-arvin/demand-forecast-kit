@@ -1,0 +1,106 @@
+# RFS Research and Shared-Project Alignment
+
+**Status:** research reconciliation; no new shared-service dependency is adopted by this document.  
+**Governing issue:** [#369](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/369)  
+**Research source:** `mojtaba-arvin/commands`, checked against this repository's current `main` implementation and the live `data-to-decision-copilot` repository on 2026-12-15.
+
+## 1. Relevant RFS scope
+
+### RFS #008 — Demand Intelligence & Forecasting
+
+RFS #008 is the closest product-level match. It describes SKU/region short-horizon demand forecasting with uncertainty, change alerts and scenarios affecting raw-material needs and production capacity. It names Dena Food Industries Group as problem owner and Sasan Company as initial pilot partner, but the source record does not establish access to either organization's systems or data.
+
+The product boundary is therefore:
+- Forecast observed demand at the SKU/location and product/region levels, with explicit uncertainty.
+- Preserve the distinction between observed sales, orders, shipments, stock availability, stockout-censored demand and estimated lost demand.
+- Connect forecasts to lead-time, inventory, BOM, raw-material and capacity scenarios only through separately validated inputs.
+- Keep procurement/production decisions human-reviewed; the RFS does not authorize autonomous execution.
+
+### RFS #013 — Industrial Customer Demand Intelligence
+
+RFS #013 is adjacent, not interchangeable. Its primary target is customer-level next-order likelihood/timing/product-volume for industrial B2B customers, using pre-order inquiry, quote and negotiation signals. Its research identifies frePPLe as a manufacturing planning/APS analogue, StatsForecast for intermittent customer/product demand, and HierarchicalForecast for aggregate reconciliation. It explicitly warns that aggregate SKU forecasts do not predict a named customer's next order.
+
+Reuse #013's event-time, sparse-demand and customer-level evaluation lessons only if this product adds an explicitly scoped B2B customer-order forecasting mode. Do not mix customer-intent labels into retail/SKU demand series.
+
+## 2. Dataset research and evidence boundaries
+
+### Forecasting and stockout-aware benchmarks
+
+| Source | Useful contribution | Limitation / disposition |
+|---|---|---|
+| FreshRetailNet-50K v1.0 | Real-world hourly fresh-retail sales, stock-status and stockout annotations; CC BY 4.0. Useful for censored-demand method evaluation. | Already qualified and integrated under #136. 90-day fresh-grocery data do not establish annual seasonality, manufacturing transfer, or supplier lead-time performance. |
+| M5 Walmart | Daily item/store series, price/calendar covariates, hierarchy and probabilistic forecast evaluation. | Kaggle competition rules restrict use to competition/academic/non-commercial purposes; not a generally cleared commercial training corpus. |
+| Corporación Favorita | Multi-year store/family sales with promotion, holiday and external covariates. | Competition terms and special winner rights apply; no on-hand/stockout or supplier lead-time chain. |
+| Rossmann / UCI Online Retail II / Monash | Additional store-sales or transaction-level controls and evaluation patterns. | Source-specific terms and incomplete inventory/supply-chain semantics; not first-party demand evidence. |
+
+The #008 audit's central data rule is binding: sales or shipments may be censored by stockouts, capacity constraints, allocation and substitutions. They must not be silently relabelled as unconstrained demand.
+
+### Inventory and supplier evidence
+
+The commands research reviewed Mendeley V1, Zenodo retail, VN2, BPI Challenge 2019, Shanghai dissertation, MIT CTL capstone, Febelco and other leads. None currently qualifies as a publicly accessible, rights-cleared, independent source proving the complete observed sales + numeric on-hand + purchase-order identity/timestamp + physical receipt/quantity + supplier identity + realized supplier lead-time chain.
+
+Specific boundaries:
+- Mendeley V1 is CC BY 4.0 and has sales/on-hand-like tables, but inventory snapshot semantics, retailer lineage and PO/physical-receipt/realized-lead-time evidence are absent; chronology also fails the frozen #75 window requirement.
+- Mendeley and Zenodo records with common creator/title attribution are not independent replications merely because normalized row keys do not overlap.
+- VN2 arrival timing is a simulator rule, not observed supplier lead time.
+- BPI 2019 records ERP process events, including goods-receipt recording; an ERP event timestamp is not independently verified physical arrival or received quantity.
+- MIT CTL and Shanghai document rich sponsor/retailer operational data, but raw data and reuse rights are unavailable.
+- Febelco is a supplier-reception research lead, not a rights-cleared retail full-chain dataset.
+
+Therefore preserve #120's full-chain evidence gate and #75's frozen independent-outcome NO-GO. Do not weaken chronology, source independence, licensing or physical-receipt semantics to make a benchmark pass.
+
+## 3. Open-source forecasting research mapped to current implementation
+
+| Research candidate | Research conclusion | Current repository state | Decision |
+|---|---|---|---|
+| Nixtla StatsForecast | Apache-2.0 statistical and intermittent-demand models (AutoETS, AutoARIMA, Theta, Croston variants, TSB, ADIDA/IMAPA). | Already implemented as optional `stats` adapters and tested separately. | Keep; do not duplicate. |
+| Nixtla MLForecast | Apache-2.0 global feature-based models with lags, rolling/date features and static/dynamic exogenous variables. | No MLForecast adapter/extra is present in the current package manifest or model registry. Existing LightGBM and driver modules cover some adjacent needs. | Candidate for a measured optional adapter evaluation, not automatic adoption. Future-known covariates must be available at each forecast origin; no leakage from realized future price/promotion. |
+| Nixtla HierarchicalForecast | Apache-2.0 bottom-up/top-down/MinTrace and probabilistic hierarchy reconciliation. | This repository already has hierarchy construction and a custom MinT reconciler over aligned paths/residuals. | Keep current implementation. Add differential/conformance comparisons against the library before considering replacement. |
+| Nixtla UtilsForecast | Apache-2.0 panel-data and evaluation utilities. | Existing Polars data contracts and evaluation utilities already cover core needs. | Optional developer utility only if a concrete missing helper is demonstrated; not a canonical store or event ledger. |
+| Nixtla SynForecast | Apache-2.0 controlled synthetic series, changepoints, anomalies, missingness and augmentation. | Existing synthetic fixture generators are already present. | Optional test-only comparison; keep synthetic, public benchmark and first-party data separately labelled. |
+| Microsoft Dynamics 365 demand-forecast template | MIT integration example with ARIMA/ETS/STL and Azure/D365 orchestration. | Target has its own adapter and ERPNext integration boundaries. | Reference only; do not introduce Azure/D365 coupling. |
+| frePPLe | MIT manufacturing APS/planning analogue, with customer/item/location forecasts and material/production planning. | Not a direct dependency of the current SKU/retail forecast kit. | Use as an architecture/evaluation reference if manufacturing APS scope becomes explicit; do not embed or fork now. |
+| Meridian / mmd607 supply-chain-intelligence | MIT workflow and test-pattern references for forecast-to-procurement, rolling-origin evaluation and policy-aware optimization. | Target already implements its own forecast, lead-time and inventory evaluation boundaries. | Reference selected tests/contract patterns only; inspect any source/data before reuse. |
+
+### Specific improvement candidates
+
+1. **MLForecast adapter evaluation:** compare it with the existing LightGBM and StatsForecast stack on identical leakage-safe rolling origins, series cohorts and forecast horizons. Record WAPE/MASE, signed bias, pinball loss/interval coverage where supported, runtime, cold-start behavior and feature availability. Add it only if it provides repeatable segment-level benefit and passes the existing adapter contract.
+2. **MinT differential tests:** use the same summing matrices, residual origins and path samples to compare the custom reconciler with HierarchicalForecast. Test coherence, non-negativity, quantile monotonicity, prequential leakage boundaries and numerical stability. Do not replace the custom implementation merely because a library exists.
+3. **Promotion causal boundary:** current price/promotion driver diagnostics are associative. The RFS #065 research (historical folder now cross-referenced to current #005) says incremental sales, cannibalization and pull-forward require randomized holdouts or defensible quasi-experimental designs with margin and stockout controls. Keep the existing output labelled association unless such a design is implemented and validated.
+4. **Industrial customer forecast boundary:** if B2B next-order prediction is added, create a separate target and event contract for customer × product × time, with inquiries/quotes/orders and event-time cutoffs. Do not treat SKU aggregate demand, Croston point forecasts or APS schedules as calibrated probability that a named customer will order.
+
+## 4. Shared-project decision
+
+The commands shared-product register contains the following relevant projects. Its planned-consumer map is not proof of implementation or adoption.
+
+| Shared project | Portfolio status and live reality | Decision for this repository |
+|---|---|---|
+| Data-to-Decision & Forecasting Engine | **EXISTING** at [data-to-decision-copilot](https://github.com/mojtaba-arvin/data-to-decision-copilot), published 0.1.0 Beta. Live public API is a governed, bounded read-only DuckDB analytics engine with evidence/trace journals and structural adapter contracts; it is not currently a StatsForecast/MLForecast or lead-time planning API. | Potential later integration for governed analytics/evidence or compatible data-source adapters only. First prove a public contract, storage/tenant boundary and adapter conformance fit. Do not replace this repo's forecasting core or claim the current shared package supplies demand forecasting. |
+| Integration & Connector Framework | **PROPOSED** in commands; no shared repository exists. Intended connector SDK/event envelope covers auth/config, pagination, rate limits, retries, source IDs, timestamps, tenant and schema version. | No dependency now. Keep current ERP/POS/WMS/MES/MRP ingestion adapters local and map to the shared contract if/when a real project and versioned API exist. |
+| Optimization & Simulation Engine | **PROPOSED** in commands; no shared repository exists. Intended generic problem schema, solver adapters, immutable scenario runs, feasibility diagnostics and simulation. | Do not create a duplicate shared engine. Keep demand-specific lead-time, inventory and MinT logic here. Reassess extraction only after a stable cross-consumer contract and a second real adopter exist. |
+| Experimentation & Incrementality Engine | **PROPOSED** extension for causal intervention measurement. | Not a current dependency. Consider only if campaign incrementality, cannibalization or pull-forward becomes a supported product workflow with randomized/defensible causal design. |
+| AI Evaluation & Model Operations Toolkit | Proposed cross-cutting QA toolkit anchored by RFS #022. | No immediate dependency; existing repository CI, rolling-origin evaluation and adapter tests already provide the required local gates. Revisit only for a concrete missing reusable contract. |
+
+**Shared-project conclusion:** use no new shared project today. The only existing relevant shared repository is Data-to-Decision Copilot, and its present public API is not a forecast/optimization replacement. The connector, optimization/simulation and experimentation projects are specifications, not available dependencies.
+
+## 5. Execution order
+
+1. Preserve current evidence and acceptance gates (#31, #73, #75, #120).
+2. Complete the MLForecast-versus-current-stack evaluation before adding a new adapter.
+3. Add MinT-vs-HierarchicalForecast differential tests without changing production behavior unless a demonstrated defect or measurable improvement is found.
+4. Keep dataset licensing, provenance, source independence, chronology and stockout semantics attached to every benchmark.
+5. Revisit Data-to-Decision or another shared project only after an exact public contract and conformance test prove the boundary fits.
+
+## 6. Source records
+
+- [Commands RFS #008 — Demand Intelligence & Forecasting](https://github.com/mojtaba-arvin/commands/tree/main/rfs/aiif/008-demand-intelligence-forecasting)
+- [RFS #008 dataset sourcing research](https://github.com/mojtaba-arvin/commands/blob/main/rfs/aiif/008-demand-intelligence-forecasting/dataset-sourcing-research.md)
+- [RFS #008 open-source codebase research](https://github.com/mojtaba-arvin/commands/blob/main/rfs/aiif/008-demand-intelligence-forecasting/open-source-codebase-research.md)
+- [RFS #013 — Industrial Customer Demand Intelligence](https://github.com/mojtaba-arvin/commands/tree/main/rfs/aiif/013-industrial-customer-demand-intelligence)
+- [RFS #013 dataset sourcing research](https://github.com/mojtaba-arvin/commands/blob/main/rfs/aiif/013-industrial-customer-demand-intelligence/dataset-sourcing-research.md)
+- [RFS #013 open-source codebase research](https://github.com/mojtaba-arvin/commands/blob/main/rfs/aiif/013-industrial-customer-demand-intelligence/open-source-codebase-research.md)
+- [Shared-product portfolio register](https://github.com/mojtaba-arvin/commands/blob/main/rfs/shared-products/README.md)
+- [Data-to-Decision shared-project specification](https://github.com/mojtaba-arvin/commands/blob/main/rfs/shared-products/data-to-decision-forecasting-engine/README.md)
+- [Optimization & Simulation shared-project specification](https://github.com/mojtaba-arvin/commands/blob/main/rfs/shared-products/optimization-simulation-engine/README.md)
+- [Integration Connector shared-project specification](https://github.com/mojtaba-arvin/commands/blob/main/rfs/shared-products/integration-connector-framework/README.md)
+- [Experimentation & Incrementality shared-project specification](https://github.com/mojtaba-arvin/commands/blob/main/rfs/shared-products/experimentation-incrementality-engine/README.md)
