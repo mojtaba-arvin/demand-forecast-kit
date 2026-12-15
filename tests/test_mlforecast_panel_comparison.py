@@ -101,6 +101,7 @@ def test_isolated_measurement_returns_result_and_child_peak_memory() -> None:
     measurement = run_isolated(operator.add, args=(20, 22), timeout_seconds=10.0)
 
     assert measurement["status"] == "success"
+    assert measurement["termination_reason"] == "completed"
     assert measurement["result"] == 42
     assert measurement["exit_code"] == 0
     assert measurement["elapsed_seconds"] >= 0.0
@@ -115,6 +116,7 @@ def test_isolated_measurement_reports_child_exceptions() -> None:
     measurement = run_isolated(int, args=("not-a-number",), timeout_seconds=10.0)
 
     assert measurement["status"] == "error"
+    assert measurement["termination_reason"] == "exception"
     assert measurement["error_type"] == "ValueError"
     assert "invalid literal" in measurement["error"]
     assert measurement["exit_code"] == 0
@@ -130,5 +132,6 @@ def test_isolated_measurement_terminates_timed_out_candidate() -> None:
     measurement = run_isolated(sleep, args=(2.0,), timeout_seconds=0.1)
 
     assert measurement["status"] == "timeout"
+    assert measurement["termination_reason"] == "timeout"
     assert measurement["error_type"] == "TimeoutError"
     assert measurement["exit_code"] is not None
