@@ -205,7 +205,9 @@ def _net_destination_demands(
         if shipment.status == "planned" and shipment.received_units != 0:
             raise ValueError("planned inbound shipments cannot have received units")
         if shipment.status == "in_transit" and shipment.received_units != 0:
-            raise ValueError("in_transit shipments with receipts must use partially_received status")
+            raise ValueError(
+                "in_transit shipments with receipts must use partially_received status"
+            )
         if shipment.status == "partially_received" and not (
             0 < shipment.received_units < shipment.expected_units
         ):
@@ -232,7 +234,9 @@ def _net_destination_demands(
                     or units < 1
                     or lot_id in seen_lots
                 ):
-                    raise ValueError("received lot references and quantities must be valid and unique")
+                    raise ValueError(
+                        "received lot references and quantities must be valid and unique"
+                    )
                 seen_lots.add(lot_id)
                 received_total += units
                 lot = inventory_lots.get((shipment.destination_warehouse_id, lot_id))
@@ -556,7 +560,8 @@ def allocate_greedy_interwarehouse_transfers(
     """Return a deterministic priority-first, cheapest-lane greedy baseline.
 
     The same committed inbound and planning-horizon semantics are applied as
-    in the OR-Tools implementation. This heuristic is intentionally transparent and not globally optimal.
+    in the OR-Tools implementation. This heuristic is intentionally transparent
+    and not globally optimal.
     It is used only as a comparison baseline for the min-cost-flow evaluation.
     """
     if not inventory or not demands:
