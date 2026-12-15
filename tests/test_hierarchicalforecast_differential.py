@@ -92,7 +92,6 @@ def test_local_mint_rejects_short_residual_history_and_regularizes_singular_cova
     assert values[0][0] == pytest.approx(values[0][1] + values[0][2])
 
 
-
 def test_comparison_classifies_semantic_differences_and_reports_scale() -> None:
     result = run_optional_scenario("medium-warehouse-product-dag")
 
