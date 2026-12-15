@@ -108,7 +108,6 @@ def test_duplicate_units_and_incomplete_arms_are_rejected() -> None:
         estimate_randomized_promotion_effect(incomplete, design())
 
 
-
 def test_randomization_inference_rejects_non_complete_assignment_methods() -> None:
     units = tuple(
         PromotionExperimentUnit(
