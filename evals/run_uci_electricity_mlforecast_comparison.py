@@ -239,8 +239,7 @@ def run_comparison(
             "The 365-day initial window, 7-day horizon and 90-day origin step are specific "
             "to this daily electricity dataset and are not directly pooled with the retail "
             "protocol.",
-            "Only observed energy consumption is evaluated; no exogenous future covariates "
-            "are used.",
+            "Only observed energy consumption is evaluated; no future covariates are used.",
             "Process-wide memory and production-scale resource claims are outside this benchmark.",
         ],
     }
