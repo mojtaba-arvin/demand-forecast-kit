@@ -17,7 +17,6 @@ from typing import Protocol
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
-
 class EventType(StrEnum):
     PURCHASE_ORDER_CREATED = "purchase_order.created"
     PURCHASE_ORDER_CONFIRMED = "purchase_order.confirmed"
