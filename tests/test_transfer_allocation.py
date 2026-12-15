@@ -9,6 +9,7 @@ from demand_forecast_kit.transfer_allocation import (
     TransferLane,
     WarehouseDemand,
     WarehouseInventory,
+    TransferPlan,
     allocate_greedy_interwarehouse_transfers,
     allocate_interwarehouse_transfers,
 )
@@ -79,7 +80,7 @@ class _FakeMinCostFlow:
 
 
 def assert_plan_invariants(
-    plan: object,
+    plan: TransferPlan,
     stock: tuple[WarehouseInventory, ...],
     lanes: tuple[TransferLane, ...],
 ) -> None:
@@ -347,8 +348,6 @@ def test_allocator_maps_optional_solver_flow_to_lots_without_installing_ortools(
 def test_allocator_reports_solver_failure_without_fabricating_allocations(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from types import SimpleNamespace
-
     import demand_forecast_kit.transfer_allocation as allocation_module
 
     class FailedSolver(_FakeMinCostFlow):
