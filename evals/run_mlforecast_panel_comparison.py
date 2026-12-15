@@ -42,10 +42,11 @@ from demand_forecast_kit.retail_benchmark import (
     sha256_file,
 )
 
-try:
-    from .isolated_measurement import run_isolated
-except ImportError:
-    from isolated_measurement import run_isolated
+run_isolated = import_module(
+    f"{__package__}.isolated_measurement"
+    if __package__
+    else "isolated_measurement"
+).run_isolated
 
 DATASET_DOI = "https://doi.org/10.24432/C5BW33"
 DATASET_URL = "https://archive.ics.uci.edu/dataset/352/online-retail"
