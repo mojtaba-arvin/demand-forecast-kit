@@ -340,7 +340,7 @@ def allocate_interwarehouse_transfers(
     planning_timestamp: str,
     unmet_penalty_cost: int | None = None,
     inbound_shipments: tuple[InboundShipment, ...] = (),
-    planning_horizon_days: int,
+    planning_horizon_days: int = 7,
 ) -> TransferPlan:
     """Solve a one-period, one-SKU min-cost transfer problem.
 
@@ -661,7 +661,7 @@ def allocate_greedy_interwarehouse_transfers(
     planning_timestamp: str,
     unmet_penalty_cost: int | None = None,
     inbound_shipments: tuple[InboundShipment, ...] = (),
-    planning_horizon_days: int = 0,
+    planning_horizon_days: int = 7,
 ) -> TransferPlan:
     """Return a deterministic priority-first, cheapest-lane greedy baseline.
 
@@ -670,12 +670,12 @@ def allocate_greedy_interwarehouse_transfers(
     and not globally optimal.
     It is used only as a comparison baseline for the min-cost-flow evaluation.
     """
+    if type(inventory) is not tuple or type(lanes) is not tuple or type(demands) is not tuple:
+        raise ValueError("inventory, lanes, and demands must be immutable tuples")
     if not inventory or not demands:
         raise ValueError("inventory and destination demands are required")
     if type(planning_timestamp) is not str or not planning_timestamp.strip():
         raise ValueError("planning_timestamp must be non-blank")
-    if type(inventory) is not tuple or type(lanes) is not tuple or type(demands) is not tuple:
-        raise ValueError("inventory, lanes, and demands must be immutable tuples")
     if type(inbound_shipments) is not tuple:
         raise ValueError("inbound_shipments must be an immutable tuple")
     sku_ids = {row.sku_id for row in inventory} | {row.sku_id for row in demands}
@@ -853,6 +853,7 @@ def allocate_greedy_interwarehouse_transfers(
     return TransferPlan(
         status="greedy_with_unmet_demand" if total_unmet else "greedy_complete",
         planning_timestamp=planning_timestamp,
+        planning_horizon_days=planning_horizon_days,
         sku_id=sku_id,
         currency=plan_currency,
         allocations=tuple(allocations),
