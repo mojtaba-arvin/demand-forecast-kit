@@ -31,10 +31,7 @@ def test_hierarchicalforecast_mintrace_is_coherent_for_supported_hierarchies(
 
 def test_hierarchicalforecast_comparison_records_estimator_and_constraint_dimensions() -> None:
     result = run_optional_scenario("simple-tree")
-    dimensions = {
-        (item["method"], item["nonnegative"])
-        for item in result["hierarchicalforecast"]
-    }
+    dimensions = {(item["method"], item["nonnegative"]) for item in result["hierarchicalforecast"]}
 
     assert dimensions == {
         ("mint_cov", False),
