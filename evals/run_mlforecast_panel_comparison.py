@@ -41,6 +41,7 @@ from demand_forecast_kit.retail_benchmark import (
     prepare_daily_demand,
     sha256_file,
 )
+
 try:
     from .isolated_measurement import run_isolated
 except ImportError:
@@ -590,16 +591,36 @@ def run_comparison(
         args=(panel, config),
         timeout_seconds=3600.0,
     )
+    global_result = (
+        global_measurement["result"]
+        if global_measurement["status"] == "success"
+        else None
+    )
     isolated_resource_measurements.append(
         {
             "scope": "global_panel_candidate",
             "cohort": "all",
             "model_id": "mlforecast-global-lgbm",
             "status": global_measurement["status"],
-            "model_version": global_measurement["result"]["model_version"] if global_measurement["status"] == "success" else None,
-            "dataset_fingerprint": global_measurement["result"]["dataset_fingerprint"] if global_measurement["status"] == "success" else None,
-            "fit_seconds": global_measurement["result"]["total_fit_seconds"] if global_measurement["status"] == "success" else None,
-            "predict_seconds": global_measurement["result"]["total_predict_seconds"] if global_measurement["status"] == "success" else None,
+            "termination_reason": global_measurement["termination_reason"],
+            "model_version": (
+                global_result["model_version"] if global_result is not None else None
+            ),
+            "dataset_fingerprint": (
+                global_result["dataset_fingerprint"]
+                if global_result is not None
+                else None
+            ),
+            "fit_seconds": (
+                global_result["total_fit_seconds"]
+                if global_result is not None
+                else None
+            ),
+            "predict_seconds": (
+                global_result["total_predict_seconds"]
+                if global_result is not None
+                else None
+            ),
             "fit_predict_seconds": global_measurement["elapsed_seconds"],
             "timing_granularity": "separate_fit_and_predict",
             "baseline_rss_mb": global_measurement["baseline_rss_mb"],
@@ -611,12 +632,11 @@ def run_comparison(
             "python_stderr": global_measurement["python_stderr"],
         }
     )
-    if global_measurement["status"] != "success":
+    if global_result is None:
         raise RuntimeError(
             "isolated global MLForecast candidate failed: "
             f'{global_measurement["error_type"]}: {global_measurement["error"]}'
         )
-    global_result = global_measurement["result"]
     if qualification.dataset_fingerprint != global_result["dataset_fingerprint"]:
         raise RuntimeError("global panel fingerprint does not match the qualified input panel")
 
