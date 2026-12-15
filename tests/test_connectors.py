@@ -76,7 +76,6 @@ def event(
         source_event_time_raw=source_event_time_raw,
     )
 
-
 def test_idempotency_key_is_stable_and_source_revision_changes_identity() -> None:
     first = event()
     replay = event()
@@ -87,7 +86,6 @@ def test_idempotency_key_is_stable_and_source_revision_changes_identity() -> Non
 
     assert first.idempotency_key == replay.idempotency_key
     assert correction.idempotency_key != first.idempotency_key
-
 
 def test_unknown_event_time_is_not_replaced_by_ingestion_time() -> None:
     ingested = datetime(2025, 1, 4, 12, tzinfo=UTC)
@@ -105,7 +103,6 @@ def test_unknown_event_time_is_not_replaced_by_ingestion_time() -> None:
     assert serialized["event_time_quality"] == "unknown"
     assert serialized["source_event_time_raw"] == "provider_timestamp_unparseable"
 
-
 def test_event_envelope_rejects_naive_timestamps_and_unknown_time_without_raw_value() -> None:
     with pytest.raises(ValueError, match="timezone-aware"):
         event(event_time=datetime(2025, 1, 1, 10))
@@ -117,7 +114,6 @@ def test_event_envelope_rejects_naive_timestamps_and_unknown_time_without_raw_va
 
     with pytest.raises(ValueError, match="source_event_time_raw"):
         event(event_time_quality="unknown", source_event_time_raw=None)
-
 
 def test_event_envelope_validates_timezone_and_canonical_event_type() -> None:
     valid = event()
@@ -150,7 +146,6 @@ def test_event_envelope_validates_timezone_and_canonical_event_type() -> None:
             provenance=provenance(),
         )
 
-
 def test_payload_is_copied_and_recursively_immutable() -> None:
     source_payload: dict[str, object] = {"nested": {"quantity": 5}}
     record = event(payload=source_payload)
@@ -161,7 +156,6 @@ def test_payload_is_copied_and_recursively_immutable() -> None:
         record.payload["new"] = "value"  # type: ignore[index]
     with pytest.raises(TypeError):
         record.payload["nested"]["quantity"] = 99  # type: ignore[index]
-
 
 def test_connector_paginates_deterministically_and_replays_at_least_once() -> None:
     records = (
@@ -188,7 +182,6 @@ def test_connector_paginates_deterministically_and_replays_at_least_once() -> No
     assert second.next_cursor is None
     assert second.watermark == second.events[0].event_time
 
-
 def test_connector_cursor_is_bound_to_tenant_and_provider() -> None:
     records = (
         event(source_object_id="object-1", source_event_id="event-1"),
@@ -207,7 +200,6 @@ def test_connector_cursor_is_bound_to_tenant_and_provider() -> None:
     )
     with pytest.raises(ConnectorError, match="different tenant"):
         other_tenant.fetch_page(cursor=cursor)
-
 
 def test_since_watermark_uses_overlap_without_changing_event_time_semantics() -> None:
     records = (
@@ -256,7 +248,6 @@ def test_since_watermark_uses_overlap_without_changing_event_time_semantics() ->
     assert unknown.event_time is None
     assert unknown.ingested_at == datetime(2025, 1, 4, tzinfo=UTC)
 
-
 def test_duplicate_delivery_is_deduplicated_but_conflicting_content_is_rejected() -> None:
     original = event()
     connector = ReferenceFixtureConnector(
@@ -272,7 +263,6 @@ def test_duplicate_delivery_is_deduplicated_but_conflicting_content_is_rejected(
     )
     with pytest.raises(ConnectorError, match="conflicting immutable content"):
         conflict_connector.fetch_page()
-
 
 def test_business_event_types_remain_distinct() -> None:
     records = (
@@ -345,7 +335,6 @@ def test_business_event_types_remain_distinct() -> None:
         EventType.GOODS_RECEIPT_QUANTITY_ACCEPTED,
     }
 
-
 def test_invalid_cursor_and_nonpositive_page_size_are_rejected() -> None:
     connector = ReferenceFixtureConnector(
         ConnectorConfig(tenant_id="tenant-a", provider="erp"),
@@ -355,7 +344,6 @@ def test_invalid_cursor_and_nonpositive_page_size_are_rejected() -> None:
         connector.fetch_page(cursor="not-a-valid-cursor")
     with pytest.raises(ValueError, match="page_size"):
         ConnectorConfig(tenant_id="tenant-a", provider="erp", page_size=0)
-
 
 def test_connector_capabilities_declare_replay_and_timestamp_quality() -> None:
     connector = ReferenceFixtureConnector(
@@ -375,14 +363,11 @@ def test_connector_capabilities_declare_replay_and_timestamp_quality() -> None:
     assert health.retry_count == 0
     assert "no provider health probe" in health.warnings[0]
 
-
-
 def test_event_rejects_invalid_quality_and_non_json_payload() -> None:
     with pytest.raises(ValueError, match="event_time_quality"):
         event(event_time_quality="approximate")  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="finite JSON-compatible"):
         event(payload={"quantity": float("nan")})
-
 
 def test_event_rejects_mismatched_idempotency_key() -> None:
     valid = event()
@@ -402,7 +387,6 @@ def test_event_rejects_mismatched_idempotency_key() -> None:
             source_event_id=valid.source_event_id,
             source_revision=valid.source_revision,
         )
-
 
 def test_config_and_fixture_constructor_reject_invalid_values() -> None:
     with pytest.raises(ValueError, match="overlap_seconds"):
@@ -426,7 +410,6 @@ def test_config_and_fixture_constructor_reject_invalid_values() -> None:
             (event(),),
         )
 
-
 def test_connector_rejects_invalid_limit_and_cursor_offset() -> None:
     connector = ReferenceFixtureConnector(
         ConnectorConfig(tenant_id="tenant-a", provider="erp", page_size=2),
@@ -438,8 +421,6 @@ def test_connector_rejects_invalid_limit_and_cursor_offset() -> None:
     cursor = connector._encode_cursor(5, fingerprint)
     with pytest.raises(ConnectorError, match="offset exceeds"):
         connector.fetch_page(cursor=cursor)
-
-
 
 def test_event_payload_contract_rejects_missing_fields_and_negative_quantity() -> None:
     base = event()
@@ -468,7 +449,6 @@ def test_event_payload_contract_rejects_missing_fields_and_negative_quantity() -
             }
         )
 
-
 def test_receipt_correction_requires_superseded_event_reference() -> None:
     with pytest.raises(ValueError, match="requires supersedes_event_id"):
         event(
@@ -482,8 +462,6 @@ def test_receipt_correction_requires_superseded_event_reference() -> None:
                 "po_line_id": "po-line-1",
             },
         )
-
-
 
 def test_event_payload_timestamps_must_be_timezone_aware_iso_values() -> None:
     with pytest.raises(ValueError, match="timezone-aware"):
@@ -499,8 +477,6 @@ def test_event_payload_timestamps_must_be_timezone_aware_iso_values() -> None:
                 "po_line_id": "po-line-1",
             },
         )
-
-
 
 def test_structured_connector_error_preserves_retry_metadata() -> None:
     error = ConnectorError(
@@ -521,8 +497,6 @@ def test_structured_connector_error_preserves_retry_metadata() -> None:
             retry_after_seconds=-1,
         )
 
-
-
 def test_event_payload_rejects_blank_business_identifiers() -> None:
     with pytest.raises(ValueError, match="sku_id"):
         event(
@@ -535,8 +509,6 @@ def test_event_payload_rejects_blank_business_identifiers() -> None:
                 "status": "completed",
             }
         )
-
-
 
 def test_event_rejects_non_provenance_payload_and_blank_source_identity() -> None:
     valid = event()
@@ -569,7 +541,6 @@ def test_event_rejects_non_provenance_payload_and_blank_source_identity() -> Non
     with pytest.raises(ValueError, match="source_event_id"):
         event(source_event_id="")
 
-
 def test_unknown_event_time_cannot_carry_a_trusted_timestamp() -> None:
     valid = event()
     with pytest.raises(ValueError, match="unknown event_time must remain None"):
@@ -588,7 +559,6 @@ def test_unknown_event_time_cannot_carry_a_trusted_timestamp() -> None:
             source_event_time_raw="unparsed",
         )
 
-
 def test_shipment_dispatch_requires_a_purchase_order_or_transfer_line_reference() -> None:
     with pytest.raises(ValueError, match="requires one of"):
         event(
@@ -602,7 +572,6 @@ def test_shipment_dispatch_requires_a_purchase_order_or_transfer_line_reference(
                 "destination": "warehouse-b",
             },
         )
-
 
 def test_inventory_adjustment_allows_signed_finite_quantity_delta() -> None:
     record = event(
@@ -629,7 +598,6 @@ def test_inventory_adjustment_allows_signed_finite_quantity_delta() -> None:
             },
         )
 
-
 def test_connector_caps_large_page_size_and_rejects_naive_watermarks() -> None:
     records = (event(source_object_id="one"), event(source_object_id="two"))
     connector = ReferenceFixtureConnector(
@@ -640,7 +608,6 @@ def test_connector_caps_large_page_size_and_rejects_naive_watermarks() -> None:
     assert len(connector.fetch_page(limit=100).events) == 1
     with pytest.raises(ValueError, match="timezone-aware"):
         connector.fetch_page(since=datetime(2025, 1, 1, 10))
-
 
 def test_connector_returns_no_business_watermark_for_unknown_event_times() -> None:
     unknown = event(
@@ -657,8 +624,6 @@ def test_connector_returns_no_business_watermark_for_unknown_event_times() -> No
 
     assert page.watermark is None
     assert page.events[0].event_time is None
-
-
 
 def test_supplier_realized_lead_time_requires_physical_arrival_and_accepted_quantity() -> None:
     record = event(
@@ -697,8 +662,6 @@ def test_supplier_realized_lead_time_requires_physical_arrival_and_accepted_quan
             },
         )
 
-
-
 def test_receipt_correction_links_to_the_superseded_source_event() -> None:
     base = event()
     corrected = CanonicalEventEnvelope.create(
@@ -727,7 +690,6 @@ def test_receipt_correction_links_to_the_superseded_source_event() -> None:
     assert corrected.supersedes_event_id == "receipt-recorded-event-1"
     assert corrected.event_type == EventType.GOODS_RECEIPT_CORRECTED
     assert corrected.idempotency_key != base.idempotency_key
-
 
 def test_cursor_is_bound_to_the_exact_fixture_fingerprint() -> None:
     first = ReferenceFixtureConnector(
