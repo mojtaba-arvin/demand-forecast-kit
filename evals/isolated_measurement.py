@@ -9,8 +9,8 @@ import os
 import signal
 import sys
 import traceback
-from multiprocessing import get_context
 from collections.abc import Callable
+from multiprocessing import get_context
 from multiprocessing.connection import Connection
 from threading import Event, Thread
 from time import perf_counter
