@@ -99,6 +99,11 @@ def _add_metric_denominators(
             if row["cohort"] == summary["cohort"]
             and row["model_id"] == summary["model_id"]
         ]
+        mase_scale_values = [
+            float(row["mase_scale_denominator"])
+            for row in rows
+            if row["mase_scale_denominator"] is not None
+        ]
         summary.update(
             {
                 "wape_denominator_sum": sum(
@@ -114,30 +119,16 @@ def _add_metric_denominators(
                 "signed_bias_undefined_count": sum(
                     not bool(row["signed_bias_defined"]) for row in rows
                 ),
-                "mase_scale_defined_count": sum(
-                    row["mase_scale_denominator"] is not None for row in rows
-                ),
-                "mase_scale_undefined_count": sum(
-                    row["mase_scale_denominator"] is None for row in rows
-                ),
+                "mase_scale_defined_count": len(mase_scale_values),
+                "mase_scale_undefined_count": len(rows) - len(mase_scale_values),
                 "mase_scale_mean": (
-                    fmean(
-                        float(row["mase_scale_denominator"])
-                        for row in rows
-                        if row["mase_scale_denominator"] is not None
-                    )
-                    if any(row["mase_scale_denominator"] is not None for row in rows)
-                    else None
+                    fmean(mase_scale_values) if mase_scale_values else None
                 ),
                 "mase_scale_median": (
-                    median(
-                        float(row["mase_scale_denominator"])
-                        for row in rows
-                        if row["mase_scale_denominator"] is not None
-                    )
-                    if any(row["mase_scale_denominator"] is not None for row in rows)
-                    else None
+                    median(mase_scale_values) if mase_scale_values else None
                 ),
+                "mase_scale_min": min(mase_scale_values) if mase_scale_values else None,
+                "mase_scale_max": max(mase_scale_values) if mase_scale_values else None,
             }
         )
 
@@ -348,6 +339,7 @@ def run_cold_start_comparison(
                 "global_model": global_result,
                 "global_model_failure": global_failure,
                 "baseline_summaries": baseline_summaries,
+                "baseline_evaluations": baseline_evaluations,
                 "baseline_failures": baseline_failures,
                 "paired_comparisons": comparisons,
             }
