@@ -60,10 +60,18 @@ def build_cold_start_panel(
 
     cutoff = first_day + timedelta(days=history_days)
     initial = daily.filter(pl.col("timestamp") < cutoff)
+    calendar_days = daily.get_column("timestamp").n_unique()
     eligible = (
         daily.group_by("series_id")
-        .agg(pl.len().alias("total_days"))
-        .filter(pl.col("total_days") >= history_days + horizon_days)
+        .agg(
+            pl.len().alias("total_days"),
+            pl.col("timestamp").n_unique().alias("unique_days"),
+        )
+        .filter(
+            (pl.col("total_days") == calendar_days)
+            & (pl.col("unique_days") == calendar_days)
+            & (pl.col("total_days") >= history_days + horizon_days)
+        )
         .select("series_id")
     )
     initial_counts = (
