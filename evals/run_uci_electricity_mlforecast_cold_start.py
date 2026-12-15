@@ -78,7 +78,7 @@ def _training_values_for_series(
         for value in (
             panel.filter(
                 (pl.col("series_id").cast(pl.String) == str(series_id))
-                & (pl.col("timestamp") <= train_end)
+                & (pl.col("timestamp").cast(pl.Datetime) <= train_end)
             )
             .sort("timestamp")
             .tail(history_days)
