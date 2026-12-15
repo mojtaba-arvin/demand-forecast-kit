@@ -14,7 +14,7 @@ The first OR-Tools experiment is intentionally limited to one SKU, one planning 
 - Each destination demand is the shortage before committed inbound arrivals are netted, after the caller has already accounted for on-hand stock; it has required units, a non-negative priority, and a handling class. Priority affects only the penalty assigned to unmet demand; it is not a full service-level objective.
 - Inbound shipments are separate records with shipment ID, destination, SKU, ETA, expected units, received units, lifecycle status, handling class, and received lot references. Only outstanding units from `in_transit` or `partially_received` shipments with ETA inside the explicit planning horizon reduce destination shortage. `planned`, `cancelled`, `received`, and out-of-horizon shipments do not reduce it.
 - Received units are not netted a second time: each received quantity must already be represented by destination on-hand lot records, and the shipment's received-lot references are validated against those lots.
-- All quantities are integer units. A plan and each allocation report the explicit lane currency; a plan with no lanes reports `currency: null`. No implicit currency conversion or mixed-currency objective is allowed.
+- All quantities are integer units. A plan and each allocation report the explicit lane currency; a plan with no lanes reports `currency: null`. `unmet_penalty_cost` and `total_cost` use the same currency minor-unit basis. No implicit currency conversion or mixed-currency objective is allowed.
 
 ## Optimization semantics
 
