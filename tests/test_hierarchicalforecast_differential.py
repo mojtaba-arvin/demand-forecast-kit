@@ -11,7 +11,15 @@ def run_optional_scenario(name: str, *, seed: int = 42) -> dict[str, object]:
     return _run_scenario(name, seed=seed, residual_count=64, forecast_samples=8)
 
 
-@pytest.mark.parametrize("scenario", ["simple-tree", "sku-location-grouped-dag", "sparse-warehouse-product-dag", "medium-warehouse-product-dag"])
+@pytest.mark.parametrize(
+    "scenario",
+    [
+        "simple-tree",
+        "sku-location-grouped-dag",
+        "sparse-warehouse-product-dag",
+        "medium-warehouse-product-dag",
+    ],
+)
 def test_hierarchicalforecast_mintrace_is_coherent_for_supported_hierarchies(
     scenario: str,
 ) -> None:
