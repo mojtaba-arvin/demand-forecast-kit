@@ -13,6 +13,7 @@ on:
       - "src/demand_forecast_kit/**"
       - "tests/test_uci_benchmark.py"
       - "tests/test_mlforecast_panel_comparison.py"
+      - "tests/test_mlforecast_panel_comparison.py"
       - "pyproject.toml"
   pull_request:
     paths:
@@ -22,6 +23,7 @@ on:
       - "evals/run_uci_online_retail_e2e.py"
       - "src/demand_forecast_kit/**"
       - "tests/test_uci_benchmark.py"
+      - "tests/test_mlforecast_panel_comparison.py"
       - "pyproject.toml"
   workflow_dispatch:
 
