@@ -889,3 +889,75 @@ def test_service_priority_weights_unmet_demand_before_equal_cost_destinations() 
 
     assert {row.destination_warehouse_id for row in plan.allocations} == {"B"}
     assert plan.unmet_by_warehouse == {"C": 5}
+
+
+def test_lane_transit_beyond_planning_horizon_is_reported_as_unmet() -> None:
+    plan = allocate_greedy_interwarehouse_transfers(
+        (inventory("A", 5),),
+        (_lane("A", "B", 1, 5, 3, lane_id="slow-lane"),),
+        (WarehouseDemand("B", "sku-1", 5),),
+        planning_timestamp="2026-01-01T00:00:00Z",
+        planning_horizon_days=2,
+    )
+
+    assert plan.total_transferred_units == 0
+    assert plan.total_unmet_units == 5
+    assert plan.planning_horizon_days == 2
+
+
+def test_zero_net_demand_short_circuits_without_loading_ortools(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fail_import(_name: str) -> object:
+        raise AssertionError("OR-Tools must not load for zero net demand")
+
+    monkeypatch.setattr("demand_forecast_kit.transfer_allocation.import_module", fail_import)
+    plan = allocate_interwarehouse_transfers(
+        (inventory("A", 5),),
+        (_lane("A", "B", 1, 5, 1, lane_id="no-demand-lane"),),
+        (WarehouseDemand("B", "sku-1", 0),),
+        planning_timestamp="2026-01-01T00:00:00Z",
+    )
+
+    assert plan.status == "optimal"
+    assert plan.total_transferred_units == 0
+    assert plan.total_unmet_units == 0
+    assert plan.unused_surplus_by_warehouse == {"A": 5}
+    assert plan.currency == "EUR"
+
+
+def test_planning_inputs_reject_mutable_collections() -> None:
+    with pytest.raises(ValueError, match="immutable tuples"):
+        allocate_interwarehouse_transfers(
+            [inventory("A", 5)],  # type: ignore[arg-type]
+            (),
+            (WarehouseDemand("B", "sku-1", 5),),
+            planning_timestamp="2026-01-01T00:00:00Z",
+        )
+
+
+def test_lane_currency_and_shelf_life_contracts_are_validated() -> None:
+    with pytest.raises(ValueError, match="three-letter uppercase"):
+        allocate_interwarehouse_transfers(
+            (inventory("A", 5),),
+            (_lane("A", "B", 1, 5, 1, lane_id="bad-currency", currency="euro"),),
+            (WarehouseDemand("B", "sku-1", 5),),
+            planning_timestamp="2026-01-01T00:00:00Z",
+        )
+    with pytest.raises(ValueError, match="min_remaining_shelf_life_days"):
+        allocate_interwarehouse_transfers(
+            (inventory("A", 5),),
+            (
+                _lane(
+                    "A",
+                    "B",
+                    1,
+                    5,
+                    1,
+                    lane_id="negative-shelf-life",
+                    min_remaining_shelf_life_days=-1,
+                ),
+            ),
+            (WarehouseDemand("B", "sku-1", 5),),
+            planning_timestamp="2026-01-01T00:00:00Z",
+        )
