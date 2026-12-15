@@ -13,9 +13,7 @@ def test_electricity_cohorts_are_frozen_from_initial_training_window() -> None:
     profiles = {
         "client-dense": lambda day: 1.0,
         "client-intermittent": lambda day: 1.0 if day < 20 else 0.0,
-        "client-very-intermittent": lambda day: (
-            1.0 if day < 8 or day >= 365 else 0.0
-        ),
+        "client-very-intermittent": lambda day: 1.0 if day < 8 or day >= 365 else 0.0,
     }
     for series_id, demand_at in profiles.items():
         for offset in range(372):
