@@ -249,6 +249,7 @@ EVENT_NONNEGATIVE_QUANTITY_FIELDS: dict[EventType, tuple[str, ...]] = {
     EventType.SUPPLIER_LEAD_TIME_OBSERVED: ("accepted_quantity",),
 }
 
+
 def _nonblank(name: str, value: str) -> None:
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{name} must be a non-empty string")
