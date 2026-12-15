@@ -43,9 +43,7 @@ from demand_forecast_kit.retail_benchmark import (
 )
 
 run_isolated = import_module(
-    f"{__package__}.isolated_measurement"
-    if __package__
-    else "isolated_measurement"
+    f"{__package__}.isolated_measurement" if __package__ else "isolated_measurement"
 ).run_isolated
 
 DATASET_DOI = "https://doi.org/10.24432/C5BW33"
