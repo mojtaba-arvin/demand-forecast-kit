@@ -167,7 +167,6 @@ def allocate_interwarehouse_transfers(
             raise ValueError(f"duplicate destination demand: {row.warehouse_id}")
         demand_by_warehouse[row.warehouse_id] = row.required_units
 
-    warehouses = set(positions) | set(demand_by_warehouse)
     for lane in lanes:
         if lane.source_warehouse_id not in positions or lane.destination_warehouse_id not in demand_by_warehouse:
             raise ValueError("each lane must connect a known inventory source to a demanded destination")
@@ -192,6 +191,7 @@ def allocate_interwarehouse_transfers(
         and any(
             row.warehouse_id == lane.source_warehouse_id
             and row.transferable_units > 0
+            and row.handling_class == lane.handling_class
             for row in inventory
         )
         and any(
@@ -212,15 +212,18 @@ def allocate_interwarehouse_transfers(
     except ImportError as exc:
         raise RuntimeError('Install the optional "allocation-research" extra to run OR-Tools.') from exc
 
-    source_nodes = {warehouse: index for index, warehouse in enumerate(sorted(warehouses))}
-    next_node = len(source_nodes)
-    dummy_source = next_node
-    sink = next_node + 1
+    source_nodes = {warehouse: index for index, warehouse in enumerate(sorted(positions))}
+    demand_offset = len(source_nodes)
+    demand_nodes = {
+        warehouse: demand_offset + index
+        for index, warehouse in enumerate(sorted(demand_by_warehouse))
+    }
+    dummy_source = demand_offset + len(demand_nodes)
+    sink = dummy_source + 1
     solver = min_cost_flow.SimpleMinCostFlow()
     arc_meta: list[tuple[str, Any]] = []
 
     for lane in eligible_lanes:
-        destination = lane.destination_warehouse_id
         lot_rows = tuple(
             row for row in inventory
             if row.warehouse_id == lane.source_warehouse_id
@@ -232,7 +235,7 @@ def allocate_interwarehouse_transfers(
             continue
         arc = solver.add_arc_with_capacity_and_unit_cost(
             source_nodes[lane.source_warehouse_id],
-            source_nodes[destination],
+            demand_nodes[lane.destination_warehouse_id],
             capacity,
             lane.unit_cost,
         )
@@ -250,12 +253,14 @@ def allocate_interwarehouse_transfers(
             demand_priority = next(row.priority for row in demands if row.warehouse_id == warehouse)
             destination_penalty = penalty * (demand_priority + 1)
             arc = solver.add_arc_with_capacity_and_unit_cost(
-                dummy_source, source_nodes[warehouse], required, destination_penalty
+                dummy_source, demand_nodes[warehouse], required, destination_penalty
             )
             arc_meta.append(("unmet", (warehouse, arc, destination_penalty)))
 
-    for warehouse, supply in source_nodes.items():
-        solver.set_node_supply(supply, positions.get(warehouse, 0) - demand_by_warehouse.get(warehouse, 0))
+    for warehouse, node in source_nodes.items():
+        solver.set_node_supply(node, positions[warehouse])
+    for warehouse, node in demand_nodes.items():
+        solver.set_node_supply(node, -demand_by_warehouse[warehouse])
     solver.set_node_supply(dummy_source, total_demand)
     solver.set_node_supply(sink, -total_supply)
 
