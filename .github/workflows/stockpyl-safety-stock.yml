@@ -24,7 +24,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: stockpyl-inventory-\${{ github.ref_name }}
+  group: stockpyl-inventory
   cancel-in-progress: false
 
 jobs:
