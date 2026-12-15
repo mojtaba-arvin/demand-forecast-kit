@@ -199,13 +199,15 @@ def _run_global_mlforecast(
     splits = rolling_origin_splits(len(timestamps), config)
     evaluations: list[dict[str, Any]] = []
     fold_runtimes: list[float] = []
+    fold_fit_runtimes: list[float] = []
+    fold_predict_runtimes: list[float] = []
+    fold_timings: list[dict[str, float | int]] = []
 
     for split in splits:
         train_end = timestamps[split.train_end - 1]
         test_start = timestamps[split.test_start]
         test_end = timestamps[split.test_end - 1]
         training_panel = _training_panel_for_origin(panel, train_end)
-        started = perf_counter()
         forecaster = MLForecast(
             models={
                 "mlforecast_global_lgbm": LGBMRegressor(
@@ -226,10 +228,22 @@ def _run_global_mlforecast(
             date_features=["weekday"],
             num_threads=1,
         )
+        fit_started = perf_counter()
         forecaster.fit(training_panel)
+        fit_elapsed = perf_counter() - fit_started
+        predict_started = perf_counter()
         predictions_raw = forecaster.predict(h=config.horizon)
-        elapsed = perf_counter() - started
-        fold_runtimes.append(elapsed)
+        predict_elapsed = perf_counter() - predict_started
+        fold_fit_runtimes.append(fit_elapsed)
+        fold_predict_runtimes.append(predict_elapsed)
+        fold_runtimes.append(fit_elapsed + predict_elapsed)
+        fold_timings.append(
+            {
+                "fold": split.fold,
+                "fit_seconds": fit_elapsed,
+                "predict_seconds": predict_elapsed,
+            }
+        )
 
         predictions = (
             predictions_raw
@@ -323,8 +337,11 @@ def _run_global_mlforecast(
         },
         "fold_count": len(splits),
         "series_count": len(histories),
+        "total_fit_seconds": sum(fold_fit_runtimes),
+        "total_predict_seconds": sum(fold_predict_runtimes),
         "total_fit_predict_seconds": sum(fold_runtimes),
         "mean_fit_predict_seconds_per_fold": fmean(fold_runtimes),
+        "fold_timings": fold_timings,
         "summaries_by_cohort": summaries,
         "evaluations": evaluations,
     }
