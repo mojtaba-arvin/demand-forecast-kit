@@ -5,8 +5,8 @@ import pytest
 from demand_forecast_kit.quasi_experimental_promotion import (
     DifferenceInDifferencesDesign,
     PromotionPanelObservation,
-    estimate_difference_in_differences,
     _slope,
+    estimate_difference_in_differences,
 )
 
 
@@ -184,7 +184,7 @@ def test_invalid_design_windows_and_thresholds_are_rejected() -> None:
         estimate_difference_in_differences(panel(), design(bootstrap_samples=99))
     with pytest.raises(ValueError, match="non-negative integer"):
         estimate_difference_in_differences(panel(), design(analysis_seed=-1))
-    with pytest.raises(ValueError, match=r"in \\(0, 1\\]"):
+    with pytest.raises(ValueError, match=r"in \(0, 1\]"):
         estimate_difference_in_differences(
             panel(), design(min_common_support_fraction=0.0)
         )
@@ -200,6 +200,10 @@ def test_invalid_panel_rows_and_assignment_changes_are_rejected() -> None:
     with pytest.raises(ValueError, match="outside the declared"):
         estimate_difference_in_differences(
             (PromotionPanelObservation("unit-x", 99, True, 1.0),), design()
+        )
+    with pytest.raises(ValueError, match="outside the declared"):
+        estimate_difference_in_differences(
+            (PromotionPanelObservation("unit-x", 0.0, True, 1.0),), design()
         )
     with pytest.raises(ValueError, match="treated must be boolean"):
         estimate_difference_in_differences(
