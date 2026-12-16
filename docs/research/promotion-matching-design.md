@@ -5,12 +5,13 @@
 The input contains one record per independent assignment/interference unit. Unit IDs must be unique; repeated panel rows are not accepted as independent matching units. The caller supplies the propensity score and pre-treatment covariates, with a frozen score-model label.
 
 The design records:
+- A pre-treatment cohort-selection basis and a declaration that the complete matching design was frozen before outcome review.
 - The treatment-start period.
 - The exact sorted, unique covariate lookback periods, all strictly before treatment starts.
 - The ordered covariate names and ATT estimand.
 - A complete-case missingness policy. Every unit must provide every declared finite covariate; no imputation or automatic row dropping is performed.
 
-The function validates and retains this metadata, but cannot independently prove that the supplied covariate values were computed from the declared periods or audit how the propensity-score model was fitted. Preserve the raw pre-treatment panel, aggregation code, and score-model provenance with the experiment evidence.
+The function validates and retains this metadata, but cannot independently prove that cohort selection or design freeze actually preceded outcome review, that supplied covariate values were computed from the declared periods, or how the propensity-score model was fitted. Preserve dated protocol evidence, the raw pre-treatment panel, aggregation code, and score-model provenance with the experiment evidence.
 
 ## Matching and diagnostics
 
