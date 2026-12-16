@@ -1,0 +1,103 @@
+from __future__ import annotations
+
+import pytest
+
+from demand_forecast_kit.quasi_experimental_promotion import (
+    DifferenceInDifferencesDesign,
+    PromotionPanelObservation,
+    estimate_difference_in_differences,
+)
+
+
+def design(**overrides: object) -> DifferenceInDifferencesDesign:
+    values: dict[str, object] = {
+        "experiment_id": "did-promotion-001",
+        "pre_periods": (0, 1, 2, 3),
+        "post_periods": (4, 5),
+        "max_pretrend_slope_difference": 0.5,
+        "max_placebo_effect": 1.0,
+        "min_units_per_arm": 10,
+        "bootstrap_samples": 300,
+        "analysis_seed": 19,
+    }
+    values.update(overrides)
+    return DifferenceInDifferencesDesign(**values)  # type: ignore[arg-type]
+
+
+def panel(*, treated_trend_delta: float = 0.0, effect: float = 5.0) -> tuple[PromotionPanelObservation, ...]:
+    rows = []
+    for unit in range(60):
+        treated = unit < 30
+        unit_offset = float(unit % 7) / 10.0
+        for period in range(6):
+            trend = 2.0 * period
+            pretrend = treated_trend_delta * period if treated else 0.0
+            treatment_effect = effect if treated and period >= 4 else 0.0
+            rows.append(
+                PromotionPanelObservation(
+                    unit_id=f"unit-{unit}",
+                    period=period,
+                    treated=treated,
+                    outcome=100.0 + unit_offset + trend + pretrend + treatment_effect,
+                )
+            )
+    return tuple(rows)
+
+
+def test_did_recovers_known_effect_and_cluster_bootstrap_is_reproducible() -> None:
+    result = estimate_difference_in_differences(panel(), design())
+    repeated = estimate_difference_in_differences(panel(), design())
+
+    assert result.status == "identified_under_declared_diagnostics"
+    assert result.causal_estimate == pytest.approx(5.0)
+    assert result.confidence_interval == repeated.confidence_interval
+    assert result.confidence_interval is not None
+    assert result.confidence_interval[0] <= 5.0 <= result.confidence_interval[1]
+    assert result.treatment_units == 30
+    assert result.control_units == 30
+    assert result.pretrend_slope_difference == pytest.approx(0.0)
+    assert result.placebo_effect == pytest.approx(0.0)
+
+
+def test_material_pretrend_violation_returns_not_identified_without_estimate() -> None:
+    result = estimate_difference_in_differences(
+        panel(treated_trend_delta=2.0),
+        design(max_pretrend_slope_difference=0.25, max_placebo_effect=0.5),
+    )
+
+    assert result.status == "not_identified"
+    assert result.causal_estimate is None
+    assert result.confidence_interval is None
+    assert "pretrend_slope_difference_exceeds_predeclared_tolerance" in result.diagnostics
+
+
+def test_insufficient_common_support_returns_not_identified() -> None:
+    observations = tuple(
+        row for row in panel() if int(row.unit_id.split("-")[1]) < 15
+    )
+    result = estimate_difference_in_differences(
+        observations, design(min_units_per_arm=10)
+    )
+
+    assert result.status == "not_identified"
+    assert result.causal_estimate is None
+    assert "insufficient_independent_units_or_common_support" in result.diagnostics
+
+
+def test_incomplete_panel_and_duplicate_unit_period_are_rejected() -> None:
+    rows = list(panel())
+    with pytest.raises(ValueError, match="complete balanced panel"):
+        estimate_difference_in_differences(rows[:-1], design())
+
+    with pytest.raises(ValueError, match="exactly one"):
+        estimate_difference_in_differences(
+            (*panel(), panel()[0]), design()
+        )
+
+
+def test_insufficient_preperiod_history_is_rejected() -> None:
+    with pytest.raises(ValueError, match="four pre-treatment"):
+        estimate_difference_in_differences(
+            panel(),
+            design(pre_periods=(0, 1, 2), post_periods=(3, 4, 5)),
+        )
