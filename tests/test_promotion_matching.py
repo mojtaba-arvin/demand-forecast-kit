@@ -15,6 +15,9 @@ def design(**overrides: object) -> PromotionMatchingDesign:
         "propensity_score_model": "frozen-logistic-score-v1",
         "covariate_names": ("baseline_demand", "baseline_price"),
         "caliper": 0.15,
+        "treatment_start_period": 4,
+        "covariate_lookback_periods": (0, 1, 2, 3),
+        "missingness_policy": "complete_case",
         "tie_break_seed": 17,
         "min_common_support_fraction": 0.8,
         "max_abs_standardized_mean_difference": 0.1,
@@ -53,6 +56,9 @@ def test_matching_reports_deterministic_cohort_balance_and_no_causal_estimate() 
 
     assert result.status == "matched_design"
     assert result.estimand == "ATT"
+    assert result.treatment_start_period == 4
+    assert result.covariate_lookback_periods == (0, 1, 2, 3)
+    assert result.missingness_policy == "complete_case"
     assert result.matched_treatment_units == 10
     assert result.matched_control_assignments == 10
     assert result.unmatched_treatment_units == 0
@@ -192,6 +198,12 @@ def test_invalid_matching_design_contracts_are_rejected() -> None:
         (design(experiment_id=" "), "experiment_id"),
         (design(propensity_score_model=" "), "propensity_score_model"),
         (design(estimand="ATE"), "ATT"),
+        (design(treatment_start_period=3), "before treatment starts"),
+        (design(treatment_start_period=True), "treatment_start_period"),
+        (design(covariate_lookback_periods=()), "lookback periods"),
+        (design(covariate_lookback_periods=(0, 2, 1, 3)), "sorted and unique"),
+        (design(covariate_lookback_periods=(0, 1, 2, 3.5)), "lookback periods"),
+        (design(missingness_policy="mean_impute"), "complete_case"),
         (design(covariate_names=()), "pre-treatment covariate"),
         (design(covariate_names=("x", "x")), "unique"),
         (design(caliper=0.0), "caliper"),
