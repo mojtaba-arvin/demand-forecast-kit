@@ -233,7 +233,14 @@ def evaluate_promotion_did_sensitivity(
             continue
 
         cohort_ids = set(treated_ids) | set(control_ids)
-        cohort_rows = [row for row in observations if row.unit_id in cohort_ids]
+        declared_periods = set(
+            specification.pre_periods + specification.post_periods
+        )
+        cohort_rows = [
+            row
+            for row in observations
+            if row.unit_id in cohort_ids and row.period in declared_periods
+        ]
         expected_assignment = {unit_id: True for unit_id in treated_ids}
         expected_assignment.update({unit_id: False for unit_id in control_ids})
         if any(row.treated != expected_assignment[row.unit_id] for row in cohort_rows):
