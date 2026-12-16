@@ -115,22 +115,15 @@ def estimate_promotion_pull_forward(
     if tuple(sorted(set(design.washout_periods))) != design.washout_periods:
         raise ValueError("washout_periods must be sorted and unique")
     all_windows = (
-        set(design.pre_periods)
-        | set(design.campaign_periods)
-        | set(design.washout_periods)
+        set(design.pre_periods) | set(design.campaign_periods) | set(design.washout_periods)
     )
-    if (
-        len(all_windows)
-        != len(design.pre_periods)
-        + len(design.campaign_periods)
-        + len(design.washout_periods)
+    if len(all_windows) != len(design.pre_periods) + len(design.campaign_periods) + len(
+        design.washout_periods
     ):
         raise ValueError("pre, campaign, and washout periods must be disjoint")
     if design.pre_periods[-1] >= design.campaign_periods[0]:
         raise ValueError("pre-treatment periods must precede the campaign window")
-    if design.washout_periods and (
-        design.campaign_periods[-1] >= design.washout_periods[0]
-    ):
+    if design.washout_periods and (design.campaign_periods[-1] >= design.washout_periods[0]):
         raise ValueError("washout periods must follow the campaign window")
     if type(design.min_units_per_arm) is not int or design.min_units_per_arm < 2:
         raise ValueError("min_units_per_arm must be an integer >= 2")
@@ -145,9 +138,7 @@ def estimate_promotion_pull_forward(
     if not observations:
         raise ValueError("at least one pull-forward observation is required")
 
-    expected_periods = set(
-        design.pre_periods + design.campaign_periods + design.washout_periods
-    )
+    expected_periods = set(design.pre_periods + design.campaign_periods + design.washout_periods)
     assignments: dict[str, bool] = {}
     panel: dict[str, dict[int, PromotionPullForwardObservation]] = {}
     for row in observations:
@@ -268,15 +259,9 @@ def estimate_promotion_pull_forward(
     treatment_campaign = [
         unit_window_change(unit, design.campaign_periods) for unit in treatment_ids
     ]
-    control_campaign = [
-        unit_window_change(unit, design.campaign_periods) for unit in control_ids
-    ]
-    treatment_washout = [
-        unit_window_change(unit, design.washout_periods) for unit in treatment_ids
-    ]
-    control_washout = [
-        unit_window_change(unit, design.washout_periods) for unit in control_ids
-    ]
+    control_campaign = [unit_window_change(unit, design.campaign_periods) for unit in control_ids]
+    treatment_washout = [unit_window_change(unit, design.washout_periods) for unit in treatment_ids]
+    control_washout = [unit_window_change(unit, design.washout_periods) for unit in control_ids]
     treatment_cumulative = [unit_cumulative_change(unit) for unit in treatment_ids]
     control_cumulative = [unit_cumulative_change(unit) for unit in control_ids]
 

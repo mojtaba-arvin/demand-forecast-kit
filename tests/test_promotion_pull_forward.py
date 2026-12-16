@@ -43,7 +43,9 @@ def panel(
             effect = (
                 campaign_lift
                 if treated and campaign
-                else washout_change if treated and washout else 0.0
+                else washout_change
+                if treated and washout
+                else 0.0
             )
             rows.append(
                 PromotionPullForwardObservation(
@@ -136,7 +138,6 @@ def test_incomplete_panel_and_duplicate_unit_period_are_rejected() -> None:
         estimate_promotion_pull_forward((*panel(), panel()[0]), design())
 
 
-
 def test_empty_washout_window_returns_incomplete_horizon() -> None:
     result = estimate_promotion_pull_forward(
         tuple(row for row in panel() if row.period < 4),
@@ -176,57 +177,39 @@ def test_invalid_pull_forward_observations_and_assignments_are_rejected() -> Non
 
     invalid_rows = [
         (
-            PromotionPullForwardObservation(
-                "", 0, True, 1.0, True, False
-            ),
+            PromotionPullForwardObservation("", 0, True, 1.0, True, False),
             "unit_id",
         ),
         (
-            PromotionPullForwardObservation(
-                "unit-x", 99, True, 1.0, True, False
-            ),
+            PromotionPullForwardObservation("unit-x", 99, True, 1.0, True, False),
             "outside the declared",
         ),
         (
-            PromotionPullForwardObservation(
-                "unit-x", 0.0, True, 1.0, True, False
-            ),
+            PromotionPullForwardObservation("unit-x", 0.0, True, 1.0, True, False),
             "outside the declared",
         ),
         (
-            PromotionPullForwardObservation(
-                "unit-x", 0, 1, 1.0, True, False
-            ),
+            PromotionPullForwardObservation("unit-x", 0, 1, 1.0, True, False),
             "treated must be boolean",
         ),
         (
-            PromotionPullForwardObservation(
-                "unit-x", 0, True, 1.0, 1, False
-            ),
+            PromotionPullForwardObservation("unit-x", 0, True, 1.0, 1, False),
             "flags must be boolean",
         ),
         (
-            PromotionPullForwardObservation(
-                "unit-x", 0, True, 1.0, True, 0
-            ),
+            PromotionPullForwardObservation("unit-x", 0, True, 1.0, True, 0),
             "flags must be boolean",
         ),
         (
-            PromotionPullForwardObservation(
-                "unit-x", 0, True, 1.0, True, False, 1
-            ),
+            PromotionPullForwardObservation("unit-x", 0, True, 1.0, True, False, 1),
             "flags must be boolean",
         ),
         (
-            PromotionPullForwardObservation(
-                "unit-x", 0, True, 1.0, True, False, False, 1
-            ),
+            PromotionPullForwardObservation("unit-x", 0, True, 1.0, True, False, False, 1),
             "flags must be boolean",
         ),
         (
-            PromotionPullForwardObservation(
-                "unit-x", 0, True, float("nan"), True, False
-            ),
+            PromotionPullForwardObservation("unit-x", 0, True, float("nan"), True, False),
             "finite and complete",
         ),
         (
