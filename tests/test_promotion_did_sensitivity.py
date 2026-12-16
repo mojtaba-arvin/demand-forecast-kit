@@ -165,7 +165,9 @@ def test_invalid_window_is_retained_with_explicit_failure_status() -> None:
         design(specs, min_valid_specification_fraction=0.5),
     )
     failed = next(
-        item for item in result.specifications if item.specification_id == "invalid-window"
+        item
+        for item in result.specifications
+        if item.specification_id == "invalid-window"
     )
 
     assert failed.status == "not_identified"
@@ -190,7 +192,9 @@ def test_missing_predeclared_cohort_unit_is_not_dropped() -> None:
         design(specs, min_valid_specification_fraction=0.5),
     )
     failed = next(
-        item for item in result.specifications if item.specification_id == "missing-unit"
+        item
+        for item in result.specifications
+        if item.specification_id == "missing-unit"
     )
 
     assert failed.status == "not_identified"
