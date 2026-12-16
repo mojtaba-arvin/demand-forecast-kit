@@ -91,7 +91,8 @@ class PromotionDiDSensitivityResult:
 
 
 def _is_finite_number(value: object) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and isfinite(float(value))
+    is_numeric = isinstance(value, (int, float)) and not isinstance(value, bool)
+    return is_numeric and isfinite(float(value))
 
 
 def _effect_direction(value: float) -> int:
@@ -302,7 +303,8 @@ def evaluate_promotion_did_sensitivity(
     valid_fraction = len(valid_estimates) / len(results)
     diagnostics: list[str] = []
 
-    primary_valid = primary.status == "identified_under_declared_diagnostics" and primary.estimate is not None
+    primary_identified = primary.status == "identified_under_declared_diagnostics"
+    primary_valid = primary_identified and primary.estimate is not None
     if not primary_valid:
         diagnostics.append("primary_specification_not_identified")
     if valid_fraction < design.min_valid_specification_fraction:
