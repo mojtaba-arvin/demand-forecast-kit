@@ -9,22 +9,29 @@ from demand_forecast_kit.quasi_experimental_promotion import (
 )
 
 
-def design(**overrides: object) -> DifferenceInDifferencesDesign:
-    values: dict[str, object] = {
-        "experiment_id": "did-promotion-001",
-        "pre_periods": (0, 1, 2, 3),
-        "post_periods": (4, 5),
-        "max_pretrend_slope_difference": 0.5,
-        "max_placebo_effect": 1.0,
-        "min_units_per_arm": 10,
-        "bootstrap_samples": 300,
-        "analysis_seed": 19,
-    }
-    values.update(overrides)
-    return DifferenceInDifferencesDesign(**values)  # type: ignore[arg-type]
+def design(
+    *,
+    max_pretrend_slope_difference: float = 0.5,
+    max_placebo_effect: float = 1.0,
+    min_units_per_arm: int = 10,
+    pre_periods: tuple[int, ...] = (0, 1, 2, 3),
+    post_periods: tuple[int, ...] = (4, 5),
+) -> DifferenceInDifferencesDesign:
+    return DifferenceInDifferencesDesign(
+        experiment_id="did-promotion-001",
+        pre_periods=pre_periods,
+        post_periods=post_periods,
+        max_pretrend_slope_difference=max_pretrend_slope_difference,
+        max_placebo_effect=max_placebo_effect,
+        min_units_per_arm=min_units_per_arm,
+        bootstrap_samples=300,
+        analysis_seed=19,
+    )
 
 
-def panel(*, treated_trend_delta: float = 0.0, effect: float = 5.0) -> tuple[PromotionPanelObservation, ...]:
+def panel(
+    *, treated_trend_delta: float = 0.0, effect: float = 5.0
+) -> tuple[PromotionPanelObservation, ...]:
     rows = []
     for unit in range(60):
         treated = unit < 30
@@ -81,7 +88,7 @@ def test_insufficient_common_support_returns_not_identified() -> None:
 
     assert result.status == "not_identified"
     assert result.causal_estimate is None
-    assert "insufficient_independent_units_or_common_support" in result.diagnostics
+    assert "insufficient_independent_units_per_arm" in result.diagnostics
 
 
 def test_incomplete_panel_and_duplicate_unit_period_are_rejected() -> None:
