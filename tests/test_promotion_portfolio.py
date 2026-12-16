@@ -49,10 +49,14 @@ def panel(
                     available=not stockout,
                     stockout_censored=stockout,
                     spillover_exposed=control_spillover and not treated,
-                    promoted_sku_revenue=100.0 + (promoted_sku_lift * 10 if treated and post else 0.0),
-                    category_net_revenue=1000.0 + (category_net_lift * 10 if treated and post else 0.0),
-                    promoted_sku_contribution_margin=20.0 + (promoted_sku_lift * 2 if treated and post else 0.0),
-                    category_net_contribution_margin=200.0 + (category_net_lift * 2 if treated and post else 0.0),
+                    promoted_sku_revenue=100.0
+                    + (promoted_sku_lift * 10 if treated and post else 0.0),
+                    category_net_revenue=1000.0
+                    + (category_net_lift * 10 if treated and post else 0.0),
+                    promoted_sku_contribution_margin=20.0
+                    + (promoted_sku_lift * 2 if treated and post else 0.0),
+                    category_net_contribution_margin=200.0
+                    + (category_net_lift * 2 if treated and post else 0.0),
                     category_member_sku_ids=("sku-17", "sku-18"),
                 )
             )
