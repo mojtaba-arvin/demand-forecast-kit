@@ -105,7 +105,6 @@ def test_github_hosted_comparison_keeps_cpu_and_kernel_exact() -> None:
         compare(kernel_mismatch, baseline)
 
 
-
 def make_calibrated_report(seconds: float) -> dict[str, object]:
     report = make_report(seconds)
     report["baseline_type"] = "calibrated-performance-baseline"
