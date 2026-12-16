@@ -129,7 +129,7 @@ def test_sign_reversal_across_predeclared_cohorts_fails_stability() -> None:
     assert result.primary_estimate == pytest.approx(0.0)
 
 
-def test_undersized_cohort_is_reported_without_silently_omitting_specification() -> None:
+def test_undersized_cohort_remains_visible_without_estimate() -> None:
     specs = (
         specification("primary"),
         specification(
@@ -143,7 +143,9 @@ def test_undersized_cohort_is_reported_without_silently_omitting_specification()
         panel(),
         design(specs, min_valid_specification_fraction=0.5),
     )
-    failed = next(item for item in result.specifications if item.specification_id == "undersized")
+    failed = next(
+        item for item in result.specifications if item.specification_id == "undersized"
+    )
 
     assert result.attempted_specifications == 2
     assert result.valid_specifications == 1
@@ -162,7 +164,9 @@ def test_invalid_window_is_retained_with_explicit_failure_status() -> None:
         panel(),
         design(specs, min_valid_specification_fraction=0.5),
     )
-    failed = next(item for item in result.specifications if item.specification_id == "invalid-window")
+    failed = next(
+        item for item in result.specifications if item.specification_id == "invalid-window"
+    )
 
     assert failed.status == "not_identified"
     assert failed.estimate is None
@@ -175,7 +179,9 @@ def test_missing_predeclared_cohort_unit_is_not_dropped() -> None:
         specification("primary"),
         specification(
             "missing-unit",
-            treated=tuple(f"treated-{index}" for index in range(19)) + ("treated-missing",),
+            treated=(
+                tuple(f"treated-{index}" for index in range(19)) + ("treated-missing",)
+            ),
         ),
     )
 
@@ -183,7 +189,9 @@ def test_missing_predeclared_cohort_unit_is_not_dropped() -> None:
         panel(),
         design(specs, min_valid_specification_fraction=0.5),
     )
-    failed = next(item for item in result.specifications if item.specification_id == "missing-unit")
+    failed = next(
+        item for item in result.specifications if item.specification_id == "missing-unit"
+    )
 
     assert failed.status == "not_identified"
     assert failed.estimate is None
