@@ -41,7 +41,6 @@ class PromotionMatchingSensitivityDesign:
     """Pre-treatment placebo windows and a hidden-assignment-odds Gamma grid."""
 
     experiment_id: str
-    treatment_start_period: int
     placebo_windows: tuple[PromotionMatchingPlaceboWindow, ...]
     gamma_values: tuple[float, ...] = (1.0, 1.25, 1.5, 2.0, 3.0)
     max_abs_standardized_mean_difference: float = 0.1
@@ -112,11 +111,12 @@ def _minimum_gamma_to_equalize_odds(
     return exp(log_gamma), False
 
 
-def _validate_sensitivity_design(design: PromotionMatchingSensitivityDesign) -> None:
+def _validate_sensitivity_design(
+    design: PromotionMatchingSensitivityDesign,
+    treatment_start_period: int,
+) -> None:
     if not design.experiment_id.strip():
         raise ValueError("experiment_id must be non-blank")
-    if type(design.treatment_start_period) is not int:
-        raise ValueError("treatment_start_period must be an integer")
     if not design.placebo_windows:
         raise ValueError("at least one pre-treatment placebo window is required")
     window_ids = [window.window_id for window in design.placebo_windows]
@@ -136,7 +136,7 @@ def _validate_sensitivity_design(design: PromotionMatchingSensitivityDesign) -> 
             raise ValueError("placebo periods must be non-empty integers")
         if tuple(sorted(set(window.periods))) != window.periods:
             raise ValueError("placebo periods must be sorted and unique")
-        if window.periods[-1] >= design.treatment_start_period:
+        if window.periods[-1] >= treatment_start_period:
             raise ValueError("placebo windows must end before treatment starts")
         if occupied_periods & set(window.periods):
             raise ValueError("placebo windows must not overlap")
@@ -178,7 +178,12 @@ def assess_promotion_matching_design(
     overlap under a hidden treatment-odds multiplier no larger than Gamma.
     It does not use post-treatment outcomes and is not an outcome-effect bound.
     """
-    _validate_sensitivity_design(sensitivity_design)
+    if sensitivity_design.experiment_id != matching_design.experiment_id:
+        raise ValueError("matching and sensitivity experiment IDs must match")
+    _validate_sensitivity_design(
+        sensitivity_design,
+        matching_design.treatment_start_period,
+    )
     matching = match_promotion_controls(units, matching_design)
     unit_by_id = {unit.unit_id: unit for unit in units}
     window_by_id = {
@@ -311,7 +316,7 @@ def assess_promotion_matching_design(
 
     return PromotionMatchingSensitivityResult(
         sensitivity_design.experiment_id,
-        sensitivity_design.treatment_start_period,
+        matching_design.treatment_start_period,
         status,
         matching,
         sensitivity_design.placebo_windows,
