@@ -162,7 +162,8 @@ def test_invalid_window_is_retained_with_explicit_failure_status() -> None:
         panel(),
         design(specs, min_valid_specification_fraction=0.75),
     )
-    failed = next(item for item in result.specifications if item.specification_id == "invalid-window")
+    invalid_id = "invalid-window"
+    failed = next(item for item in result.specifications if item.specification_id == invalid_id)
 
     assert failed.status == "not_identified"
     assert failed.estimate is None
