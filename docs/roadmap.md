@@ -1,7 +1,15 @@
 # Project roadmap and evidence-gated execution plan
 
 **Status date:** 2026-12-16  
-**Implementation baseline:** protected `main` after PR #470 at `e7a8c800cc02c1a3551725f0e9b8d2e4450b6e4c`. **Roadmap checkpoint:** PR #471 merged at `28ab48aa8cc742a4215ca3a103b9e859d0aff751`; the post-merge read-back contained exactly one ref (protected `main`) and zero open PRs, and PR #471's documentation branch was automatically deleted.
+**Implementation baseline:** protected `main` after PR #473 at `80fbef48c79a784b4f72c26a1ec779cc06a00367`. **Latest verified checkpoint:** PR #473 merged the Set C row-level audit into the candidate register; post-merge CI [#49743302183](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49743302183) and Release Candidate [#49743302219](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49743302219) both succeeded on this exact SHA. Live branch/PR read-back contains only protected `main` and zero open PRs; PR #473's branch was automatically deleted.
+
+## Latest execution checkpoint — 2026-12-16
+
+- PR #473 (`docs/issue-120-hf-setc-row-audit`) merged through the normal protected PR path at `80fbef48c79a784b4f72c26a1ec779cc06a00367`; the branch was automatically deleted.
+- The row-level Set C audit is recorded in `docs/benchmarks/retail-dataset-candidate-register.md`. It confirms that Set C is a derivative of the existing Zenodo source, not independent replication; sparse per-series coverage, audit-flagged zero balances, null receipt-recency values, and missing PO/physical-receipt/supplier/realized-lead-time fields prevent acceptance.
+- Exact post-merge CI [#49743302183](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49743302183) and Release Candidate [#49743302219](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49743302219) both succeeded.
+- Live read-back: only protected `main` remains; zero open PRs. No unmerged branch work remains to transfer, merge, or delete.
+- Remaining work is evidence-gated rather than repository implementation: #31 needs an independent maintainer review; #75/#120 need genuinely independent, rights-cleared observed retail evidence; #73 is optional and requires owner-controlled ERPNext access. Keep global calibration correction disabled and do not weaken thresholds or substitute synthetic/derived data.
 
 ## Current milestone status
 
