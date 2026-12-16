@@ -115,7 +115,7 @@ def _validate_design(design: PromotionDiDSensitivityDesign) -> None:
         raise ValueError("predeclared_before_outcome_review must be boolean")
     if not design.predeclared_before_outcome_review:
         raise ValueError(
-            "the sensitivity grid and stability rule must be frozen before outcome review"
+            "freeze sensitivity grid and rule before outcome review"
         )
     if type(design.require_same_effect_direction) is not bool:
         raise ValueError("require_same_effect_direction must be boolean")
