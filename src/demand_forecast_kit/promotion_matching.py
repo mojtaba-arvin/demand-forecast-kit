@@ -246,7 +246,11 @@ def match_promotion_controls(
         candidates = (
             available_controls
             if design.with_replacement
-            else [unit for unit in available_controls if control_use_counts.get(unit.unit_id, 0) == 0]
+            else [
+                unit
+                for unit in available_controls
+                if control_use_counts.get(unit.unit_id, 0) == 0
+            ]
         )
         if not candidates:
             continue
