@@ -115,6 +115,9 @@ def test_pre_treatment_placebo_balance_and_gamma_grid_are_reported() -> None:
         == "matched_design_with_pre_treatment_placebo_and_gamma_sensitivity"
     )
     assert result.placebo_status == "balanced"
+    assert result.treatment_start_period == 4
+    assert result.placebo_windows == placebo_windows()
+    assert result.max_abs_standardized_mean_difference == pytest.approx(0.1)
     assert result.causal_estimate is None
     assert result.placebo_standardized_mean_differences_before == (
         ("pre-campaign-window-a", 0.0),
@@ -234,3 +237,20 @@ def test_gamma_grid_must_be_sorted_unique_and_at_least_one() -> None:
                 placebo_rows(units()),
                 sensitivity_design(gamma_values=values),
             )
+
+
+def test_unsupported_placebo_aggregation_is_rejected() -> None:
+    window = PromotionMatchingPlaceboWindow(
+        "pre-window",
+        "net_units",
+        "units",
+        (0, 1),
+        "median",
+    )
+    with pytest.raises(ValueError, match="mean, sum, or last"):
+        assess_promotion_matching_design(
+            units(),
+            matching_design(),
+            (),
+            sensitivity_design(placebo_windows=(window,)),
+        )
