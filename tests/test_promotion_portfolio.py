@@ -116,3 +116,105 @@ def test_incomplete_panel_and_duplicate_unit_period_are_rejected() -> None:
 
     with pytest.raises(ValueError, match="exactly one"):
         estimate_promotion_portfolio_effects((*panel(), panel()[0]), design())
+
+
+
+def test_invalid_portfolio_design_contracts_are_rejected() -> None:
+    for invalid_design, message in (
+        (design(experiment_id=" "), "experiment_id"),
+        (design(category_id=" "), "category_id"),
+        (design(promoted_sku_id=" "), "promoted_sku_id"),
+        (design(outcome_unit=" "), "outcome_unit"),
+        (design(pre_periods=(0,)), "two pre-treatment"),
+        (design(post_periods=(2,)), "two post-treatment"),
+        (design(pre_periods=(1, 0)), "pre_periods must be sorted"),
+        (design(post_periods=(3, 2)), "post_periods must be sorted"),
+        (design(pre_periods=(0, 1, 3, 4), post_periods=(2, 5)), "must precede"),
+        (design(pre_periods=(0, 1), post_periods=(1, 2)), "disjoint"),
+        (design(min_units_per_arm=1), "integer >= 2"),
+        (design(bootstrap_samples=99), "integer >= 100"),
+        (design(confidence_level=1.0), "confidence_level"),
+        (design(analysis_seed=-1), "analysis_seed"),
+    ):
+        with pytest.raises(ValueError, match=message):
+            estimate_promotion_portfolio_effects(panel(), invalid_design)
+
+
+def test_invalid_portfolio_observations_and_assignments_are_rejected() -> None:
+    with pytest.raises(ValueError, match="at least one portfolio"):
+        estimate_promotion_portfolio_effects((), design())
+
+    invalid_rows = [
+        (
+            PromotionPortfolioObservation(
+                "", 0, True, 1.0, 1.0, True, False
+            ),
+            "unit_id",
+        ),
+        (
+            PromotionPortfolioObservation(
+                "unit-x", 99, True, 1.0, 1.0, True, False
+            ),
+            "outside the declared",
+        ),
+        (
+            PromotionPortfolioObservation(
+                "unit-x", 0.0, True, 1.0, 1.0, True, False
+            ),
+            "outside the declared",
+        ),
+        (
+            PromotionPortfolioObservation(
+                "unit-x", 0, 1, 1.0, 1.0, True, False
+            ),
+            "treated must be boolean",
+        ),
+        (
+            PromotionPortfolioObservation(
+                "unit-x", 0, True, 1.0, 1.0, 1, False
+            ),
+            "availability and stockout",
+        ),
+        (
+            PromotionPortfolioObservation(
+                "unit-x", 0, True, 1.0, 1.0, True, 0
+            ),
+            "availability and stockout",
+        ),
+        (
+            PromotionPortfolioObservation(
+                "unit-x", 0, True, 1.0, 1.0, True, False, 1
+            ),
+            "spillover_exposed",
+        ),
+        (
+            PromotionPortfolioObservation(
+                "unit-x", 0, True, float("nan"), 1.0, True, False
+            ),
+            "finite and complete",
+        ),
+    ]
+    for row, message in invalid_rows:
+        with pytest.raises(ValueError, match=message):
+            estimate_promotion_portfolio_effects((row,), design())
+
+    changed = list(panel())
+    last = changed[-1]
+    changed[-1] = PromotionPortfolioObservation(
+        last.unit_id,
+        last.period,
+        True,
+        last.promoted_sku_units,
+        last.category_net_units,
+        last.available,
+        last.stockout_censored,
+        last.spillover_exposed,
+    )
+    with pytest.raises(ValueError, match="constant within each unit"):
+        estimate_promotion_portfolio_effects(changed, design())
+
+
+def test_insufficient_independent_units_per_arm_are_rejected() -> None:
+    treated_only = tuple(row for row in panel() if row.treated)
+    with pytest.raises(ValueError, match="insufficient independent units"):
+        estimate_promotion_portfolio_effects(treated_only, design())

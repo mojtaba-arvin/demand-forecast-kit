@@ -102,10 +102,10 @@ def estimate_promotion_portfolio_effects(
         raise ValueError("pre_periods must be sorted and unique")
     if tuple(sorted(set(design.post_periods))) != design.post_periods:
         raise ValueError("post_periods must be sorted and unique")
-    if design.pre_periods[-1] >= design.post_periods[0]:
-        raise ValueError("all pre-treatment periods must precede post-treatment periods")
     if set(design.pre_periods) & set(design.post_periods):
         raise ValueError("pre- and post-treatment periods must be disjoint")
+    if design.pre_periods[-1] >= design.post_periods[0]:
+        raise ValueError("all pre-treatment periods must precede post-treatment periods")
     if type(design.min_units_per_arm) is not int or design.min_units_per_arm < 2:
         raise ValueError("min_units_per_arm must be an integer >= 2")
     if type(design.bootstrap_samples) is not int or design.bootstrap_samples < 100:
