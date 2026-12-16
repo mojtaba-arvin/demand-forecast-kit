@@ -28,6 +28,9 @@ class PromotionMatchingDesign:
     propensity_score_model: str
     covariate_names: tuple[str, ...]
     caliper: float
+    treatment_start_period: int
+    covariate_lookback_periods: tuple[int, ...]
+    missingness_policy: str
     with_replacement: bool = False
     tie_break_seed: int = 0
     min_common_support_fraction: float = 0.8
@@ -64,6 +67,9 @@ class PromotionMatchingResult:
     status: str
     estimand: str
     propensity_score_model: str
+    treatment_start_period: int
+    covariate_lookback_periods: tuple[int, ...]
+    missingness_policy: str
     treatment_units: int
     control_units: int
     matched_treatment_units: int
@@ -158,6 +164,20 @@ def match_promotion_controls(
         raise ValueError("propensity_score_model must be non-blank")
     if design.estimand != "ATT":
         raise ValueError("only the ATT matching design is currently supported")
+    if type(design.treatment_start_period) is not int:
+        raise ValueError("treatment_start_period must be an integer")
+    if not design.covariate_lookback_periods or any(
+        type(period) is not int for period in design.covariate_lookback_periods
+    ):
+        raise ValueError("covariate lookback periods must be non-empty integers")
+    if tuple(sorted(set(design.covariate_lookback_periods))) != (
+        design.covariate_lookback_periods
+    ):
+        raise ValueError("covariate lookback periods must be sorted and unique")
+    if design.covariate_lookback_periods[-1] >= design.treatment_start_period:
+        raise ValueError("covariate lookback periods must end before treatment starts")
+    if design.missingness_policy != "complete_case":
+        raise ValueError("only complete_case missingness handling is supported")
     if not design.covariate_names or any(not name.strip() for name in design.covariate_names):
         raise ValueError("at least one non-blank pre-treatment covariate is required")
     if len(set(design.covariate_names)) != len(design.covariate_names):
@@ -292,6 +312,9 @@ def match_promotion_controls(
         status="matched_design" if not diagnostics else "not_matched",
         estimand=design.estimand,
         propensity_score_model=design.propensity_score_model,
+        treatment_start_period=design.treatment_start_period,
+        covariate_lookback_periods=design.covariate_lookback_periods,
+        missingness_policy=design.missingness_policy,
         treatment_units=len(treated),
         control_units=len(controls),
         matched_treatment_units=len(matched_treated),
