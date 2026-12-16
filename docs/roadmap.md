@@ -338,3 +338,15 @@ The five-stage execution plan is governed by [Issue #369](https://github.com/moj
 ## Stage 4 implementation boundary — quasi-experimental follow-up
 
 The randomized complete-randomization ITT estimator remains the only implemented causal promotion path. The detailed DiD, matching, cannibalization, and purchase pull-forward design contract is now specified in [causal promotion evaluation](research/causal-promotion-evaluation.md). These methods are not represented as implemented or validated by this documentation change. Their implementation requires separate synthetic tests for pretrend violations, placebo behavior, common-support failures, cluster-level uncertainty, category spillovers, and post-campaign reversal. Until those gates pass, non-randomized promotion results remain association-only and no real-campaign causal-lift claim is made.
+
+
+
+## Live roadmap and branch-lifecycle checkpoint — 2026-12-16 (post PR #449)
+
+- PR #449 (quasi-experimental promotion design contract) merged through the normal squash-PR path at `3a90ab0f91e7120e79f0252ed3c1f41119879752`. The merge included the specification in `docs/research/causal-promotion-evaluation.md` and the Stage 4 implementation boundary in this roadmap.
+- Exact-head PR gate and isolated reference benchmark build succeeded on PR head `42ad1339c37cc84322643e03474ed2018dffd235`; documentation-only quality, distribution, backup/restore and unrelated benchmark jobs were correctly skipped by the change-scope policy.
+- Live read-back after merge confirms protected `main` is the only branch at the merge SHA and the open-PR inventory is empty. PR #449's consumed branch `docs/issue-377-quasi-experimental-design` was automatically deleted. No additional branch deletion or preservation action is applicable.
+- Post-merge CI run [#49693667674](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49693667674) was queued and Release candidate run [#49693667591](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49693667591) was in progress at checkpoint time; terminal results must be read from Actions and are not inferred here.
+- Issue #377's documentation/design gap is now resolved by PR #449, but its full implementation/validation boundary is not complete. New child Issue [#452](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/452) tracks synthetic DiD identification/failure tests, clustered uncertainty, matching diagnostics, cannibalization and purchase pull-forward estimands. Do not label these capabilities implemented until their tests and code merge.
+- Independent gates remain unchanged: #31 requires independent maintainer review before regression enforcement; #73 remains optional and owner-controlled; #75 remains NO-GO for global retail correction; #120 remains open for rights-cleared full-chain observed retail evidence. No synthetic or sales-only evidence is promoted to real-world full-chain validation.
+- No direct write to protected `main`, force-push, history rewrite, required-check bypass, or protection weakening occurred.
