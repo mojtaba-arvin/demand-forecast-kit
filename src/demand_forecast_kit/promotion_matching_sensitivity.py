@@ -122,9 +122,7 @@ def _validate_sensitivity_design(
     if type(design.predeclared_before_outcome_review) is not bool:
         raise ValueError("predeclared_before_outcome_review must be boolean")
     if not design.predeclared_before_outcome_review:
-        raise ValueError(
-            "placebo windows and Gamma grid must be frozen before outcome review"
-        )
+        raise ValueError("placebo windows and Gamma grid must be frozen before outcome review")
     if not design.placebo_windows:
         raise ValueError("at least one pre-treatment placebo window is required")
     window_ids = [window.window_id for window in design.placebo_windows]
@@ -138,9 +136,7 @@ def _validate_sensitivity_design(
             raise ValueError("placebo outcome name and unit must be non-blank")
         if window.aggregation not in {"mean", "sum", "last"}:
             raise ValueError("placebo aggregation must be mean, sum, or last")
-        if not window.periods or any(
-            type(period) is not int for period in window.periods
-        ):
+        if not window.periods or any(type(period) is not int for period in window.periods):
             raise ValueError("placebo periods must be non-empty integers")
         if tuple(sorted(set(window.periods))) != window.periods:
             raise ValueError("placebo periods must be sorted and unique")
@@ -167,9 +163,7 @@ def _validate_sensitivity_design(
         or not isfinite(float(design.max_abs_standardized_mean_difference))
         or design.max_abs_standardized_mean_difference < 0.0
     ):
-        raise ValueError(
-            "max_abs_standardized_mean_difference must be finite and non-negative"
-        )
+        raise ValueError("max_abs_standardized_mean_difference must be finite and non-negative")
 
 
 def assess_promotion_matching_design(
@@ -194,9 +188,7 @@ def assess_promotion_matching_design(
         matching_design.treatment_start_period,
     )
     unit_by_id = {unit.unit_id: unit for unit in units}
-    window_by_id = {
-        window.window_id: window for window in sensitivity_design.placebo_windows
-    }
+    window_by_id = {window.window_id: window for window in sensitivity_design.placebo_windows}
     placebo_values: dict[tuple[str, str], float] = {}
 
     for observation in placebo_observations:
@@ -204,9 +196,11 @@ def assess_promotion_matching_design(
             raise ValueError("placebo observation references an unknown matching unit")
         if observation.window_id not in window_by_id:
             raise ValueError("placebo observation references an undeclared window")
-        if not isinstance(observation.outcome, (int, float)) or isinstance(
-            observation.outcome, bool
-        ) or not isfinite(float(observation.outcome)):
+        if (
+            not isinstance(observation.outcome, (int, float))
+            or isinstance(observation.outcome, bool)
+            or not isfinite(float(observation.outcome))
+        ):
             raise ValueError("placebo outcomes must be finite numbers")
         key = (observation.unit_id, observation.window_id)
         if key in placebo_values:
@@ -228,11 +222,7 @@ def assess_promotion_matching_design(
         diagnostics.append("pre_treatment_placebo_data_missing_or_incomplete")
     else:
         for window in sensitivity_design.placebo_windows:
-            treated_values = [
-                placebo_values[(unit.unit_id, window.window_id)]
-                for unit in units
-                if unit.treated
-            ]
+            treated_values = [placebo_values[(unit.unit_id, window.window_id)] for unit in units if unit.treated]
             control_values = [
                 placebo_values[(unit.unit_id, window.window_id)]
                 for unit in units
@@ -266,8 +256,7 @@ def assess_promotion_matching_design(
                 placebo_after.append((window.window_id, None))
 
         if any(
-            value is None
-            or abs(value) > sensitivity_design.max_abs_standardized_mean_difference
+            value is None or abs(value) > sensitivity_design.max_abs_standardized_mean_difference
             for _, value in placebo_after
         ):
             placebo_status = "imbalanced"
@@ -281,18 +270,13 @@ def assess_promotion_matching_design(
             float(unit_by_id[match.treated_unit_id].propensity_score),
             float(unit_by_id[match.control_unit_id].propensity_score),
         )
-        gamma_pairs.append(
-            (match.treated_unit_id, match.control_unit_id, minimum_gamma, unbounded)
-        )
+        gamma_pairs.append((match.treated_unit_id, match.control_unit_id, minimum_gamma, unbounded))
 
     gamma_fractions = tuple(
         (
             gamma,
             (
-                sum(
-                    minimum is not None and minimum <= gamma
-                    for _, _, minimum, _ in gamma_pairs
-                )
+                sum(minimum is not None and minimum <= gamma for _, _, minimum, _ in gamma_pairs)
                 / len(gamma_pairs)
                 if gamma_pairs
                 else 0.0
@@ -302,14 +286,10 @@ def assess_promotion_matching_design(
     )
     unbounded_required = any(unbounded for _, _, _, unbounded in gamma_pairs)
     finite_pair_thresholds = [
-        minimum
-        for _, _, minimum, unbounded in gamma_pairs
-        if minimum is not None and not unbounded
+        minimum for _, _, minimum, unbounded in gamma_pairs if minimum is not None and not unbounded
     ]
     minimum_gamma = (
-        None
-        if not gamma_pairs or unbounded_required
-        else max(finite_pair_thresholds, default=1.0)
+        None if not gamma_pairs or unbounded_required else max(finite_pair_thresholds, default=1.0)
     )
 
     if matching.status != "matched_design":
