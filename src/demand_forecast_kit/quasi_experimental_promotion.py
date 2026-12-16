@@ -145,7 +145,7 @@ def estimate_difference_in_differences(
         len(treatment_ids) < design.min_units_per_arm
         or len(control_ids) < design.min_units_per_arm
     ):
-        diagnostics.append("insufficient_independent_units_or_common_support")
+        diagnostics.append("insufficient_independent_units_per_arm")
     if diagnostics:
         return DifferenceInDifferencesResult(
             design.experiment_id,
