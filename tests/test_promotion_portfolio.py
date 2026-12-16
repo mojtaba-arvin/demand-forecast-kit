@@ -77,6 +77,7 @@ def test_reports_promoted_sku_gross_lift_and_category_net_lift_separately() -> N
     assert result.promoted_sku_contribution_margin_lift == pytest.approx(10.0)
     assert result.category_net_contribution_margin_lift == pytest.approx(0.0)
     assert result.currency == "USD"
+    assert result.category_member_sku_ids == ("sku-17", "sku-18")
     assert result.promoted_sku_revenue_confidence_interval is not None
     assert result.category_net_contribution_margin_confidence_interval is not None
     assert result.causal_claim_authorized is False
