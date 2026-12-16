@@ -169,3 +169,15 @@ These sources do not change the #120 conclusion: no publicly accessible, rights-
 - Set A contains weekly units/in-stock data and a one-week stock snapshot with on-hand, missed units and in-transit fields. Although VN2 is one of the four sources named in the collection attribution, the attribution file does not explicitly map each source to a set; no more specific set-to-source identity is assumed. No PO-to-physical-receipt or observed supplier-lead-time chain is supplied.
 
 **Decision:** do not add this repackaging as an independent source or count its mirrors as new evidence. Retain the test-shop history only as an unverified, single-shop supplementary forecasting/stock-signal lead; its shifted chronology, undocumented source lineage and weak stock-ledger reconciliation prevent it from satisfying #75's frozen independent outcome gate. No LemeBase files were downloaded, copied, or committed. This screen does not change #120's full-chain NO-GO or #75's global-correction NO-GO.
+
+
+### Set C row-level audit — 2026-12-16
+
+A follow-up Dataset Viewer audit was run against the same immutable Hugging Face collection revision recorded above. It confirms the limits of the derived Set C table rather than adding a new candidate:
+
+- The table has 491,857 rows, 29 store IDs and 338 article IDs (9,802 possible store/article combinations). The collection-wide date range is 2023-12-31–2026-04-20; dividing the row count by the possible combinations gives about 50.2 rows per possible combination on average. The collection-wide date span must not be interpreted as daily coverage for every store/article series.
+- Exactly 18,129 rows have `on_hand = 0`. Of these, 10,049 are flagged `is_audit_anomaly = true` and 8,080 are not. A zero balance is therefore not a self-sufficient, clean stock-out label; audit status must be retained and source semantics resolved.
+- Exactly 81,067 rows have null `last_receipt_date`. Sampled non-null values include dates far older than the row date. `last_receipt_date` and `days_since_receipt` are recency attributes, not a physical receipt event ledger.
+- The schema still has no PO identity or creation event, receipt identity or quantity, supplier identity, or explicit realized lead-time field.
+
+**Decision:** retain these as derived-source diagnostics for the existing Zenodo candidate only. Do not count the derivative as independent replication, infer physical receipts or supplier lead times from recency fields, or infer per-series daily chronology from the collection-wide date range. No raw files were downloaded or committed. The #120 full-chain NO-GO and #75 frozen evaluation NO-GO remain unchanged.
