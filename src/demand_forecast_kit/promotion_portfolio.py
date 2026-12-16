@@ -68,6 +68,7 @@ class PromotionPortfolioResult:
     treatment_stockout_censoring_fraction: float
     control_stockout_censoring_fraction: float
     diagnostics: tuple[str, ...]
+    category_member_sku_ids: tuple[str, ...] = ()
     currency: str = ""
     promoted_sku_gross_revenue_lift: float | None = None
     promoted_sku_revenue_confidence_interval: tuple[float, float] | None = None
@@ -246,6 +247,7 @@ def estimate_promotion_portfolio_effects(
             treatment_stockouts,
             control_stockouts,
             tuple(diagnostics),
+            category_member_sku_ids=design.category_member_sku_ids,
             currency=design.currency,
         )
 
@@ -343,6 +345,7 @@ def estimate_promotion_portfolio_effects(
         treatment_stockouts,
         control_stockouts,
         (),
+        category_member_sku_ids=design.category_member_sku_ids,
         currency=design.currency,
         promoted_sku_gross_revenue_lift=monetary_effects["promoted_sku_revenue"],
         promoted_sku_revenue_confidence_interval=monetary_intervals["promoted_sku_revenue"],
