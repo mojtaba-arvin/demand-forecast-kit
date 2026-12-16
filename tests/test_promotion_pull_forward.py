@@ -86,7 +86,8 @@ def test_persistent_demand_remains_positive_over_full_horizon() -> None:
     assert result.cumulative_net_effect == pytest.approx(20.0)
 
 
-def test_insufficient_washout_history_returns_incomplete_horizon_without_estimates() -> None:
+def test_insufficient_washout_history_returns_incomplete_horizon_without_estimates(
+) -> None:
     result = estimate_promotion_pull_forward(
         tuple(row for row in panel() if row.period < 5),
         design(washout_periods=(4,), min_washout_periods=2),
@@ -212,11 +213,15 @@ def test_invalid_pull_forward_observations_and_assignments_are_rejected() -> Non
             "flags must be boolean",
         ),
         (
-            PromotionPullForwardObservation("unit-x", 0, True, 1.0, True, False, False, 1),
+            PromotionPullForwardObservation(
+                "unit-x", 0, True, 1.0, True, False, False, 1
+            ),
             "flags must be boolean",
         ),
         (
-            PromotionPullForwardObservation("unit-x", 0, True, float("nan"), True, False),
+            PromotionPullForwardObservation(
+                "unit-x", 0, True, float("nan"), True, False
+            ),
             "finite and complete",
         ),
         (
