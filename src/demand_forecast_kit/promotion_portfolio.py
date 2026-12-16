@@ -162,9 +162,7 @@ def estimate_promotion_portfolio_effects(
     control_rows = [row for unit in control_ids for row in panel[unit].values()]
     treatment_availability = sum(row.available for row in treatment_rows) / len(treatment_rows)
     control_availability = sum(row.available for row in control_rows) / len(control_rows)
-    treatment_stockouts = sum(row.stockout_censored for row in treatment_rows) / len(
-        treatment_rows
-    )
+    treatment_stockouts = sum(row.stockout_censored for row in treatment_rows) / len(treatment_rows)
     control_stockouts = sum(row.stockout_censored for row in control_rows) / len(control_rows)
 
     diagnostics: list[str] = []
