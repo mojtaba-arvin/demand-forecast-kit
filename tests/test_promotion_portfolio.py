@@ -90,6 +90,10 @@ def test_category_net_effect_can_be_negative_despite_promoted_sku_gross_lift() -
 
     assert result.promoted_sku_gross_lift == pytest.approx(6.0)
     assert result.category_net_lift == pytest.approx(-2.0)
+    assert result.promoted_sku_gross_revenue_lift == pytest.approx(60.0)
+    assert result.category_net_revenue_lift == pytest.approx(-20.0)
+    assert result.promoted_sku_contribution_margin_lift == pytest.approx(12.0)
+    assert result.category_net_contribution_margin_lift == pytest.approx(-4.0)
 
 
 def test_cross_unit_spillover_fails_closed_without_estimates() -> None:
@@ -121,6 +125,22 @@ def test_bootstrap_is_deterministic_for_both_estimands() -> None:
 
     assert first.promoted_sku_confidence_interval == second.promoted_sku_confidence_interval
     assert first.category_net_confidence_interval == second.category_net_confidence_interval
+    assert (
+        first.promoted_sku_revenue_confidence_interval
+        == second.promoted_sku_revenue_confidence_interval
+    )
+    assert (
+        first.category_net_revenue_confidence_interval
+        == second.category_net_revenue_confidence_interval
+    )
+    assert (
+        first.promoted_sku_contribution_margin_confidence_interval
+        == second.promoted_sku_contribution_margin_confidence_interval
+    )
+    assert (
+        first.category_net_contribution_margin_confidence_interval
+        == second.category_net_contribution_margin_confidence_interval
+    )
 
 
 def test_incomplete_panel_and_duplicate_unit_period_are_rejected() -> None:
