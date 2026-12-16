@@ -148,8 +148,7 @@ def _validate_sensitivity_design(
     if not design.gamma_values:
         raise ValueError("at least one hidden-bias Gamma value is required")
     if any(
-        type(value) is bool or not isfinite(float(value))
-        or value < 1.0
+        type(value) is bool or not isfinite(float(value)) or value < 1.0
         for value in design.gamma_values
     ):
         raise ValueError("Gamma values must be finite and >= 1")
@@ -193,10 +192,7 @@ def assess_promotion_matching_design(
             raise ValueError("placebo observation references an unknown matching unit")
         if observation.window_id not in window_by_id:
             raise ValueError("placebo observation references an undeclared window")
-        if (
-            type(observation.outcome) is bool
-            or not isfinite(float(observation.outcome))
-        ):
+        if type(observation.outcome) is bool or not isfinite(float(observation.outcome)):
             raise ValueError("placebo outcomes must be finite numbers")
         key = (observation.unit_id, observation.window_id)
         if key in placebo_values:
