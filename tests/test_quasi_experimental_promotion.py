@@ -30,7 +30,11 @@ def design(
 
 
 def panel(
-    *, treated_trend_delta: float = 0.0, effect: float = 5.0
+    *,
+    treated_trend_delta: float = 0.0,
+    effect: float = 5.0,
+    treatment_level_shift: float = 0.0,
+    treated_pre_placebo_shift: float = 0.0,
 ) -> tuple[PromotionPanelObservation, ...]:
     rows = []
     for unit in range(60):
@@ -39,13 +43,25 @@ def panel(
         for period in range(6):
             trend = 2.0 * period
             pretrend = treated_trend_delta * period if treated else 0.0
+            level_shift = treatment_level_shift if treated else 0.0
+            placebo_shift = (
+                treated_pre_placebo_shift if treated and period in (2, 3) else 0.0
+            )
             treatment_effect = effect if treated and period >= 4 else 0.0
             rows.append(
                 PromotionPanelObservation(
                     unit_id=f"unit-{unit}",
                     period=period,
                     treated=treated,
-                    outcome=100.0 + unit_offset + trend + pretrend + treatment_effect,
+                    outcome=(
+                        100.0
+                        + unit_offset
+                        + trend
+                        + pretrend
+                        + level_shift
+                        + placebo_shift
+                        + treatment_effect
+                    ),
                 )
             )
     return tuple(rows)
@@ -78,13 +94,39 @@ def test_material_pretrend_violation_returns_not_identified_without_estimate() -
     assert "pretrend_slope_difference_exceeds_predeclared_tolerance" in result.diagnostics
 
 
-def test_insufficient_common_support_returns_not_identified() -> None:
+def test_insufficient_arm_size_returns_not_identified() -> None:
     observations = tuple(row for row in panel() if int(row.unit_id.split("-")[1]) < 15)
     result = estimate_difference_in_differences(observations, design(min_units_per_arm=10))
 
     assert result.status == "not_identified"
     assert result.causal_estimate is None
     assert "insufficient_independent_units_per_arm" in result.diagnostics
+
+
+def test_disjoint_pre_treatment_support_returns_not_identified() -> None:
+    result = estimate_difference_in_differences(
+        panel(treatment_level_shift=100.0),
+        design(min_common_support_fraction=0.5),
+    )
+
+    assert result.status == "not_identified"
+    assert result.causal_estimate is None
+    assert result.confidence_interval is None
+    assert "common_support_below_predeclared_fraction" in result.diagnostics
+    assert result.common_support_treatment_fraction == 0.0
+    assert result.common_support_control_fraction == 0.0
+
+
+def test_pre_treatment_placebo_failure_returns_not_identified() -> None:
+    result = estimate_difference_in_differences(
+        panel(treated_pre_placebo_shift=2.0),
+        design(max_pretrend_slope_difference=10.0, max_placebo_effect=0.1),
+    )
+
+    assert result.status == "not_identified"
+    assert result.causal_estimate is None
+    assert result.confidence_interval is None
+    assert "pre_treatment_placebo_exceeds_predeclared_tolerance" in result.diagnostics
 
 
 def test_incomplete_panel_and_duplicate_unit_period_are_rejected() -> None:

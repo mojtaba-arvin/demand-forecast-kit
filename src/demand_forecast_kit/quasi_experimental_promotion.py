@@ -37,6 +37,7 @@ class DifferenceInDifferencesDesign:
     min_units_per_arm: int = 10
     bootstrap_samples: int = 2000
     analysis_seed: int = 0
+    min_common_support_fraction: float = 0.8
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,6 +55,8 @@ class DifferenceInDifferencesResult:
     diagnostics: tuple[str, ...]
     bootstrap_samples: int
     analysis_seed: int
+    common_support_treatment_fraction: float | None = None
+    common_support_control_fraction: float | None = None
 
 
 def _mean(values: Sequence[float]) -> float:
@@ -112,6 +115,11 @@ def estimate_difference_in_differences(
         raise ValueError("bootstrap_samples must be an integer >= 100")
     if type(design.analysis_seed) is not int or design.analysis_seed < 0:
         raise ValueError("analysis_seed must be a non-negative integer")
+    if (
+        not isfinite(design.min_common_support_fraction)
+        or not 0.0 < design.min_common_support_fraction <= 1.0
+    ):
+        raise ValueError("min_common_support_fraction must be finite and in (0, 1]")
     if not observations:
         raise ValueError("at least one panel observation is required")
 
@@ -161,6 +169,35 @@ def estimate_difference_in_differences(
             design.analysis_seed,
         )
 
+    # Use only pre-treatment outcome levels as a transparent one-dimensional
+    # support diagnostic. This is not a substitute for multivariate covariate
+    # overlap or a matching model.
+    treatment_baselines = [
+        _mean([panel[unit][period] for period in design.pre_periods])
+        for unit in treatment_ids
+    ]
+    control_baselines = [
+        _mean([panel[unit][period] for period in design.pre_periods])
+        for unit in control_ids
+    ]
+    common_lower = max(min(treatment_baselines), min(control_baselines))
+    common_upper = min(max(treatment_baselines), max(control_baselines))
+    if common_lower > common_upper:
+        treatment_support_fraction = 0.0
+        control_support_fraction = 0.0
+    else:
+        treatment_support_fraction = sum(
+            common_lower <= value <= common_upper for value in treatment_baselines
+        ) / len(treatment_baselines)
+        control_support_fraction = sum(
+            common_lower <= value <= common_upper for value in control_baselines
+        ) / len(control_baselines)
+    if (
+        treatment_support_fraction < design.min_common_support_fraction
+        or control_support_fraction < design.min_common_support_fraction
+    ):
+        diagnostics.append("common_support_below_predeclared_fraction")
+
     treatment_period_means = [
         _mean([panel[unit][period] for unit in treatment_ids]) for period in design.pre_periods
     ]
@@ -207,6 +244,8 @@ def estimate_difference_in_differences(
             tuple(diagnostics),
             design.bootstrap_samples,
             design.analysis_seed,
+            treatment_support_fraction,
+            control_support_fraction,
         )
 
     def unit_change(unit_id: str) -> float:
@@ -247,4 +286,6 @@ def estimate_difference_in_differences(
         (),
         design.bootstrap_samples,
         design.analysis_seed,
+        treatment_support_fraction,
+        control_support_fraction,
     )
