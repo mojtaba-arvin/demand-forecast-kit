@@ -196,10 +196,14 @@ def test_invalid_matching_design_contracts_are_rejected() -> None:
         (design(covariate_names=()), "pre-treatment covariate"),
         (design(covariate_names=("x", "x")), "unique"),
         (design(caliper=0.0), "caliper"),
+        (design(caliper=True), "caliper"),
         (design(min_common_support_fraction=0.0), "min_common_support_fraction"),
+        (design(min_common_support_fraction=True), "min_common_support_fraction"),
         (design(max_abs_standardized_mean_difference=0.0), "max_abs_standardized"),
+        (design(max_abs_standardized_mean_difference=True), "max_abs_standardized"),
         (design(min_matched_units_per_arm=0), "min_matched_units"),
         (design(min_control_effective_sample_size=0.0), "effective_sample_size"),
+        (design(min_control_effective_sample_size=True), "effective_sample_size"),
         (design(tie_break_seed=-1), "tie_break_seed"),
         (design(with_replacement=1), "with_replacement"),
     ):
@@ -230,9 +234,19 @@ def test_invalid_matching_observations_are_rejected() -> None:
             (PromotionMatchingUnit("bad", True, float("nan"), (1.0, 1.0)), *units()[1:]),
             design(),
         )
+    with pytest.raises(ValueError, match="propensity scores"):
+        match_promotion_controls(
+            (PromotionMatchingUnit("bad", True, True, (1.0, 1.0)), *units()[1:]),
+            design(),
+        )
     with pytest.raises(ValueError, match="finite and complete"):
         match_promotion_controls(
             (PromotionMatchingUnit("bad", True, 0.5, (float("nan"), 1.0)), *units()[1:]),
+            design(),
+        )
+    with pytest.raises(ValueError, match="finite and complete"):
+        match_promotion_controls(
+            (PromotionMatchingUnit("bad", True, 0.5, (True, 1.0)), *units()[1:]),
             design(),
         )
     with pytest.raises(ValueError, match="at least two independent"):

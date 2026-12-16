@@ -87,6 +87,14 @@ class PromotionMatchingResult:
     causal_estimate: None = None
 
 
+def _is_finite_number(value: object) -> bool:
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and isfinite(float(value))
+    )
+
+
 def _mean(values: Sequence[float]) -> float:
     return fsum(values) / len(values)
 
@@ -156,15 +164,15 @@ def match_promotion_controls(
         raise ValueError("at least one non-blank pre-treatment covariate is required")
     if len(set(design.covariate_names)) != len(design.covariate_names):
         raise ValueError("covariate_names must be unique")
-    if not isfinite(design.caliper) or design.caliper <= 0.0:
+    if not _is_finite_number(design.caliper) or design.caliper <= 0.0:
         raise ValueError("caliper must be finite and positive")
     if (
-        not isfinite(design.min_common_support_fraction)
+        not _is_finite_number(design.min_common_support_fraction)
         or not 0.0 < design.min_common_support_fraction <= 1.0
     ):
         raise ValueError("min_common_support_fraction must be finite and in (0, 1]")
     if (
-        not isfinite(design.max_abs_standardized_mean_difference)
+        not _is_finite_number(design.max_abs_standardized_mean_difference)
         or design.max_abs_standardized_mean_difference <= 0.0
     ):
         raise ValueError("max_abs_standardized_mean_difference must be finite and positive")
@@ -174,7 +182,7 @@ def match_promotion_controls(
     ):
         raise ValueError("min_matched_units_per_arm must be an integer >= 1")
     if (
-        not isfinite(design.min_control_effective_sample_size)
+        not _is_finite_number(design.min_control_effective_sample_size)
         or design.min_control_effective_sample_size <= 0.0
     ):
         raise ValueError("min_control_effective_sample_size must be finite and positive")
@@ -194,11 +202,11 @@ def match_promotion_controls(
         seen.add(unit.unit_id)
         if type(unit.treated) is not bool:
             raise ValueError("treated must be boolean")
-        if not isfinite(unit.propensity_score) or not 0.0 <= unit.propensity_score <= 1.0:
+        if not _is_finite_number(unit.propensity_score) or not 0.0 <= unit.propensity_score <= 1.0:
             raise ValueError("propensity scores must be finite and in [0, 1]")
         if len(unit.covariates) != len(design.covariate_names):
             raise ValueError("every unit must provide every declared pre-treatment covariate")
-        if any(not isfinite(float(value)) for value in unit.covariates):
+        if any(not _is_finite_number(value) for value in unit.covariates):
             raise ValueError("pre-treatment covariates must be finite and complete")
         (treated if unit.treated else controls).append(unit)
 
