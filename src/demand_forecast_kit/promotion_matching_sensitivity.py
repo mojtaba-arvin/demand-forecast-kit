@@ -148,9 +148,7 @@ def _validate_sensitivity_design(
     if not design.gamma_values:
         raise ValueError("at least one hidden-bias Gamma value is required")
     if any(
-        not isinstance(value, (int, float))
-        or isinstance(value, bool)
-        or not isfinite(float(value))
+        type(value) is bool or not isfinite(float(value))
         or value < 1.0
         for value in design.gamma_values
     ):
@@ -158,8 +156,7 @@ def _validate_sensitivity_design(
     if tuple(sorted(set(design.gamma_values))) != design.gamma_values:
         raise ValueError("Gamma values must be sorted and unique")
     if (
-        not isinstance(design.max_abs_standardized_mean_difference, (int, float))
-        or isinstance(design.max_abs_standardized_mean_difference, bool)
+        type(design.max_abs_standardized_mean_difference) is bool
         or not isfinite(float(design.max_abs_standardized_mean_difference))
         or design.max_abs_standardized_mean_difference < 0.0
     ):
@@ -197,8 +194,7 @@ def assess_promotion_matching_design(
         if observation.window_id not in window_by_id:
             raise ValueError("placebo observation references an undeclared window")
         if (
-            not isinstance(observation.outcome, (int, float))
-            or isinstance(observation.outcome, bool)
+            type(observation.outcome) is bool
             or not isfinite(float(observation.outcome))
         ):
             raise ValueError("placebo outcomes must be finite numbers")
