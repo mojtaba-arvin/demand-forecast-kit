@@ -122,7 +122,9 @@ def _validate_sensitivity_design(
     if type(design.predeclared_before_outcome_review) is not bool:
         raise ValueError("predeclared_before_outcome_review must be boolean")
     if not design.predeclared_before_outcome_review:
-        raise ValueError("placebo windows and Gamma grid must be frozen before outcome review")
+        raise ValueError(
+            "placebo windows and Gamma grid must be frozen before outcome review"
+        )
     if not design.placebo_windows:
         raise ValueError("at least one pre-treatment placebo window is required")
     window_ids = [window.window_id for window in design.placebo_windows]
