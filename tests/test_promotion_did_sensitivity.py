@@ -143,9 +143,7 @@ def test_undersized_cohort_remains_visible_without_estimate() -> None:
         panel(),
         design(specs, min_valid_specification_fraction=0.75),
     )
-    failed = next(
-        item for item in result.specifications if item.specification_id == "undersized"
-    )
+    failed = next(item for item in result.specifications if item.specification_id == "undersized")
 
     assert result.attempted_specifications == 2
     assert result.valid_specifications == 1
@@ -164,11 +162,7 @@ def test_invalid_window_is_retained_with_explicit_failure_status() -> None:
         panel(),
         design(specs, min_valid_specification_fraction=0.75),
     )
-    failed = next(
-        item
-        for item in result.specifications
-        if item.specification_id == "invalid-window"
-    )
+    failed = next(item for item in result.specifications if item.specification_id == "invalid-window")
 
     assert failed.status == "not_identified"
     assert failed.estimate is None
@@ -191,11 +185,7 @@ def test_missing_predeclared_cohort_unit_is_not_dropped() -> None:
         panel(),
         design(specs, min_valid_specification_fraction=0.75),
     )
-    failed = next(
-        item
-        for item in result.specifications
-        if item.specification_id == "missing-unit"
-    )
+    failed = next(item for item in result.specifications if item.specification_id == "missing-unit")
 
     assert failed.status == "not_identified"
     assert failed.estimate is None
@@ -257,11 +247,7 @@ def test_non_integer_window_period_is_retained_as_not_identified() -> None:
         panel(),
         design(specs, min_valid_specification_fraction=0.75),
     )
-    failed = next(
-        item
-        for item in result.specifications
-        if item.specification_id == "float-window"
-    )
+    failed = next(item for item in result.specifications if item.specification_id == "float-window")
 
     assert failed.status == "not_identified"
     assert failed.diagnostics == ("specification_periods_must_be_integers",)
