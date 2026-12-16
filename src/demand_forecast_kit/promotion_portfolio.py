@@ -218,7 +218,11 @@ def estimate_promotion_portfolio_effects(
         "promoted_sku_contribution_margin",
         "category_net_contribution_margin",
     )
-    if any(getattr(row, field) is None for row in (*treatment_rows, *control_rows) for field in monetary_fields):
+    if any(
+        getattr(row, field) is None
+        for row in (*treatment_rows, *control_rows)
+        for field in monetary_fields
+    ):
         diagnostics.append("revenue_or_contribution_margin_outcomes_missing")
     if diagnostics:
         return PromotionPortfolioResult(
@@ -310,7 +314,7 @@ def estimate_promotion_portfolio_effects(
         _percentile(category_bootstrap, alpha / 2.0),
         _percentile(category_bootstrap, 1.0 - alpha / 2.0),
     )
-    monetary_intervals = {}
+    monetary_intervals: dict[str, tuple[float, float]] = {}
     for field, values in monetary_bootstrap.items():
         values.sort()
         monetary_intervals[field] = (
