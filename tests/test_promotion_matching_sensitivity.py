@@ -156,11 +156,11 @@ def test_missing_placebo_data_is_explicitly_not_assessed() -> None:
 
 
 def test_gamma_explainable_fraction_is_monotone_for_shifted_scores() -> None:
-    observations = units(control_score_shift=0.01)
+    observations = units(control_score_shift=0.005)
     gammas = (1.0, 1.05, 1.1, 1.5, 2.0)
     result = assess_promotion_matching_design(
         observations,
-        matching_design(caliper=0.02),
+        matching_design(caliper=0.01),
         placebo_rows(observations),
         sensitivity_design(gamma_values=gammas),
     )
