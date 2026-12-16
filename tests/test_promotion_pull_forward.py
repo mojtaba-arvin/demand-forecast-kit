@@ -14,6 +14,7 @@ def design(**overrides: object) -> PromotionPullForwardDesign:
         "experiment_id": "promotion-pull-forward-001",
         "outcome_name": "net_units",
         "outcome_unit": "units",
+        "replenishment_cycle_rationale": "Two weekly replenishment cycles cover the declared campaign and washout horizon.",
         "pre_periods": (0, 1),
         "campaign_periods": (2, 3),
         "washout_periods": (4, 5),
@@ -153,6 +154,7 @@ def test_invalid_pull_forward_design_contracts_are_rejected() -> None:
         (design(experiment_id=" "), "experiment_id"),
         (design(outcome_name=" "), "outcome_name"),
         (design(outcome_unit=" "), "outcome_unit"),
+        (design(replenishment_cycle_rationale=" "), "replenishment_cycle_rationale"),
         (design(pre_periods=(0,)), "two pre-treatment"),
         (design(campaign_periods=()), "campaign period"),
         (design(pre_periods=(1, 0)), "pre_periods must be sorted"),
@@ -242,6 +244,11 @@ def test_invalid_pull_forward_observations_and_assignments_are_rejected() -> Non
     )
     with pytest.raises(ValueError, match="constant within each unit"):
         estimate_promotion_pull_forward(changed, design())
+
+
+def test_replenishment_cycle_rationale_is_retained_in_the_design() -> None:
+    rationale = "Four-week replenishment cadence; the washout spans one full cycle."
+    assert design(replenishment_cycle_rationale=rationale).replenishment_cycle_rationale == rationale
 
 
 def test_insufficient_independent_units_per_arm_are_rejected() -> None:
