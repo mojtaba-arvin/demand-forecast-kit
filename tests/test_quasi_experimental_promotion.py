@@ -75,7 +75,10 @@ def test_material_pretrend_violation_returns_not_identified_without_estimate() -
     assert result.status == "not_identified"
     assert result.causal_estimate is None
     assert result.confidence_interval is None
-    assert "pretrend_slope_difference_exceeds_predeclared_tolerance" in result.diagnostics
+    assert (
+        "pretrend_slope_difference_exceeds_predeclared_tolerance"
+        in result.diagnostics
+    )
 
 
 def test_insufficient_common_support_returns_not_identified() -> None:
