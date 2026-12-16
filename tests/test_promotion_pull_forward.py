@@ -248,11 +248,12 @@ def test_invalid_pull_forward_observations_and_assignments_are_rejected() -> Non
         estimate_promotion_pull_forward(changed, design())
 
 
-def test_replenishment_cycle_rationale_is_retained_in_the_design() -> None:
+def test_replenishment_cycle_rationale_is_retained_in_the_design_and_result() -> None:
     rationale = "Four-week replenishment cadence; the washout spans one full cycle."
-    assert (
-        design(replenishment_cycle_rationale=rationale).replenishment_cycle_rationale == rationale
-    )
+    frozen_design = design(replenishment_cycle_rationale=rationale)
+    assert frozen_design.replenishment_cycle_rationale == rationale
+    result = estimate_promotion_pull_forward(panel(), frozen_design)
+    assert result.replenishment_cycle_rationale == rationale
 
 
 def test_insufficient_independent_units_per_arm_are_rejected() -> None:
