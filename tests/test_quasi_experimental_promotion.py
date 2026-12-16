@@ -6,6 +6,7 @@ from demand_forecast_kit.quasi_experimental_promotion import (
     DifferenceInDifferencesDesign,
     PromotionPanelObservation,
     estimate_difference_in_differences,
+    _slope,
 )
 
 
@@ -165,7 +166,7 @@ def test_invalid_design_windows_and_thresholds_are_rejected() -> None:
         estimate_difference_in_differences(panel(), design(post_periods=(4, 6, 5)))
     with pytest.raises(ValueError, match="must precede"):
         estimate_difference_in_differences(
-            panel(), design(pre_periods=(0, 1, 4, 5), post_periods=(6, 7))
+            panel(), design(pre_periods=(0, 1, 6, 7), post_periods=(5, 8))
         )
     with pytest.raises(ValueError, match="disjoint"):
         estimate_difference_in_differences(
@@ -183,7 +184,7 @@ def test_invalid_design_windows_and_thresholds_are_rejected() -> None:
         estimate_difference_in_differences(panel(), design(bootstrap_samples=99))
     with pytest.raises(ValueError, match="non-negative integer"):
         estimate_difference_in_differences(panel(), design(analysis_seed=-1))
-    with pytest.raises(ValueError, match="in (0, 1]"):
+    with pytest.raises(ValueError, match=r"in \\(0, 1\\]"):
         estimate_difference_in_differences(
             panel(), design(min_common_support_fraction=0.0)
         )
@@ -217,3 +218,9 @@ def test_invalid_panel_rows_and_assignment_changes_are_rejected() -> None:
     )
     with pytest.raises(ValueError, match="constant within each unit"):
         estimate_difference_in_differences(changed_assignment, design())
+
+
+
+def test_slope_rejects_repeated_pre_period_values() -> None:
+    with pytest.raises(ValueError, match="two distinct values"):
+        _slope((1, 1), (2.0, 3.0))

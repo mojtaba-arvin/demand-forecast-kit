@@ -99,10 +99,10 @@ def estimate_difference_in_differences(
         raise ValueError("pre_periods must be sorted and unique")
     if tuple(sorted(set(design.post_periods))) != design.post_periods:
         raise ValueError("post_periods must be sorted and unique")
-    if design.pre_periods[-1] >= design.post_periods[0]:
-        raise ValueError("all pre-treatment periods must precede post-treatment periods")
     if set(design.pre_periods) & set(design.post_periods):
         raise ValueError("pre- and post-treatment periods must be disjoint")
+    if design.pre_periods[-1] >= design.post_periods[0]:
+        raise ValueError("all pre-treatment periods must precede post-treatment periods")
     for name, value in (
         ("max_pretrend_slope_difference", design.max_pretrend_slope_difference),
         ("max_placebo_effect", design.max_placebo_effect),
