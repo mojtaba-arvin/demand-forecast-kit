@@ -206,13 +206,14 @@ def test_incomplete_or_duplicate_placebo_rows_are_not_silently_accepted() -> Non
             sensitivity_design(),
         )
 
-    with pytest.raises(ValueError, match="missing or incomplete"):
-        assess_promotion_matching_design(
-            observations,
-            matching_design(),
-            rows[:-1],
-            sensitivity_design(),
-        )
+    incomplete = assess_promotion_matching_design(
+        observations,
+        matching_design(),
+        rows[:-1],
+        sensitivity_design(),
+    )
+    assert incomplete.placebo_status == "not_assessed"
+    assert "pre_treatment_placebo_data_missing_or_incomplete" in incomplete.diagnostics
 
 
 def test_gamma_grid_must_be_sorted_unique_and_at_least_one() -> None:
