@@ -87,9 +87,7 @@ def placebo_rows(
         for window in placebo_windows():
             outcome = 10.0 if imbalanced and unit.treated else 0.0
             rows.append(
-                PromotionMatchingPlaceboObservation(
-                    unit.unit_id, window.window_id, outcome
-                )
+                PromotionMatchingPlaceboObservation(unit.unit_id, window.window_id, outcome)
             )
     return tuple(rows)
 
@@ -115,10 +113,7 @@ def test_pre_treatment_placebo_balance_and_gamma_grid_are_reported() -> None:
         sensitivity_design(),
     )
 
-    assert (
-        result.status
-        == "matched_design_with_pre_treatment_placebo_and_gamma_diagnostics"
-    )
+    assert result.status == "matched_design_with_pre_treatment_placebo_and_gamma_diagnostics"
     assert result.placebo_status == "balanced"
     assert result.predeclared_before_outcome_review is True
     assert result.treatment_start_period == 4
