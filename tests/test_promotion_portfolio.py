@@ -193,6 +193,12 @@ def test_invalid_portfolio_observations_and_assignments_are_rejected() -> None:
             ),
             "finite and complete",
         ),
+        (
+            PromotionPortfolioObservation(
+                "unit-x", 0, True, True, 1.0, True, False
+            ),
+            "finite and complete",
+        ),
     ]
     for row, message in invalid_rows:
         with pytest.raises(ValueError, match=message):

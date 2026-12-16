@@ -64,6 +64,14 @@ class PromotionPortfolioResult:
     causal_claim_authorized: bool = False
 
 
+def _is_finite_number(value: object) -> bool:
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and isfinite(float(value))
+    )
+
+
 def _mean(values: Sequence[float]) -> float:
     return fsum(values) / len(values)
 
@@ -131,8 +139,8 @@ def estimate_promotion_portfolio_effects(
             raise ValueError("availability and stockout indicators must be boolean")
         if type(row.spillover_exposed) is not bool:
             raise ValueError("spillover_exposed must be boolean")
-        if not isfinite(float(row.promoted_sku_units)) or not isfinite(
-            float(row.category_net_units)
+        if not _is_finite_number(row.promoted_sku_units) or not _is_finite_number(
+            row.category_net_units
         ):
             raise ValueError("portfolio outcomes must be finite and complete")
         if row.unit_id in assignments and assignments[row.unit_id] != row.treated:
