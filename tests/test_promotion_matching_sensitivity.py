@@ -46,6 +46,8 @@ def matching_design(**overrides: object) -> PromotionMatchingDesign:
         "treatment_start_period": 4,
         "covariate_lookback_periods": (0, 1, 2, 3),
         "missingness_policy": "complete_case",
+        "cohort_selection_basis": "pre_treatment",
+        "predeclared_before_outcome_review": True,
         "min_common_support_fraction": 0.8,
         "max_abs_standardized_mean_difference": 0.1,
         "min_matched_units_per_arm": 2,
