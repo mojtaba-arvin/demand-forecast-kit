@@ -159,7 +159,7 @@ def test_invalid_pull_forward_design_contracts_are_rejected() -> None:
         (design(campaign_periods=(3, 2)), "campaign_periods must be sorted"),
         (design(washout_periods=(5, 4)), "washout_periods must be sorted"),
         (design(pre_periods=(0, 1, 2, 4), campaign_periods=(2, 3)), "disjoint"),
-        (design(pre_periods=(0, 1, 4, 5), campaign_periods=(3, 6)), "precede"),
+        (design(pre_periods=(0, 1, 4, 5), campaign_periods=(3, 6), washout_periods=(7, 8)), "precede"),
         (design(campaign_periods=(2, 3), washout_periods=(3, 4)), "disjoint"),
         (design(min_units_per_arm=1), "integer >= 2"),
         (design(min_washout_periods=0), "integer >= 1"),
