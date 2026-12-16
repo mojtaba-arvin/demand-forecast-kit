@@ -42,12 +42,8 @@ def panel(
                     unit_id=f"unit-{unit}",
                     period=period,
                     treated=treated,
-                    promoted_sku_units=(
-                        10.0 + (promoted_sku_lift if treated and post else 0.0)
-                    ),
-                    category_net_units=(
-                        100.0 + (category_net_lift if treated and post else 0.0)
-                    ),
+                    promoted_sku_units=(10.0 + (promoted_sku_lift if treated and post else 0.0)),
+                    category_net_units=(100.0 + (category_net_lift if treated and post else 0.0)),
                     available=not stockout,
                     stockout_censored=stockout,
                     spillover_exposed=control_spillover and not treated,
@@ -118,7 +114,6 @@ def test_incomplete_panel_and_duplicate_unit_period_are_rejected() -> None:
         estimate_promotion_portfolio_effects((*panel(), panel()[0]), design())
 
 
-
 def test_invalid_portfolio_design_contracts_are_rejected() -> None:
     for invalid_design, message in (
         (design(experiment_id=" "), "experiment_id"),
@@ -146,51 +141,35 @@ def test_invalid_portfolio_observations_and_assignments_are_rejected() -> None:
 
     invalid_rows = [
         (
-            PromotionPortfolioObservation(
-                "", 0, True, 1.0, 1.0, True, False
-            ),
+            PromotionPortfolioObservation("", 0, True, 1.0, 1.0, True, False),
             "unit_id",
         ),
         (
-            PromotionPortfolioObservation(
-                "unit-x", 99, True, 1.0, 1.0, True, False
-            ),
+            PromotionPortfolioObservation("unit-x", 99, True, 1.0, 1.0, True, False),
             "outside the declared",
         ),
         (
-            PromotionPortfolioObservation(
-                "unit-x", 0.0, True, 1.0, 1.0, True, False
-            ),
+            PromotionPortfolioObservation("unit-x", 0.0, True, 1.0, 1.0, True, False),
             "outside the declared",
         ),
         (
-            PromotionPortfolioObservation(
-                "unit-x", 0, 1, 1.0, 1.0, True, False
-            ),
+            PromotionPortfolioObservation("unit-x", 0, 1, 1.0, 1.0, True, False),
             "treated must be boolean",
         ),
         (
-            PromotionPortfolioObservation(
-                "unit-x", 0, True, 1.0, 1.0, 1, False
-            ),
+            PromotionPortfolioObservation("unit-x", 0, True, 1.0, 1.0, 1, False),
             "availability and stockout",
         ),
         (
-            PromotionPortfolioObservation(
-                "unit-x", 0, True, 1.0, 1.0, True, 0
-            ),
+            PromotionPortfolioObservation("unit-x", 0, True, 1.0, 1.0, True, 0),
             "availability and stockout",
         ),
         (
-            PromotionPortfolioObservation(
-                "unit-x", 0, True, 1.0, 1.0, True, False, 1
-            ),
+            PromotionPortfolioObservation("unit-x", 0, True, 1.0, 1.0, True, False, 1),
             "spillover_exposed",
         ),
         (
-            PromotionPortfolioObservation(
-                "unit-x", 0, True, float("nan"), 1.0, True, False
-            ),
+            PromotionPortfolioObservation("unit-x", 0, True, float("nan"), 1.0, True, False),
             "finite and complete",
         ),
         (

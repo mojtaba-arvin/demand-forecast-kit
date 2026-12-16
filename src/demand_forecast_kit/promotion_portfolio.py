@@ -207,16 +207,10 @@ def estimate_promotion_portfolio_effects(
         )
         return after - before
 
-    treatment_sku_changes = [
-        unit_change(unit, "promoted_sku_units") for unit in treatment_ids
-    ]
+    treatment_sku_changes = [unit_change(unit, "promoted_sku_units") for unit in treatment_ids]
     control_sku_changes = [unit_change(unit, "promoted_sku_units") for unit in control_ids]
-    treatment_category_changes = [
-        unit_change(unit, "category_net_units") for unit in treatment_ids
-    ]
-    control_category_changes = [
-        unit_change(unit, "category_net_units") for unit in control_ids
-    ]
+    treatment_category_changes = [unit_change(unit, "category_net_units") for unit in treatment_ids]
+    control_category_changes = [unit_change(unit, "category_net_units") for unit in control_ids]
     sku_effect = _mean(treatment_sku_changes) - _mean(control_sku_changes)
     category_effect = _mean(treatment_category_changes) - _mean(control_category_changes)
 
@@ -224,9 +218,7 @@ def estimate_promotion_portfolio_effects(
     sku_bootstrap: list[float] = []
     category_bootstrap: list[float] = []
     for _ in range(design.bootstrap_samples):
-        treatment_indices = rng.choices(
-            range(len(treatment_ids)), k=len(treatment_ids)
-        )
+        treatment_indices = rng.choices(range(len(treatment_ids)), k=len(treatment_ids))
         control_indices = rng.choices(range(len(control_ids)), k=len(control_ids))
         sku_bootstrap.append(
             _mean([treatment_sku_changes[index] for index in treatment_indices])
