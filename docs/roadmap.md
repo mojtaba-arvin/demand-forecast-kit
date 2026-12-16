@@ -8,7 +8,7 @@
 - PR #473 (`docs/issue-120-hf-setc-row-audit`) merged through the normal protected PR path at `80fbef48c79a784b4f72c26a1ec779cc06a00367`; the branch was automatically deleted.
 - The row-level Set C audit is recorded in `docs/benchmarks/retail-dataset-candidate-register.md`. It confirms that Set C is a derivative of the existing Zenodo source, not independent replication; sparse per-series coverage, audit-flagged zero balances, null receipt-recency values, and missing PO/physical-receipt/supplier/realized-lead-time fields prevent acceptance.
 - Exact post-merge CI [#49743302183](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49743302183) and Release Candidate [#49743302219](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49743302219) both succeeded.
-- Live read-back: only protected `main` remains; zero open PRs. No unmerged branch work remains to transfer, merge, or delete.
+- At the PR #473 merge checkpoint, live read-back contained only protected `main` and zero open PRs; no unmerged branch work remained to transfer, merge, or delete. The subsequent roadmap checkpoint is proposed separately in PR #475.
 - Remaining work is evidence-gated rather than repository implementation: #31 needs an independent maintainer review; #75/#120 need genuinely independent, rights-cleared observed retail evidence; #73 is optional and requires owner-controlled ERPNext access. Keep global calibration correction disabled and do not weaken thresholds or substitute synthetic/derived data.
 
 ## Current milestone status
