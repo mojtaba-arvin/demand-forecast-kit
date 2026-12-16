@@ -176,10 +176,7 @@ def match_promotion_controls(
         or design.max_abs_standardized_mean_difference <= 0.0
     ):
         raise ValueError("max_abs_standardized_mean_difference must be finite and positive")
-    if (
-        type(design.min_matched_units_per_arm) is not int
-        or design.min_matched_units_per_arm < 1
-    ):
+    if type(design.min_matched_units_per_arm) is not int or design.min_matched_units_per_arm < 1:
         raise ValueError("min_matched_units_per_arm must be an integer >= 1")
     if (
         not _is_finite_number(design.min_control_effective_sample_size)
@@ -228,12 +225,16 @@ def match_promotion_controls(
             common_lower <= score <= common_upper for score in control_scores
         ) / len(control_scores)
 
-    support_treated = [
-        unit for unit in treated if common_lower <= unit.propensity_score <= common_upper
-    ] if common_lower <= common_upper else []
-    support_controls = [
-        unit for unit in controls if common_lower <= unit.propensity_score <= common_upper
-    ] if common_lower <= common_upper else []
+    support_treated = (
+        [unit for unit in treated if common_lower <= unit.propensity_score <= common_upper]
+        if common_lower <= common_upper
+        else []
+    )
+    support_controls = (
+        [unit for unit in controls if common_lower <= unit.propensity_score <= common_upper]
+        if common_lower <= common_upper
+        else []
+    )
     diagnostics: list[str] = []
     if (
         treated_support_fraction < design.min_common_support_fraction
@@ -255,9 +256,7 @@ def match_promotion_controls(
             available_controls
             if design.with_replacement
             else [
-                unit
-                for unit in available_controls
-                if control_use_counts.get(unit.unit_id, 0) == 0
+                unit for unit in available_controls if control_use_counts.get(unit.unit_id, 0) == 0
             ]
         )
         if not candidates:
@@ -274,9 +273,11 @@ def match_promotion_controls(
         matched_controls.append(nearest)
         control_use_counts[nearest.unit_id] = control_use_counts.get(nearest.unit_id, 0) + 1
 
-    after = _standardized_mean_differences(
-        matched_treated, matched_controls, design.covariate_names
-    ) if matched_treated else tuple((name, None) for name in design.covariate_names)
+    after = (
+        _standardized_mean_differences(matched_treated, matched_controls, design.covariate_names)
+        if matched_treated
+        else tuple((name, None) for name in design.covariate_names)
+    )
     effective_size = _effective_sample_size(tuple(control_use_counts.values()))
     if len(matched_treated) < design.min_matched_units_per_arm:
         diagnostics.append("insufficient_matched_units")

@@ -187,7 +187,6 @@ def test_ties_are_resolved_deterministically_by_declared_seed() -> None:
     assert len({match.control_unit_id for match in first.matches}) == 2
 
 
-
 def test_invalid_matching_design_contracts_are_rejected() -> None:
     for invalid_design, message in (
         (design(experiment_id=" "), "experiment_id"),
@@ -252,9 +251,7 @@ def test_invalid_matching_observations_are_rejected() -> None:
     with pytest.raises(ValueError, match="at least two independent"):
         match_promotion_controls(
             tuple(
-                PromotionMatchingUnit(
-                    f"treated-{index}", True, 0.5, (float(index), float(index))
-                )
+                PromotionMatchingUnit(f"treated-{index}", True, 0.5, (float(index), float(index)))
                 for index in range(4)
             ),
             design(),
