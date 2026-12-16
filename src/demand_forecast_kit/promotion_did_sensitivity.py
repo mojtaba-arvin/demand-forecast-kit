@@ -232,6 +232,20 @@ def evaluate_promotion_did_sensitivity(
             )
             continue
 
+        if any(
+            type(period) is not int
+            for period in specification.pre_periods + specification.post_periods
+        ):
+            results.append(
+                _invalid_specification_result(
+                    specification,
+                    len(treated_ids),
+                    len(control_ids),
+                    "specification_periods_must_be_integers",
+                )
+            )
+            continue
+
         cohort_ids = set(treated_ids) | set(control_ids)
         declared_periods = set(
             specification.pre_periods + specification.post_periods
@@ -267,7 +281,7 @@ def evaluate_promotion_did_sensitivity(
         )
         try:
             estimate = estimate_difference_in_differences(cohort_rows, estimator_design)
-        except ValueError as error:
+        except (TypeError, ValueError) as error:
             results.append(
                 _invalid_specification_result(
                     specification,
