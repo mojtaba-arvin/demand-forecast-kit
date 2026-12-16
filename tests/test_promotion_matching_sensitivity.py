@@ -117,7 +117,7 @@ def test_pre_treatment_placebo_balance_and_gamma_grid_are_reported() -> None:
 
     assert (
         result.status
-        == "matched_design_with_pre_treatment_placebo_and_gamma_sensitivity"
+        == "matched_design_with_pre_treatment_placebo_and_gamma_diagnostics"
     )
     assert result.placebo_status == "balanced"
     assert result.predeclared_before_outcome_review is True
