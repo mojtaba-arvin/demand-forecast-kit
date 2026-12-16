@@ -54,6 +54,7 @@ class PromotionMatchingSensitivityResult:
     experiment_id: str
     status: str
     matching_result: PromotionMatchingResult
+    placebo_windows: tuple[PromotionMatchingPlaceboWindow, ...]
     placebo_status: str
     placebo_standardized_mean_differences_before: tuple[tuple[str, float | None], ...]
     placebo_standardized_mean_differences_after: tuple[tuple[str, float | None], ...]
@@ -305,6 +306,7 @@ def assess_promotion_matching_design(
         sensitivity_design.experiment_id,
         status,
         matching,
+        sensitivity_design.placebo_windows,
         placebo_status,
         tuple(placebo_before),
         tuple(placebo_after),
