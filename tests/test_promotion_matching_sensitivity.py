@@ -98,6 +98,7 @@ def sensitivity_design(**overrides: object) -> PromotionMatchingSensitivityDesig
     values: dict[str, object] = {
         "experiment_id": "matching-sensitivity-001",
         "placebo_windows": placebo_windows(),
+        "predeclared_before_outcome_review": True,
         "gamma_values": (1.0, 1.25, 1.5, 2.0, 3.0),
         "max_abs_standardized_mean_difference": 0.1,
     }
@@ -119,6 +120,7 @@ def test_pre_treatment_placebo_balance_and_gamma_grid_are_reported() -> None:
         == "matched_design_with_pre_treatment_placebo_and_gamma_sensitivity"
     )
     assert result.placebo_status == "balanced"
+    assert result.predeclared_before_outcome_review is True
     assert result.treatment_start_period == 4
     assert result.placebo_windows == placebo_windows()
     assert result.max_abs_standardized_mean_difference == pytest.approx(0.1)
@@ -257,4 +259,23 @@ def test_unsupported_placebo_aggregation_is_rejected() -> None:
             matching_design(),
             (),
             sensitivity_design(placebo_windows=(window,)),
+        )
+
+
+def test_placebo_and_gamma_grid_must_be_predeclared() -> None:
+    observations = units()
+    with pytest.raises(ValueError, match="frozen before outcome review"):
+        assess_promotion_matching_design(
+            observations,
+            matching_design(),
+            placebo_rows(observations),
+            sensitivity_design(predeclared_before_outcome_review=False),
+        )
+
+    with pytest.raises(ValueError, match="must be boolean"):
+        assess_promotion_matching_design(
+            observations,
+            matching_design(),
+            placebo_rows(observations),
+            sensitivity_design(predeclared_before_outcome_review=1),
         )
