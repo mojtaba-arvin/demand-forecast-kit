@@ -155,7 +155,9 @@ def estimate_promotion_pull_forward(
             or type(row.spillover_exposed) is not bool
             or type(row.concurrent_campaign) is not bool
         ):
-            raise ValueError("availability, censoring, spillover, and campaign flags must be boolean")
+            raise ValueError(
+                "availability, censoring, spillover, and campaign flags must be boolean"
+            )
         if not isfinite(float(row.outcome)):
             raise ValueError("outcomes must be finite and complete")
         if row.unit_id in assignments and assignments[row.unit_id] != row.treated:
@@ -178,15 +180,15 @@ def estimate_promotion_pull_forward(
     treatment_rows = [row for unit in treatment_ids for row in panel[unit].values()]
     control_rows = [row for unit in control_ids for row in panel[unit].values()]
 
-    def fraction(rows: Sequence[PromotionPullForwardObservation], attribute: str) -> float:
-        return sum(bool(getattr(row, attribute)) for row in rows) / len(rows)
+    def fraction(values: Sequence[bool]) -> float:
+        return sum(values) / len(values)
 
-    treatment_availability = fraction(treatment_rows, "available")
-    control_availability = fraction(control_rows, "available")
-    treatment_stockouts = fraction(treatment_rows, "stockout_censored")
-    control_stockouts = fraction(control_rows, "stockout_censored")
-    treatment_concurrent = fraction(treatment_rows, "concurrent_campaign")
-    control_concurrent = fraction(control_rows, "concurrent_campaign")
+    treatment_availability = fraction([row.available for row in treatment_rows])
+    control_availability = fraction([row.available for row in control_rows])
+    treatment_stockouts = fraction([row.stockout_censored for row in treatment_rows])
+    control_stockouts = fraction([row.stockout_censored for row in control_rows])
+    treatment_concurrent = fraction([row.concurrent_campaign for row in treatment_rows])
+    control_concurrent = fraction([row.concurrent_campaign for row in control_rows])
 
     diagnostics: list[str] = []
     if any(row.spillover_exposed for row in control_rows):
