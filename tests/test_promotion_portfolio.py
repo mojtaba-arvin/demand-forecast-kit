@@ -14,7 +14,9 @@ def design(**overrides: object) -> PromotionPortfolioDesign:
         "experiment_id": "promo-category-001",
         "category_id": "category-17",
         "promoted_sku_id": "sku-17",
+        "category_member_sku_ids": ("sku-17", "sku-18"),
         "outcome_unit": "units",
+        "currency": "USD",
         "pre_periods": (0, 1),
         "post_periods": (2, 3),
         "min_units_per_arm": 10,
@@ -47,6 +49,11 @@ def panel(
                     available=not stockout,
                     stockout_censored=stockout,
                     spillover_exposed=control_spillover and not treated,
+                    promoted_sku_revenue=100.0 + (promoted_sku_lift * 10 if treated and post else 0.0),
+                    category_net_revenue=1000.0 + (category_net_lift * 10 if treated and post else 0.0),
+                    promoted_sku_contribution_margin=20.0 + (promoted_sku_lift * 2 if treated and post else 0.0),
+                    category_net_contribution_margin=200.0 + (category_net_lift * 2 if treated and post else 0.0),
+                    category_member_sku_ids=("sku-17", "sku-18"),
                 )
             )
     return tuple(rows)
@@ -61,6 +68,13 @@ def test_reports_promoted_sku_gross_lift_and_category_net_lift_separately() -> N
     assert result.category_minus_promoted_sku_lift == pytest.approx(-5.0)
     assert result.promoted_sku_confidence_interval is not None
     assert result.category_net_confidence_interval is not None
+    assert result.promoted_sku_gross_revenue_lift == pytest.approx(50.0)
+    assert result.category_net_revenue_lift == pytest.approx(0.0)
+    assert result.promoted_sku_contribution_margin_lift == pytest.approx(10.0)
+    assert result.category_net_contribution_margin_lift == pytest.approx(0.0)
+    assert result.currency == "USD"
+    assert result.promoted_sku_revenue_confidence_interval is not None
+    assert result.category_net_contribution_margin_confidence_interval is not None
     assert result.causal_claim_authorized is False
 
 
@@ -119,6 +133,10 @@ def test_invalid_portfolio_design_contracts_are_rejected() -> None:
         (design(experiment_id=" "), "experiment_id"),
         (design(category_id=" "), "category_id"),
         (design(promoted_sku_id=" "), "promoted_sku_id"),
+        (design(category_member_sku_ids=()), "category_member_sku_ids"),
+        (design(category_member_sku_ids=("sku-18",)), "include the promoted SKU"),
+        (design(category_member_sku_ids=("sku-17", "sku-17")), "unique"),
+        (design(currency=" "), "currency"),
         (design(outcome_unit=" "), "outcome_unit"),
         (design(pre_periods=(0,)), "two pre-treatment"),
         (design(post_periods=(2,)), "two post-treatment"),
@@ -192,9 +210,60 @@ def test_invalid_portfolio_observations_and_assignments_are_rejected() -> None:
         last.available,
         last.stockout_censored,
         last.spillover_exposed,
+        last.promoted_sku_revenue,
+        last.category_net_revenue,
+        last.promoted_sku_contribution_margin,
+        last.category_net_contribution_margin,
+        last.category_member_sku_ids,
     )
     with pytest.raises(ValueError, match="constant within each unit"):
         estimate_promotion_portfolio_effects(changed, design())
+
+
+def test_category_membership_must_match_the_frozen_design() -> None:
+    rows = list(panel())
+    last = rows[-1]
+    rows[-1] = PromotionPortfolioObservation(
+        last.unit_id,
+        last.period,
+        last.treated,
+        last.promoted_sku_units,
+        last.category_net_units,
+        last.available,
+        last.stockout_censored,
+        last.spillover_exposed,
+        last.promoted_sku_revenue,
+        last.category_net_revenue,
+        last.promoted_sku_contribution_margin,
+        last.category_net_contribution_margin,
+        ("sku-17", "sku-19"),
+    )
+    with pytest.raises(ValueError, match="exactly match the frozen design"):
+        estimate_promotion_portfolio_effects(rows, design())
+
+
+def test_missing_revenue_or_margin_outcomes_fail_closed() -> None:
+    rows = list(panel())
+    last = rows[-1]
+    rows[-1] = PromotionPortfolioObservation(
+        last.unit_id,
+        last.period,
+        last.treated,
+        last.promoted_sku_units,
+        last.category_net_units,
+        last.available,
+        last.stockout_censored,
+        last.spillover_exposed,
+        None,
+        last.category_net_revenue,
+        last.promoted_sku_contribution_margin,
+        last.category_net_contribution_margin,
+        last.category_member_sku_ids,
+    )
+    result = estimate_promotion_portfolio_effects(rows, design())
+    assert result.status == "not_identified"
+    assert result.promoted_sku_gross_revenue_lift is None
+    assert "revenue_or_contribution_margin_outcomes_missing" in result.diagnostics
 
 
 def test_insufficient_independent_units_per_arm_are_rejected() -> None:
