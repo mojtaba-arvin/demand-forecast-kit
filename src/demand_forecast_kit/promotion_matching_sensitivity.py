@@ -128,8 +128,8 @@ def _validate_sensitivity_design(design: PromotionMatchingSensitivityDesign) -> 
     for window in design.placebo_windows:
         if not window.outcome_name.strip() or not window.outcome_unit.strip():
             raise ValueError("placebo outcome name and unit must be non-blank")
-        if not window.aggregation.strip():
-            raise ValueError("placebo aggregation must be predeclared")
+        if window.aggregation not in {"mean", "sum", "last"}:
+            raise ValueError("placebo aggregation must be mean, sum, or last")
         if not window.periods or any(
             type(period) is not int for period in window.periods
         ):
