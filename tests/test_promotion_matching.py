@@ -18,6 +18,8 @@ def design(**overrides: object) -> PromotionMatchingDesign:
         "treatment_start_period": 4,
         "covariate_lookback_periods": (0, 1, 2, 3),
         "missingness_policy": "complete_case",
+        "cohort_selection_basis": "pre_treatment",
+        "predeclared_before_outcome_review": True,
         "tie_break_seed": 17,
         "min_common_support_fraction": 0.8,
         "max_abs_standardized_mean_difference": 0.1,
@@ -59,6 +61,8 @@ def test_matching_reports_deterministic_cohort_balance_and_no_causal_estimate() 
     assert result.treatment_start_period == 4
     assert result.covariate_lookback_periods == (0, 1, 2, 3)
     assert result.missingness_policy == "complete_case"
+    assert result.cohort_selection_basis == "pre_treatment"
+    assert result.predeclared_before_outcome_review is True
     assert result.matched_treatment_units == 10
     assert result.matched_control_assignments == 10
     assert result.unmatched_treatment_units == 0
@@ -212,6 +216,9 @@ def test_invalid_matching_design_contracts_are_rejected() -> None:
         (design(covariate_lookback_periods=(0, 2, 1, 3)), "sorted and unique"),
         (design(covariate_lookback_periods=(0, 1, 2, 3.5)), "lookback periods"),
         (design(missingness_policy="mean_impute"), "complete_case"),
+        (design(cohort_selection_basis="post_treatment"), "pre-treatment information only"),
+        (design(predeclared_before_outcome_review=False), "frozen before outcome review"),
+        (design(predeclared_before_outcome_review=1), "must be boolean"),
         (design(covariate_names=()), "pre-treatment covariate"),
         (design(covariate_names=("x", "x")), "unique"),
         (design(caliper=0.0), "caliper"),
