@@ -52,10 +52,12 @@ class PromotionMatchingSensitivityResult:
     """Matching plus pre-treatment placebo and design-only hidden-bias diagnostics."""
 
     experiment_id: str
+    treatment_start_period: int
     status: str
     matching_result: PromotionMatchingResult
     placebo_windows: tuple[PromotionMatchingPlaceboWindow, ...]
     placebo_status: str
+    max_abs_standardized_mean_difference: float
     placebo_standardized_mean_differences_before: tuple[tuple[str, float | None], ...]
     placebo_standardized_mean_differences_after: tuple[tuple[str, float | None], ...]
     gamma_values: tuple[float, ...]
@@ -154,10 +156,10 @@ def _validate_sensitivity_design(design: PromotionMatchingSensitivityDesign) -> 
         not isinstance(design.max_abs_standardized_mean_difference, (int, float))
         or isinstance(design.max_abs_standardized_mean_difference, bool)
         or not isfinite(float(design.max_abs_standardized_mean_difference))
-        or design.max_abs_standardized_mean_difference <= 0.0
+        or design.max_abs_standardized_mean_difference < 0.0
     ):
         raise ValueError(
-            "max_abs_standardized_mean_difference must be finite and positive"
+            "max_abs_standardized_mean_difference must be finite and non-negative"
         )
 
 
@@ -306,10 +308,12 @@ def assess_promotion_matching_design(
 
     return PromotionMatchingSensitivityResult(
         sensitivity_design.experiment_id,
+        sensitivity_design.treatment_start_period,
         status,
         matching,
         sensitivity_design.placebo_windows,
         placebo_status,
+        sensitivity_design.max_abs_standardized_mean_difference,
         tuple(placebo_before),
         tuple(placebo_after),
         sensitivity_design.gamma_values,
