@@ -91,8 +91,9 @@ class PromotionDiDSensitivityResult:
 
 
 def _is_finite_number(value: object) -> bool:
-    is_numeric = isinstance(value, (int, float)) and not isinstance(value, bool)
-    return is_numeric and isfinite(float(value))
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return False
+    return isfinite(float(value))
 
 
 def _effect_direction(value: float) -> int:
