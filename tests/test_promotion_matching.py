@@ -194,12 +194,8 @@ def test_ties_are_resolved_deterministically_by_declared_seed() -> None:
         PromotionMatchingUnit("control-b", False, 0.5, (2.0, 2.0)),
     )
 
-    first = match_promotion_controls(
-        observations, design(min_common_support_fraction=0.5)
-    )
-    second = match_promotion_controls(
-        observations, design(min_common_support_fraction=0.5)
-    )
+    first = match_promotion_controls(observations, design(min_common_support_fraction=0.5))
+    second = match_promotion_controls(observations, design(min_common_support_fraction=0.5))
 
     assert first.matches == second.matches
     assert len({match.control_unit_id for match in first.matches}) == 2
@@ -290,9 +286,7 @@ def test_invalid_matching_observations_are_rejected() -> None:
     with pytest.raises(ValueError, match="at least two independent"):
         match_promotion_controls(
             tuple(
-                PromotionMatchingUnit(
-                    f"treated-{index}", True, 0.5, (float(index), float(index))
-                )
+                PromotionMatchingUnit(f"treated-{index}", True, 0.5, (float(index), float(index)))
                 for index in range(4)
             ),
             design(),
