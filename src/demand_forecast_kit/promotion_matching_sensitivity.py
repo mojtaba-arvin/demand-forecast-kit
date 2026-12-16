@@ -221,13 +221,12 @@ def assess_promotion_matching_design(
         placebo_status = "not_assessed"
         diagnostics.append("pre_treatment_placebo_data_missing_or_incomplete")
     else:
+        treated_units = [unit for unit in units if unit.treated]
+        control_units = [unit for unit in units if not unit.treated]
         for window in sensitivity_design.placebo_windows:
-            treated_values = [placebo_values[(unit.unit_id, window.window_id)] for unit in units if unit.treated]
-            control_values = [
-                placebo_values[(unit.unit_id, window.window_id)]
-                for unit in units
-                if not unit.treated
-            ]
+            window_id = window.window_id
+            treated_values = [placebo_values[(unit.unit_id, window_id)] for unit in treated_units]
+            control_values = [placebo_values[(unit.unit_id, window_id)] for unit in control_units]
             placebo_before.append(
                 (
                     window.window_id,
