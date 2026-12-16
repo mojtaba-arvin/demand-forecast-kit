@@ -301,12 +301,8 @@ def estimate_promotion_portfolio_effects(
         )
         for field in outcome_fields:
             monetary_bootstrap[field].append(
-                _mean(
-                    [treatment_monetary_changes[field][index] for index in treatment_indices]
-                )
-                - _mean(
-                    [control_monetary_changes[field][index] for index in control_indices]
-                )
+                _mean([treatment_monetary_changes[field][index] for index in treatment_indices])
+                - _mean([control_monetary_changes[field][index] for index in control_indices])
             )
     sku_bootstrap.sort()
     category_bootstrap.sort()
@@ -355,9 +351,7 @@ def estimate_promotion_portfolio_effects(
         promoted_sku_contribution_margin_confidence_interval=monetary_intervals[
             "promoted_sku_contribution_margin"
         ],
-        category_net_contribution_margin_lift=monetary_effects[
-            "category_net_contribution_margin"
-        ],
+        category_net_contribution_margin_lift=monetary_effects["category_net_contribution_margin"],
         category_net_contribution_margin_confidence_interval=monetary_intervals[
             "category_net_contribution_margin"
         ],
