@@ -98,11 +98,7 @@ class PromotionMatchingResult:
 
 
 def _is_finite_number(value: object) -> bool:
-    return (
-        isinstance(value, (int, float))
-        and not isinstance(value, bool)
-        and isfinite(float(value))
-    )
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and isfinite(float(value))
 
 
 def _mean(values: Sequence[float]) -> float:
@@ -176,9 +172,7 @@ def match_promotion_controls(
         type(period) is not int for period in design.covariate_lookback_periods
     ):
         raise ValueError("covariate lookback periods must be non-empty integers")
-    if tuple(sorted(set(design.covariate_lookback_periods))) != (
-        design.covariate_lookback_periods
-    ):
+    if tuple(sorted(set(design.covariate_lookback_periods))) != (design.covariate_lookback_periods):
         raise ValueError("covariate lookback periods must be sorted and unique")
     if design.covariate_lookback_periods[-1] >= design.treatment_start_period:
         raise ValueError("covariate lookback periods must end before treatment starts")
@@ -190,9 +184,7 @@ def match_promotion_controls(
         raise ValueError("predeclared_before_outcome_review must be boolean")
     if not design.predeclared_before_outcome_review:
         raise ValueError("matching design must be frozen before outcome review")
-    if not design.covariate_names or any(
-        not name.strip() for name in design.covariate_names
-    ):
+    if not design.covariate_names or any(not name.strip() for name in design.covariate_names):
         raise ValueError("at least one non-blank pre-treatment covariate is required")
     if len(set(design.covariate_names)) != len(design.covariate_names):
         raise ValueError("covariate_names must be unique")
@@ -207,21 +199,14 @@ def match_promotion_controls(
         not _is_finite_number(design.max_abs_standardized_mean_difference)
         or design.max_abs_standardized_mean_difference <= 0.0
     ):
-        raise ValueError(
-            "max_abs_standardized_mean_difference must be finite and positive"
-        )
-    if (
-        type(design.min_matched_units_per_arm) is not int
-        or design.min_matched_units_per_arm < 1
-    ):
+        raise ValueError("max_abs_standardized_mean_difference must be finite and positive")
+    if type(design.min_matched_units_per_arm) is not int or design.min_matched_units_per_arm < 1:
         raise ValueError("min_matched_units_per_arm must be an integer >= 1")
     if (
         not _is_finite_number(design.min_control_effective_sample_size)
         or design.min_control_effective_sample_size <= 0.0
     ):
-        raise ValueError(
-            "min_control_effective_sample_size must be finite and positive"
-        )
+        raise ValueError("min_control_effective_sample_size must be finite and positive")
     if type(design.tie_break_seed) is not int or design.tie_break_seed < 0:
         raise ValueError("tie_break_seed must be a non-negative integer")
     if type(design.with_replacement) is not bool:
@@ -238,15 +223,10 @@ def match_promotion_controls(
         seen.add(unit.unit_id)
         if type(unit.treated) is not bool:
             raise ValueError("treated must be boolean")
-        if (
-            not _is_finite_number(unit.propensity_score)
-            or not 0.0 <= unit.propensity_score <= 1.0
-        ):
+        if not _is_finite_number(unit.propensity_score) or not 0.0 <= unit.propensity_score <= 1.0:
             raise ValueError("propensity scores must be finite and in [0, 1]")
         if len(unit.covariates) != len(design.covariate_names):
-            raise ValueError(
-                "every unit must provide every declared pre-treatment covariate"
-            )
+            raise ValueError("every unit must provide every declared pre-treatment covariate")
         if any(not _is_finite_number(value) for value in unit.covariates):
             raise ValueError("pre-treatment covariates must be finite and complete")
         (treated if unit.treated else controls).append(unit)
@@ -270,20 +250,12 @@ def match_promotion_controls(
         ) / len(control_scores)
 
     support_treated = (
-        [
-            unit
-            for unit in treated
-            if common_lower <= unit.propensity_score <= common_upper
-        ]
+        [unit for unit in treated if common_lower <= unit.propensity_score <= common_upper]
         if common_lower <= common_upper
         else []
     )
     support_controls = (
-        [
-            unit
-            for unit in controls
-            if common_lower <= unit.propensity_score <= common_upper
-        ]
+        [unit for unit in controls if common_lower <= unit.propensity_score <= common_upper]
         if common_lower <= common_upper
         else []
     )
@@ -308,9 +280,7 @@ def match_promotion_controls(
             available_controls
             if design.with_replacement
             else [
-                unit
-                for unit in available_controls
-                if control_use_counts.get(unit.unit_id, 0) == 0
+                unit for unit in available_controls if control_use_counts.get(unit.unit_id, 0) == 0
             ]
         )
         if not candidates:
@@ -325,14 +295,10 @@ def match_promotion_controls(
         matches.append(PromotionMatch(treated_unit.unit_id, nearest.unit_id, distance))
         matched_treated.append(treated_unit)
         matched_controls.append(nearest)
-        control_use_counts[nearest.unit_id] = (
-            control_use_counts.get(nearest.unit_id, 0) + 1
-        )
+        control_use_counts[nearest.unit_id] = control_use_counts.get(nearest.unit_id, 0) + 1
 
     after = (
-        _standardized_mean_differences(
-            matched_treated, matched_controls, design.covariate_names
-        )
+        _standardized_mean_differences(matched_treated, matched_controls, design.covariate_names)
         if matched_treated
         else tuple((name, None) for name in design.covariate_names)
     )
@@ -370,9 +336,7 @@ def match_promotion_controls(
         with_replacement=design.with_replacement,
         tie_break_seed=design.tie_break_seed,
         min_common_support_fraction=design.min_common_support_fraction,
-        max_abs_standardized_mean_difference=(
-            design.max_abs_standardized_mean_difference
-        ),
+        max_abs_standardized_mean_difference=(design.max_abs_standardized_mean_difference),
         treatment_score_distribution=_score_distribution(treated_scores),
         control_score_distribution=_score_distribution(control_scores),
         standardized_mean_differences_before=before,
