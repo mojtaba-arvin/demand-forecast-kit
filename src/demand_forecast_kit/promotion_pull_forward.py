@@ -31,6 +31,7 @@ class PromotionPullForwardDesign:
     experiment_id: str
     outcome_name: str
     outcome_unit: str
+    replenishment_cycle_rationale: str
     pre_periods: tuple[int, ...]
     campaign_periods: tuple[int, ...]
     washout_periods: tuple[int, ...]
@@ -64,6 +65,7 @@ class PromotionPullForwardResult:
     treatment_concurrent_campaign_fraction: float
     control_concurrent_campaign_fraction: float
     diagnostics: tuple[str, ...]
+    replenishment_cycle_rationale: str = ""
     causal_claim_authorized: bool = False
 
 
@@ -99,6 +101,7 @@ def estimate_promotion_pull_forward(
         ("experiment_id", design.experiment_id),
         ("outcome_name", design.outcome_name),
         ("outcome_unit", design.outcome_unit),
+        ("replenishment_cycle_rationale", design.replenishment_cycle_rationale),
     ):
         if not value.strip():
             raise ValueError(f"{name} must be non-blank")
@@ -217,6 +220,7 @@ def estimate_promotion_pull_forward(
             treatment_concurrent,
             control_concurrent,
             tuple(diagnostics),
+            replenishment_cycle_rationale=design.replenishment_cycle_rationale,
         )
 
     if len(design.washout_periods) < design.min_washout_periods:
@@ -240,6 +244,7 @@ def estimate_promotion_pull_forward(
             treatment_concurrent,
             control_concurrent,
             ("insufficient_predeclared_washout_history",),
+            replenishment_cycle_rationale=design.replenishment_cycle_rationale,
         )
 
     def unit_window_change(unit_id: str, periods: Sequence[int]) -> float:
@@ -316,4 +321,5 @@ def estimate_promotion_pull_forward(
         treatment_concurrent,
         control_concurrent,
         (),
+        replenishment_cycle_rationale=design.replenishment_cycle_rationale,
     )
