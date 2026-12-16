@@ -153,7 +153,9 @@ def _validate_sensitivity_design(design: PromotionMatchingSensitivityDesign) -> 
         or not isfinite(float(design.max_abs_standardized_mean_difference))
         or design.max_abs_standardized_mean_difference <= 0.0
     ):
-        raise ValueError("max_abs_standardized_mean_difference must be finite and positive")
+        raise ValueError(
+            "max_abs_standardized_mean_difference must be finite and positive"
+        )
 
 
 def assess_promotion_matching_design(
@@ -173,7 +175,9 @@ def assess_promotion_matching_design(
     _validate_sensitivity_design(sensitivity_design)
     matching = match_promotion_controls(units, matching_design)
     unit_by_id = {unit.unit_id: unit for unit in units}
-    window_by_id = {window.window_id: window for window in sensitivity_design.placebo_windows}
+    window_by_id = {
+        window.window_id: window for window in sensitivity_design.placebo_windows
+    }
     placebo_values: dict[tuple[str, str], float] = {}
 
     for observation in placebo_observations:
@@ -277,7 +281,9 @@ def assess_promotion_matching_design(
     )
     unbounded_required = any(unbounded for _, unbounded in gamma_pairs)
     finite_pair_thresholds = [
-        minimum for minimum, unbounded in gamma_pairs if minimum is not None and not unbounded
+        minimum
+        for minimum, unbounded in gamma_pairs
+        if minimum is not None and not unbounded
     ]
     minimum_gamma = (
         None
