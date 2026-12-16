@@ -320,7 +320,7 @@ def assess_promotion_matching_design(
     elif placebo_status == "not_assessed":
         status = "matched_design_placebo_not_assessed"
     else:
-        status = "matched_design_with_pre_treatment_placebo_and_gamma_sensitivity"
+        status = "matched_design_with_pre_treatment_placebo_and_gamma_diagnostics"
 
     return PromotionMatchingSensitivityResult(
         sensitivity_design.experiment_id,
