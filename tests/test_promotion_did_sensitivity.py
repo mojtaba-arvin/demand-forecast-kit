@@ -141,7 +141,7 @@ def test_undersized_cohort_remains_visible_without_estimate() -> None:
 
     result = evaluate_promotion_did_sensitivity(
         panel(),
-        design(specs, min_valid_specification_fraction=0.5),
+        design(specs, min_valid_specification_fraction=0.75),
     )
     failed = next(
         item for item in result.specifications if item.specification_id == "undersized"
@@ -162,7 +162,7 @@ def test_invalid_window_is_retained_with_explicit_failure_status() -> None:
 
     result = evaluate_promotion_did_sensitivity(
         panel(),
-        design(specs, min_valid_specification_fraction=0.5),
+        design(specs, min_valid_specification_fraction=0.75),
     )
     failed = next(
         item
@@ -189,7 +189,7 @@ def test_missing_predeclared_cohort_unit_is_not_dropped() -> None:
 
     result = evaluate_promotion_did_sensitivity(
         panel(),
-        design(specs, min_valid_specification_fraction=0.5),
+        design(specs, min_valid_specification_fraction=0.75),
     )
     failed = next(
         item
