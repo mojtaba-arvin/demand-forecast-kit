@@ -127,10 +127,10 @@ def _validate_sensitivity_design(design: PromotionMatchingSensitivityDesign) -> 
             raise ValueError("placebo outcome name and unit must be non-blank")
         if not window.aggregation.strip():
             raise ValueError("placebo aggregation must be predeclared")
-        if not window.periods or tuple(sorted(set(window.periods))) != window.periods:
-            raise ValueError("placebo periods must be non-empty, sorted, and unique")
-        if any(type(period) is not int for period in window.periods):
-            raise ValueError("placebo periods must be integers")
+        if not window.periods or any(type(period) is not int for period in window.periods):
+            raise ValueError("placebo periods must be non-empty integers")
+        if tuple(sorted(set(window.periods))) != window.periods:
+            raise ValueError("placebo periods must be sorted and unique")
         if window.periods[-1] >= design.treatment_start_period:
             raise ValueError("placebo windows must end before treatment starts")
         if occupied_periods & set(window.periods):
@@ -138,8 +138,6 @@ def _validate_sensitivity_design(design: PromotionMatchingSensitivityDesign) -> 
         occupied_periods.update(window.periods)
     if not design.gamma_values:
         raise ValueError("at least one hidden-bias Gamma value is required")
-    if tuple(sorted(set(design.gamma_values))) != design.gamma_values:
-        raise ValueError("Gamma values must be sorted and unique")
     if any(
         not isinstance(value, (int, float))
         or isinstance(value, bool)
@@ -148,6 +146,8 @@ def _validate_sensitivity_design(design: PromotionMatchingSensitivityDesign) -> 
         for value in design.gamma_values
     ):
         raise ValueError("Gamma values must be finite and >= 1")
+    if tuple(sorted(set(design.gamma_values))) != design.gamma_values:
+        raise ValueError("Gamma values must be sorted and unique")
     if (
         not isinstance(design.max_abs_standardized_mean_difference, (int, float))
         or isinstance(design.max_abs_standardized_mean_difference, bool)
