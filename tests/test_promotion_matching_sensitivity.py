@@ -128,6 +128,8 @@ def test_pre_treatment_placebo_balance_and_gamma_grid_are_reported() -> None:
         (gamma, 1.0) for gamma in sensitivity_design().gamma_values
     )
     assert result.minimum_gamma_to_equalize_all_matched_pairs == pytest.approx(1.0)
+    assert len(result.pair_gamma_thresholds) == len(result.matching_result.matches)
+    assert all(minimum == 1.0 and not unbounded for _, _, minimum, unbounded in result.pair_gamma_thresholds)
 
 
 def test_placebo_imbalance_fails_the_matching_assessment() -> None:
