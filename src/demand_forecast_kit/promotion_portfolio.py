@@ -119,7 +119,10 @@ def estimate_promotion_portfolio_effects(
             raise ValueError(f"{name} must be non-blank")
     if (
         not design.category_member_sku_ids
-        or any(not sku_id.strip() for sku_id in design.category_member_sku_ids)
+        or any(
+            not isinstance(sku_id, str) or not sku_id.strip()
+            for sku_id in design.category_member_sku_ids
+        )
         or len(set(design.category_member_sku_ids)) != len(design.category_member_sku_ids)
         or design.promoted_sku_id not in design.category_member_sku_ids
     ):
