@@ -31,6 +31,8 @@ class PromotionMatchingDesign:
     treatment_start_period: int
     covariate_lookback_periods: tuple[int, ...]
     missingness_policy: str
+    cohort_selection_basis: str
+    predeclared_before_outcome_review: bool
     with_replacement: bool = False
     tie_break_seed: int = 0
     min_common_support_fraction: float = 0.8
@@ -70,6 +72,8 @@ class PromotionMatchingResult:
     treatment_start_period: int
     covariate_lookback_periods: tuple[int, ...]
     missingness_policy: str
+    cohort_selection_basis: str
+    predeclared_before_outcome_review: bool
     treatment_units: int
     control_units: int
     matched_treatment_units: int
@@ -180,6 +184,12 @@ def match_promotion_controls(
         raise ValueError("covariate lookback periods must end before treatment starts")
     if design.missingness_policy != "complete_case":
         raise ValueError("only complete_case missingness handling is supported")
+    if design.cohort_selection_basis != "pre_treatment":
+        raise ValueError("cohort selection must use pre-treatment information only")
+    if type(design.predeclared_before_outcome_review) is not bool:
+        raise ValueError("predeclared_before_outcome_review must be boolean")
+    if not design.predeclared_before_outcome_review:
+        raise ValueError("matching design must be frozen before outcome review")
     if not design.covariate_names or any(
         not name.strip() for name in design.covariate_names
     ):
@@ -345,6 +355,8 @@ def match_promotion_controls(
         treatment_start_period=design.treatment_start_period,
         covariate_lookback_periods=design.covariate_lookback_periods,
         missingness_policy=design.missingness_policy,
+        cohort_selection_basis=design.cohort_selection_basis,
+        predeclared_before_outcome_review=design.predeclared_before_outcome_review,
         treatment_units=len(treated),
         control_units=len(controls),
         matched_treatment_units=len(matched_treated),
