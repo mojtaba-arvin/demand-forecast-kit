@@ -50,9 +50,7 @@ def panel(
             trend = 2.0 * period
             pretrend = treated_trend_delta * period if treated else 0.0
             level_shift = treatment_level_shift if treated else 0.0
-            placebo_shift = (
-                treated_pre_placebo_shift if treated and period in (2, 3) else 0.0
-            )
+            placebo_shift = treated_pre_placebo_shift if treated and period in (2, 3) else 0.0
             treatment_effect = effect if treated and period >= 4 else 0.0
             rows.append(
                 PromotionPanelObservation(
@@ -152,7 +150,6 @@ def test_insufficient_preperiod_history_is_rejected() -> None:
         )
 
 
-
 def test_invalid_design_windows_and_thresholds_are_rejected() -> None:
     with pytest.raises(ValueError, match="experiment_id"):
         estimate_difference_in_differences(panel(), design(experiment_id=" "))
@@ -185,18 +182,14 @@ def test_invalid_design_windows_and_thresholds_are_rejected() -> None:
     with pytest.raises(ValueError, match="non-negative integer"):
         estimate_difference_in_differences(panel(), design(analysis_seed=-1))
     with pytest.raises(ValueError, match=r"in \(0, 1\]"):
-        estimate_difference_in_differences(
-            panel(), design(min_common_support_fraction=0.0)
-        )
+        estimate_difference_in_differences(panel(), design(min_common_support_fraction=0.0))
 
 
 def test_invalid_panel_rows_and_assignment_changes_are_rejected() -> None:
     with pytest.raises(ValueError, match="at least one panel"):
         estimate_difference_in_differences((), design())
     with pytest.raises(ValueError, match="unit_id"):
-        estimate_difference_in_differences(
-            (PromotionPanelObservation("", 0, True, 1.0),), design()
-        )
+        estimate_difference_in_differences((PromotionPanelObservation("", 0, True, 1.0),), design())
     with pytest.raises(ValueError, match="outside the declared"):
         estimate_difference_in_differences(
             (PromotionPanelObservation("unit-x", 99, True, 1.0),), design()
@@ -222,7 +215,6 @@ def test_invalid_panel_rows_and_assignment_changes_are_rejected() -> None:
     )
     with pytest.raises(ValueError, match="constant within each unit"):
         estimate_difference_in_differences(changed_assignment, design())
-
 
 
 def test_slope_rejects_repeated_pre_period_values() -> None:

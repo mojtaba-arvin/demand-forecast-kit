@@ -173,12 +173,10 @@ def estimate_difference_in_differences(
     # support diagnostic. This is not a substitute for multivariate covariate
     # overlap or a matching model.
     treatment_baselines = [
-        _mean([panel[unit][period] for period in design.pre_periods])
-        for unit in treatment_ids
+        _mean([panel[unit][period] for period in design.pre_periods]) for unit in treatment_ids
     ]
     control_baselines = [
-        _mean([panel[unit][period] for period in design.pre_periods])
-        for unit in control_ids
+        _mean([panel[unit][period] for period in design.pre_periods]) for unit in control_ids
     ]
     common_lower = max(min(treatment_baselines), min(control_baselines))
     common_upper = min(max(treatment_baselines), max(control_baselines))
