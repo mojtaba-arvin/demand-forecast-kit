@@ -185,3 +185,84 @@ def test_ties_are_resolved_deterministically_by_declared_seed() -> None:
 
     assert first.matches == second.matches
     assert len({match.control_unit_id for match in first.matches}) == 2
+
+
+
+def test_invalid_matching_design_contracts_are_rejected() -> None:
+    for invalid_design, message in (
+        (design(experiment_id=" "), "experiment_id"),
+        (design(propensity_score_model=" "), "propensity_score_model"),
+        (design(estimand="ATE"), "ATT"),
+        (design(covariate_names=()), "pre-treatment covariate"),
+        (design(covariate_names=("x", "x")), "unique"),
+        (design(caliper=0.0), "caliper"),
+        (design(min_common_support_fraction=0.0), "min_common_support_fraction"),
+        (design(max_abs_standardized_mean_difference=0.0), "max_abs_standardized"),
+        (design(min_matched_units_per_arm=0), "min_matched_units"),
+        (design(min_control_effective_sample_size=0.0), "effective_sample_size"),
+        (design(tie_break_seed=-1), "tie_break_seed"),
+        (design(with_replacement=1), "with_replacement"),
+    ):
+        with pytest.raises(ValueError, match=message):
+            match_promotion_controls(units(), invalid_design)
+
+
+def test_invalid_matching_observations_are_rejected() -> None:
+    with pytest.raises(ValueError, match="at least one"):
+        match_promotion_controls((), design())
+    with pytest.raises(ValueError, match="non-blank and unique"):
+        match_promotion_controls(
+            (PromotionMatchingUnit("", True, 0.5, (1.0, 1.0)), *units()[1:]),
+            design(),
+        )
+    with pytest.raises(ValueError, match="treated must be boolean"):
+        match_promotion_controls(
+            (PromotionMatchingUnit("bad", 1, 0.5, (1.0, 1.0)), *units()[1:]),
+            design(),
+        )
+    with pytest.raises(ValueError, match="propensity scores"):
+        match_promotion_controls(
+            (PromotionMatchingUnit("bad", True, 1.2, (1.0, 1.0)), *units()[1:]),
+            design(),
+        )
+    with pytest.raises(ValueError, match="propensity scores"):
+        match_promotion_controls(
+            (PromotionMatchingUnit("bad", True, float("nan"), (1.0, 1.0)), *units()[1:]),
+            design(),
+        )
+    with pytest.raises(ValueError, match="finite and complete"):
+        match_promotion_controls(
+            (PromotionMatchingUnit("bad", True, 0.5, (float("nan"), 1.0)), *units()[1:]),
+            design(),
+        )
+    with pytest.raises(ValueError, match="at least two independent"):
+        match_promotion_controls(
+            tuple(
+                PromotionMatchingUnit(
+                    f"treated-{index}", True, 0.5, (float(index), float(index))
+                )
+                for index in range(4)
+            ),
+            design(),
+        )
+
+
+def test_constant_covariate_mismatch_is_reported_as_undefined_balance() -> None:
+    observations = (
+        PromotionMatchingUnit("treated-a", True, 0.5, (2.0, 2.0)),
+        PromotionMatchingUnit("treated-b", True, 0.5, (2.0, 2.0)),
+        PromotionMatchingUnit("control-a", False, 0.5, (1.0, 1.0)),
+        PromotionMatchingUnit("control-b", False, 0.5, (1.0, 1.0)),
+    )
+
+    result = match_promotion_controls(
+        observations,
+        design(min_common_support_fraction=0.5),
+    )
+
+    assert result.status == "not_matched"
+    assert result.standardized_mean_differences_after == (
+        ("baseline_demand", None),
+        ("baseline_price", None),
+    )
+    assert "post_match_covariate_imbalance_exceeds_threshold" in result.diagnostics
