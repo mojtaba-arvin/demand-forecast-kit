@@ -127,7 +127,9 @@ def _validate_sensitivity_design(design: PromotionMatchingSensitivityDesign) -> 
             raise ValueError("placebo outcome name and unit must be non-blank")
         if not window.aggregation.strip():
             raise ValueError("placebo aggregation must be predeclared")
-        if not window.periods or any(type(period) is not int for period in window.periods):
+        if not window.periods or any(
+            type(period) is not int for period in window.periods
+        ):
             raise ValueError("placebo periods must be non-empty integers")
         if tuple(sorted(set(window.periods))) != window.periods:
             raise ValueError("placebo periods must be sorted and unique")
