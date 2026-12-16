@@ -291,15 +291,15 @@ def evaluate_promotion_did_sensitivity(
 
     result_by_id = {result.specification_id: result for result in results}
     primary = result_by_id[design.primary_specification_id]
-    valid = [
-        result
+    valid_estimates = [
+        (result, result.estimate)
         for result in results
         if (
             result.status == "identified_under_declared_diagnostics"
             and result.estimate is not None
         )
     ]
-    valid_fraction = len(valid) / len(results)
+    valid_fraction = len(valid_estimates) / len(results)
     diagnostics: list[str] = []
 
     primary_valid = (
@@ -311,24 +311,24 @@ def evaluate_promotion_did_sensitivity(
     if valid_fraction < design.min_valid_specification_fraction:
         diagnostics.append("valid_specification_fraction_below_predeclared_minimum")
 
+    primary_estimate: float | None = None
     if primary_valid:
-        primary_estimate = primary.estimate
-        primary_direction = _effect_direction(primary_estimate)
-        for result in valid:
+        assert primary.estimate is not None
+        primary_value = primary.estimate
+        primary_estimate = primary_value
+        primary_direction = _effect_direction(primary_value)
+        for _, estimate in valid_estimates:
             if (
                 design.require_same_effect_direction
-                and _effect_direction(result.estimate) != primary_direction
+                and _effect_direction(estimate) != primary_direction
             ):
                 diagnostics.append("effect_direction_reverses_across_specifications")
                 break
         if any(
-            abs(result.estimate - primary_estimate)
-            > design.max_absolute_effect_deviation
-            for result in valid
+            abs(estimate - primary_value) > design.max_absolute_effect_deviation
+            for _, estimate in valid_estimates
         ):
             diagnostics.append("effect_magnitude_exceeds_predeclared_deviation_band")
-    else:
-        primary_estimate = None
 
     if not primary_valid:
         status = "not_identified"
@@ -348,7 +348,7 @@ def evaluate_promotion_did_sensitivity(
         primary_estimate,
         primary.confidence_interval if primary_valid else None,
         len(results),
-        len(valid),
+        len(valid_estimates),
         valid_fraction,
         design.max_absolute_effect_deviation,
         design.min_valid_specification_fraction,
