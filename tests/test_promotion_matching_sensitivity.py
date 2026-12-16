@@ -43,6 +43,9 @@ def matching_design(**overrides: object) -> PromotionMatchingDesign:
         "propensity_score_model": "frozen-score-v1",
         "covariate_names": ("baseline_units", "baseline_price"),
         "caliper": 0.05,
+        "treatment_start_period": 4,
+        "covariate_lookback_periods": (0, 1, 2, 3),
+        "missingness_policy": "complete_case",
         "min_common_support_fraction": 0.8,
         "max_abs_standardized_mean_difference": 0.1,
         "min_matched_units_per_arm": 2,
@@ -92,7 +95,6 @@ def placebo_rows(
 def sensitivity_design(**overrides: object) -> PromotionMatchingSensitivityDesign:
     values: dict[str, object] = {
         "experiment_id": "matching-sensitivity-001",
-        "treatment_start_period": 4,
         "placebo_windows": placebo_windows(),
         "gamma_values": (1.0, 1.25, 1.5, 2.0, 3.0),
         "max_abs_standardized_mean_difference": 0.1,
