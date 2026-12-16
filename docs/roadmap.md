@@ -8,7 +8,7 @@
 - PR #473 (`docs/issue-120-hf-setc-row-audit`) merged through the normal protected PR path at `80fbef48c79a784b4f72c26a1ec779cc06a00367`; the branch was automatically deleted.
 - The row-level Set C audit is recorded in `docs/benchmarks/retail-dataset-candidate-register.md`. It confirms that Set C is a derivative of the existing Zenodo source, not independent replication; sparse per-series coverage, audit-flagged zero balances, null receipt-recency values, and missing PO/physical-receipt/supplier/realized-lead-time fields prevent acceptance.
 - Exact post-merge CI [#49743302183](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49743302183) and Release Candidate [#49743302219](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49743302219) both succeeded.
-- At the PR #473 merge checkpoint, live read-back contained only protected `main` and zero open PRs; no unmerged branch work remained to transfer, merge, or delete. The subsequent roadmap checkpoint is proposed separately in PR #475.
+- At the PR #473 merge checkpoint, live read-back contained only protected `main` and zero open PRs; no unmerged branch work remained to transfer, merge, or delete. The subsequent roadmap reconciliation was delivered through PR #475, merged at `9c50d4921ec34b57483e6a3694a04358049e004a`.
 - Remaining work is evidence-gated rather than repository implementation: #31 needs an independent maintainer review; #75/#120 need genuinely independent, rights-cleared observed retail evidence; #73 is optional and requires owner-controlled ERPNext access. Keep global calibration correction disabled and do not weaken thresholds or substitute synthetic/derived data.
 
 ## Current milestone status
@@ -362,4 +362,15 @@ At this historical checkpoint the randomized complete-randomization ITT estimato
 - Post-merge CI run [#49693667674](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49693667674) was queued and Release candidate run [#49693667591](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49693667591) was in progress at checkpoint time; terminal results must be read from Actions and are not inferred here.
 - At the PR #449 checkpoint, Issue #377's design gap was resolved but implementation remained open under child #452. That remaining scope was completed by PRs #468–#470; #377, #452, #455, #456, and #457 are now closed.
 - Independent gates remain unchanged: #31 requires independent maintainer review before regression enforcement; #73 remains optional and owner-controlled; #75 remains NO-GO for global retail correction; #120 remains open for rights-cleared full-chain observed retail evidence. No synthetic or sales-only evidence is promoted to real-world full-chain validation.
+- No direct write to protected `main`, force-push, history rewrite, required-check bypass, or protection weakening occurred.
+
+
+## Live roadmap and branch-lifecycle checkpoint — 2026-12-16 (post PR #475 and GH-005 retirement)
+
+- PR #475 (`docs(roadmap): record post-PR-473 execution checkpoint`) merged through the normal protected PR path at exact `main` SHA `9c50d4921ec34b57483e6a3694a04358049e004a`.
+- The superseded documentation-only ref `docs/roadmap-checkpoint-2026-12-16` at expected SHA `041eb4f0485652924f62f0045434b72b4dc20a12` was retired through Gateway GH-005 request [#7142](https://github.com/mojtaba-arvin/github-agent-gateway/issues/7142). The terminal `gateway-result:v1` reported `status: ok`, `lifecycle_disposition: DISCARD`, and the discarded unique path `docs/roadmap.md`; independent target ref read-back returned HTTP 404. The Gateway's expected-SHA preflight is not an atomic compare-and-delete.
+- Complete live branch inventory contains exactly protected `main` at `9c50d4921ec34b57483e6a3694a04358049e004a`; the open-PR inventory contains zero PRs. No non-default branch remains to merge, transfer, preserve, archive, or delete.
+- Exact-main CI [#49745436524](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49745436524) and Release candidate [#49745436506](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49745436506) both succeeded on this SHA.
+- The FreshRetailNet-LT related-source screen is recorded in #75 and #120. It is a same-publisher Dingdong-Inc release with stock-status outcomes but no on-hand, PO, supplier, or physical-receipt chain; it does not qualify as independent replication or #120 full-chain evidence.
+- Remaining evidence gates are unchanged: #31 requires an independent maintainer review before regression enforcement; #75 remains NO-GO for global correction; #120 remains open for genuinely new rights-cleared full-chain evidence; #73 remains optional and owner-controlled. No threshold, acceptance criterion, or production claim was weakened.
 - No direct write to protected `main`, force-push, history rewrite, required-check bypass, or protection weakening occurred.
