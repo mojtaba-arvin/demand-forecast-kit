@@ -81,3 +81,8 @@ These are separate estimands, not adjustments hidden inside gross promoted-SKU l
 ### Implementation boundary and validation plan
 
 This section is a frozen design contract, not a claim that DiD, matching, cannibalization, or pull-forward estimators exist. The randomized complete-randomization ITT estimator remains the only implemented causal path. The next implementation must use synthetic fixtures with known effects to demonstrate: parallel-trend recovery; a deliberately violated pretrend returning not_identified; placebo rejection behavior; no-overlap rejection; cluster-level uncertainty; cannibalization where promoted-SKU lift differs from category net lift; and a pull-forward case where immediate lift reverses over the declared washout horizon. Synthetic recovery validates code paths only, never real-campaign identification. Real campaign claims still require authorized first-party assignment, exposure, availability, and outcome records.
+
+
+## Matching implementation boundary
+
+The optional matching design aid accepts caller-supplied propensity scores and a frozen score-model label. The score model must use pre-treatment covariates only; the implementation records its label but cannot independently audit model fitting or prove conditional exchangeability. The implementation reports score distributions, common-support exclusions, matched and unmatched units, control effective sample size, and standardized mean differences before and after matching. Its output is explicitly `matched_design` or `not_matched` and always has `causal_estimate = None`. Matching alone does not identify a causal effect. See Issue #455 for the acceptance matrix and the exact implementation boundary.
