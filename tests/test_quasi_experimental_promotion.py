@@ -16,16 +16,21 @@ def design(
     min_units_per_arm: int = 10,
     pre_periods: tuple[int, ...] = (0, 1, 2, 3),
     post_periods: tuple[int, ...] = (4, 5),
+    min_common_support_fraction: float = 0.8,
+    bootstrap_samples: int = 300,
+    analysis_seed: int = 19,
+    experiment_id: str = "did-promotion-001",
 ) -> DifferenceInDifferencesDesign:
     return DifferenceInDifferencesDesign(
-        experiment_id="did-promotion-001",
+        experiment_id=experiment_id,
         pre_periods=pre_periods,
         post_periods=post_periods,
         max_pretrend_slope_difference=max_pretrend_slope_difference,
         max_placebo_effect=max_placebo_effect,
         min_units_per_arm=min_units_per_arm,
-        bootstrap_samples=300,
-        analysis_seed=19,
+        bootstrap_samples=bootstrap_samples,
+        analysis_seed=analysis_seed,
+        min_common_support_fraction=min_common_support_fraction,
     )
 
 
@@ -144,3 +149,71 @@ def test_insufficient_preperiod_history_is_rejected() -> None:
             panel(),
             design(pre_periods=(0, 1, 2), post_periods=(3, 4, 5)),
         )
+
+
+
+def test_invalid_design_windows_and_thresholds_are_rejected() -> None:
+    with pytest.raises(ValueError, match="experiment_id"):
+        estimate_difference_in_differences(panel(), design(experiment_id=" "))
+    with pytest.raises(ValueError, match="four pre-treatment"):
+        estimate_difference_in_differences(panel(), design(pre_periods=(0, 1, 2)))
+    with pytest.raises(ValueError, match="two post-treatment"):
+        estimate_difference_in_differences(panel(), design(post_periods=(4,)))
+    with pytest.raises(ValueError, match="pre_periods must be sorted"):
+        estimate_difference_in_differences(panel(), design(pre_periods=(0, 2, 1, 3)))
+    with pytest.raises(ValueError, match="post_periods must be sorted"):
+        estimate_difference_in_differences(panel(), design(post_periods=(4, 6, 5)))
+    with pytest.raises(ValueError, match="must precede"):
+        estimate_difference_in_differences(
+            panel(), design(pre_periods=(0, 1, 4, 5), post_periods=(6, 7))
+        )
+    with pytest.raises(ValueError, match="disjoint"):
+        estimate_difference_in_differences(
+            panel(), design(pre_periods=(0, 1, 2, 3), post_periods=(3, 4))
+        )
+    with pytest.raises(ValueError, match="finite and non-negative"):
+        estimate_difference_in_differences(
+            panel(), design(max_pretrend_slope_difference=float("nan"))
+        )
+    with pytest.raises(ValueError, match="finite and non-negative"):
+        estimate_difference_in_differences(panel(), design(max_placebo_effect=-1.0))
+    with pytest.raises(ValueError, match="integer >= 2"):
+        estimate_difference_in_differences(panel(), design(min_units_per_arm=1))
+    with pytest.raises(ValueError, match="integer >= 100"):
+        estimate_difference_in_differences(panel(), design(bootstrap_samples=99))
+    with pytest.raises(ValueError, match="non-negative integer"):
+        estimate_difference_in_differences(panel(), design(analysis_seed=-1))
+    with pytest.raises(ValueError, match="in (0, 1]"):
+        estimate_difference_in_differences(
+            panel(), design(min_common_support_fraction=0.0)
+        )
+
+
+def test_invalid_panel_rows_and_assignment_changes_are_rejected() -> None:
+    with pytest.raises(ValueError, match="at least one panel"):
+        estimate_difference_in_differences((), design())
+    with pytest.raises(ValueError, match="unit_id"):
+        estimate_difference_in_differences(
+            (PromotionPanelObservation("", 0, True, 1.0),), design()
+        )
+    with pytest.raises(ValueError, match="outside the declared"):
+        estimate_difference_in_differences(
+            (PromotionPanelObservation("unit-x", 99, True, 1.0),), design()
+        )
+    with pytest.raises(ValueError, match="treated must be boolean"):
+        estimate_difference_in_differences(
+            (PromotionPanelObservation("unit-x", 0, 1, 1.0),), design()
+        )
+    with pytest.raises(ValueError, match="finite and complete"):
+        estimate_difference_in_differences(
+            (PromotionPanelObservation("unit-x", 0, True, float("nan")),), design()
+        )
+    changed_assignment = list(panel())
+    changed_assignment[-1] = PromotionPanelObservation(
+        unit_id="unit-59",
+        period=5,
+        treated=True,
+        outcome=changed_assignment[-1].outcome,
+    )
+    with pytest.raises(ValueError, match="constant within each unit"):
+        estimate_difference_in_differences(changed_assignment, design())
