@@ -62,6 +62,7 @@ class PromotionMatchingSensitivityResult:
     placebo_standardized_mean_differences_after: tuple[tuple[str, float | None], ...]
     gamma_values: tuple[float, ...]
     gamma_explainable_pair_fractions: tuple[tuple[float, float], ...]
+    pair_gamma_thresholds: tuple[tuple[str, str, float | None, bool], ...]
     minimum_gamma_to_equalize_all_matched_pairs: float | None
     gamma_unbounded_required: bool
     diagnostics: tuple[str, ...]
@@ -261,13 +262,15 @@ def assess_promotion_matching_design(
         else:
             placebo_status = "balanced"
 
-    gamma_pairs = []
+    gamma_pairs: list[tuple[str, str, float | None, bool]] = []
     for match in matching.matches:
         minimum_gamma, unbounded = _minimum_gamma_to_equalize_odds(
             float(unit_by_id[match.treated_unit_id].propensity_score),
             float(unit_by_id[match.control_unit_id].propensity_score),
         )
-        gamma_pairs.append((minimum_gamma, unbounded))
+        gamma_pairs.append(
+            (match.treated_unit_id, match.control_unit_id, minimum_gamma, unbounded)
+        )
 
     gamma_fractions = tuple(
         (
@@ -275,7 +278,7 @@ def assess_promotion_matching_design(
             (
                 sum(
                     minimum is not None and minimum <= gamma
-                    for minimum, _ in gamma_pairs
+                    for _, _, minimum, _ in gamma_pairs
                 )
                 / len(gamma_pairs)
                 if gamma_pairs
@@ -284,10 +287,10 @@ def assess_promotion_matching_design(
         )
         for gamma in sensitivity_design.gamma_values
     )
-    unbounded_required = any(unbounded for _, unbounded in gamma_pairs)
+    unbounded_required = any(unbounded for _, _, _, unbounded in gamma_pairs)
     finite_pair_thresholds = [
         minimum
-        for minimum, unbounded in gamma_pairs
+        for _, _, minimum, unbounded in gamma_pairs
         if minimum is not None and not unbounded
     ]
     minimum_gamma = (
@@ -318,6 +321,7 @@ def assess_promotion_matching_design(
         tuple(placebo_after),
         sensitivity_design.gamma_values,
         gamma_fractions,
+        tuple(gamma_pairs),
         minimum_gamma,
         unbounded_required,
         tuple(diagnostics),
