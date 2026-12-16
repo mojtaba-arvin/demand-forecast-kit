@@ -80,4 +80,11 @@ These are separate estimands, not adjustments hidden inside gross promoted-SKU l
 
 ### Implementation boundary and validation plan
 
-This section is a frozen design contract, not a claim that DiD, matching, cannibalization, or pull-forward estimators exist. The randomized complete-randomization ITT estimator remains the only implemented causal path. The next implementation must use synthetic fixtures with known effects to demonstrate: parallel-trend recovery; a deliberately violated pretrend returning not_identified; placebo rejection behavior; no-overlap rejection; cluster-level uncertainty; cannibalization where promoted-SKU lift differs from category net lift; and a pull-forward case where immediate lift reverses over the declared washout horizon. Synthetic recovery validates code paths only, never real-campaign identification. Real campaign claims still require authorized first-party assignment, exposure, availability, and outcome records.
+The repository now has two deliberately separate promotion analysis paths:
+
+- The randomized complete-randomization ITT estimator remains the randomized causal path, with assignment-based grouping and unit-level randomization inference.
+- The balanced-panel DiD implementation in `demand_forecast_kit.quasi_experimental_promotion` is a narrow, evidence-gated quasi-experimental path. It requires at least four pre-treatment and two post-treatment periods, a complete balanced panel, stable treatment assignment per unit, a minimum independent-unit count, predeclared pretrend and placebo magnitude thresholds, and a pre-treatment outcome-level support threshold. It uses a deterministic unit-cluster bootstrap and returns no point estimate when any implemented gate fails.
+
+The DiD support diagnostic is intentionally one-dimensional: it compares unit-level pre-treatment outcome-level ranges. It is not multivariate covariate overlap, does not address unmeasured confounding, and cannot prove parallel trends. The status `identified_under_declared_diagnostics` means only that the declared code-level gates passed; it is not proof of real-campaign identification.
+
+Matching remains a separate design aid under #455 and must never emit a causal estimate by itself. Cannibalization/category net lift and purchase pull-forward/washout remain separate implementation work under #456 and #457. Synthetic recovery validates code paths only, never real-campaign identification. Real campaign claims still require authorized first-party assignment, exposure, availability, and outcome records.
