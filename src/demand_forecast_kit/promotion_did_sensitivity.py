@@ -150,8 +150,8 @@ def _validate_design(design: PromotionDiDSensitivityDesign) -> None:
     ):
         if not _is_finite_number(value) or value < 0.0:
             raise ValueError(f"{name} must be finite and non-negative")
-    if type(design.min_units_per_arm) is not int or design.min_units_per_arm < 2:
-        raise ValueError("min_units_per_arm must be an integer >= 2")
+    if type(design.min_units_per_arm) is not int or design.min_units_per_arm < 10:
+        raise ValueError("min_units_per_arm must be an integer >= 10")
     if type(design.bootstrap_samples) is not int or design.bootstrap_samples < 100:
         raise ValueError("bootstrap_samples must be an integer >= 100")
     if type(design.analysis_seed) is not int or design.analysis_seed < 0:
