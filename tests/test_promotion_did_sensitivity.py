@@ -176,9 +176,7 @@ def test_missing_predeclared_cohort_unit_is_not_dropped() -> None:
         specification("primary"),
         specification(
             "missing-unit",
-            treated=(
-                tuple(f"treated-{index}" for index in range(19)) + ("treated-missing",)
-            ),
+            treated=(tuple(f"treated-{index}" for index in range(19)) + ("treated-missing",)),
         ),
     )
 
