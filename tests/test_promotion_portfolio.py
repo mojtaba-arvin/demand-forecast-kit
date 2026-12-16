@@ -173,9 +173,7 @@ def test_invalid_portfolio_observations_and_assignments_are_rejected() -> None:
             "finite and complete",
         ),
         (
-            PromotionPortfolioObservation(
-                "unit-x", 0, True, True, 1.0, True, False
-            ),
+            PromotionPortfolioObservation("unit-x", 0, True, True, 1.0, True, False),
             "finite and complete",
         ),
     ]
