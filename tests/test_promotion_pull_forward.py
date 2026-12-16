@@ -229,6 +229,12 @@ def test_invalid_pull_forward_observations_and_assignments_are_rejected() -> Non
             ),
             "finite and complete",
         ),
+        (
+            PromotionPullForwardObservation(
+                "unit-x", 0, True, True, True, False
+            ),
+            "finite and complete",
+        ),
     ]
     for row, message in invalid_rows:
         with pytest.raises(ValueError, match=message):

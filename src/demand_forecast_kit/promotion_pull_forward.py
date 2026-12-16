@@ -67,6 +67,14 @@ class PromotionPullForwardResult:
     causal_claim_authorized: bool = False
 
 
+def _is_finite_number(value: object) -> bool:
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and isfinite(float(value))
+    )
+
+
 def _mean(values: Sequence[float]) -> float:
     return fsum(values) / len(values)
 
@@ -158,7 +166,7 @@ def estimate_promotion_pull_forward(
             raise ValueError(
                 "availability, censoring, spillover, and campaign flags must be boolean"
             )
-        if not isfinite(float(row.outcome)):
+        if not _is_finite_number(row.outcome):
             raise ValueError("outcomes must be finite and complete")
         if row.unit_id in assignments and assignments[row.unit_id] != row.treated:
             raise ValueError("treatment assignment must be constant within each unit")
