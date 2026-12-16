@@ -66,10 +66,13 @@ def _slope(periods: Sequence[int], values: Sequence[float]) -> float:
     denominator = fsum((period - x_mean) ** 2 for period in periods)
     if denominator == 0.0:
         raise ValueError("pre-periods must contain at least two distinct values")
-    return fsum(
-        (period - x_mean) * (value - y_mean)
-        for period, value in zip(periods, values, strict=True)
-    ) / denominator
+    return (
+        fsum(
+            (period - x_mean) * (value - y_mean)
+            for period, value in zip(periods, values, strict=True)
+        )
+        / denominator
+    )
 
 
 def estimate_difference_in_differences(
@@ -94,9 +97,7 @@ def estimate_difference_in_differences(
     if tuple(sorted(set(design.post_periods))) != design.post_periods:
         raise ValueError("post_periods must be sorted and unique")
     if design.pre_periods[-1] >= design.post_periods[0]:
-        raise ValueError(
-            "all pre-treatment periods must precede post-treatment periods"
-        )
+        raise ValueError("all pre-treatment periods must precede post-treatment periods")
     if set(design.pre_periods) & set(design.post_periods):
         raise ValueError("pre- and post-treatment periods must be disjoint")
     for name, value in (
@@ -138,17 +139,12 @@ def estimate_difference_in_differences(
 
     for unit_id, unit_rows in panel.items():
         if set(unit_rows) != expected_periods:
-            raise ValueError(
-                f"unit {unit_id!r} does not have a complete balanced panel"
-            )
+            raise ValueError(f"unit {unit_id!r} does not have a complete balanced panel")
 
     treatment_ids = [unit for unit, treated in unit_treatment.items() if treated]
     control_ids = [unit for unit, treated in unit_treatment.items() if not treated]
     diagnostics: list[str] = []
-    if (
-        len(treatment_ids) < design.min_units_per_arm
-        or len(control_ids) < design.min_units_per_arm
-    ):
+    if len(treatment_ids) < design.min_units_per_arm or len(control_ids) < design.min_units_per_arm:
         diagnostics.append("insufficient_independent_units_per_arm")
     if diagnostics:
         return DifferenceInDifferencesResult(
@@ -166,16 +162,14 @@ def estimate_difference_in_differences(
         )
 
     treatment_period_means = [
-        _mean([panel[unit][period] for unit in treatment_ids])
-        for period in design.pre_periods
+        _mean([panel[unit][period] for unit in treatment_ids]) for period in design.pre_periods
     ]
     control_period_means = [
-        _mean([panel[unit][period] for unit in control_ids])
-        for period in design.pre_periods
+        _mean([panel[unit][period] for unit in control_ids]) for period in design.pre_periods
     ]
-    trend_difference = _slope(
-        design.pre_periods, treatment_period_means
-    ) - _slope(design.pre_periods, control_period_means)
+    trend_difference = _slope(design.pre_periods, treatment_period_means) - _slope(
+        design.pre_periods, control_period_means
+    )
 
     split = len(design.pre_periods) // 2
     early_periods = design.pre_periods[:split]
