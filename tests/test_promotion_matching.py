@@ -156,7 +156,11 @@ def test_caliper_boundary_is_inclusive_and_outside_distance_is_unmatched() -> No
 
     result = match_promotion_controls(
         observations,
-        design(caliper=0.1, min_common_support_fraction=0.5, min_matched_units_per_arm=1),
+        design(
+            caliper=0.1,
+            min_common_support_fraction=0.5,
+            min_matched_units_per_arm=1,
+        ),
     )
 
     assert result.matched_treatment_units == 1
@@ -186,8 +190,12 @@ def test_ties_are_resolved_deterministically_by_declared_seed() -> None:
         PromotionMatchingUnit("control-b", False, 0.5, (2.0, 2.0)),
     )
 
-    first = match_promotion_controls(observations, design(min_common_support_fraction=0.5))
-    second = match_promotion_controls(observations, design(min_common_support_fraction=0.5))
+    first = match_promotion_controls(
+        observations, design(min_common_support_fraction=0.5)
+    )
+    second = match_promotion_controls(
+        observations, design(min_common_support_fraction=0.5)
+    )
 
     assert first.matches == second.matches
     assert len({match.control_unit_id for match in first.matches}) == 2
@@ -242,7 +250,10 @@ def test_invalid_matching_observations_are_rejected() -> None:
         )
     with pytest.raises(ValueError, match="propensity scores"):
         match_promotion_controls(
-            (PromotionMatchingUnit("bad", True, float("nan"), (1.0, 1.0)), *units()[1:]),
+            (
+                PromotionMatchingUnit("bad", True, float("nan"), (1.0, 1.0)),
+                *units()[1:],
+            ),
             design(),
         )
     with pytest.raises(ValueError, match="propensity scores"):
@@ -252,7 +263,10 @@ def test_invalid_matching_observations_are_rejected() -> None:
         )
     with pytest.raises(ValueError, match="finite and complete"):
         match_promotion_controls(
-            (PromotionMatchingUnit("bad", True, 0.5, (float("nan"), 1.0)), *units()[1:]),
+            (
+                PromotionMatchingUnit("bad", True, 0.5, (float("nan"), 1.0)),
+                *units()[1:],
+            ),
             design(),
         )
     with pytest.raises(ValueError, match="finite and complete"):
@@ -263,7 +277,9 @@ def test_invalid_matching_observations_are_rejected() -> None:
     with pytest.raises(ValueError, match="at least two independent"):
         match_promotion_controls(
             tuple(
-                PromotionMatchingUnit(f"treated-{index}", True, 0.5, (float(index), float(index)))
+                PromotionMatchingUnit(
+                    f"treated-{index}", True, 0.5, (float(index), float(index))
+                )
                 for index in range(4)
             ),
             design(),
