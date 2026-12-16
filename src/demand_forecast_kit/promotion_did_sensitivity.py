@@ -291,14 +291,15 @@ def evaluate_promotion_did_sensitivity(
 
     result_by_id = {result.specification_id: result for result in results}
     primary = result_by_id[design.primary_specification_id]
-    valid_estimates = [
-        (result, result.estimate)
-        for result in results
+    valid_estimates: list[
+        tuple[PromotionDiDSensitivitySpecificationResult, float]
+    ] = []
+    for result in results:
         if (
             result.status == "identified_under_declared_diagnostics"
             and result.estimate is not None
-        )
-    ]
+        ):
+            valid_estimates.append((result, result.estimate))
     valid_fraction = len(valid_estimates) / len(results)
     diagnostics: list[str] = []
 
