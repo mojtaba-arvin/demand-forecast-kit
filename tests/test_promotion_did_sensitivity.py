@@ -75,7 +75,7 @@ def design(
         "min_valid_specification_fraction": 1.0,
         "max_pretrend_slope_difference": 0.01,
         "max_placebo_effect": 0.1,
-        "min_units_per_arm": 5,
+        "min_units_per_arm": 10,
         "bootstrap_samples": 200,
         "analysis_seed": 11,
         "min_common_support_fraction": 0.8,
