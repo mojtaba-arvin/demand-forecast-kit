@@ -42,6 +42,7 @@ class PromotionMatchingSensitivityDesign:
 
     experiment_id: str
     placebo_windows: tuple[PromotionMatchingPlaceboWindow, ...]
+    predeclared_before_outcome_review: bool
     gamma_values: tuple[float, ...] = (1.0, 1.25, 1.5, 2.0, 3.0)
     max_abs_standardized_mean_difference: float = 0.1
 
@@ -56,6 +57,7 @@ class PromotionMatchingSensitivityResult:
     matching_result: PromotionMatchingResult
     placebo_windows: tuple[PromotionMatchingPlaceboWindow, ...]
     placebo_status: str
+    predeclared_before_outcome_review: bool
     max_abs_standardized_mean_difference: float
     placebo_standardized_mean_differences_before: tuple[tuple[str, float | None], ...]
     placebo_standardized_mean_differences_after: tuple[tuple[str, float | None], ...]
@@ -117,6 +119,10 @@ def _validate_sensitivity_design(
 ) -> None:
     if not design.experiment_id.strip():
         raise ValueError("experiment_id must be non-blank")
+    if type(design.predeclared_before_outcome_review) is not bool:
+        raise ValueError("predeclared_before_outcome_review must be boolean")
+    if not design.predeclared_before_outcome_review:
+        raise ValueError("placebo windows and Gamma grid must be frozen before outcome review")
     if not design.placebo_windows:
         raise ValueError("at least one pre-treatment placebo window is required")
     window_ids = [window.window_id for window in design.placebo_windows]
@@ -321,6 +327,7 @@ def assess_promotion_matching_design(
         matching,
         sensitivity_design.placebo_windows,
         placebo_status,
+        sensitivity_design.predeclared_before_outcome_review,
         sensitivity_design.max_abs_standardized_mean_difference,
         tuple(placebo_before),
         tuple(placebo_after),
