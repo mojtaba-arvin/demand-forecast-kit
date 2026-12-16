@@ -180,11 +180,11 @@ def assess_promotion_matching_design(
     """
     if sensitivity_design.experiment_id != matching_design.experiment_id:
         raise ValueError("matching and sensitivity experiment IDs must match")
+    matching = match_promotion_controls(units, matching_design)
     _validate_sensitivity_design(
         sensitivity_design,
         matching_design.treatment_start_period,
     )
-    matching = match_promotion_controls(units, matching_design)
     unit_by_id = {unit.unit_id: unit for unit in units}
     window_by_id = {
         window.window_id: window for window in sensitivity_design.placebo_windows
