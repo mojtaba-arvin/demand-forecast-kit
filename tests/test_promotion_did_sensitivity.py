@@ -245,3 +245,23 @@ def test_duplicate_specification_ids_are_rejected() -> None:
             panel(),
             design((specification("primary"), specification("primary"))),
         )
+
+
+def test_non_integer_window_period_is_retained_as_not_identified() -> None:
+    specs = (
+        specification("primary"),
+        specification("float-window", post_periods=(6, 7.5)),  # type: ignore[arg-type]
+    )
+
+    result = evaluate_promotion_did_sensitivity(
+        panel(),
+        design(specs, min_valid_specification_fraction=0.75),
+    )
+    failed = next(
+        item
+        for item in result.specifications
+        if item.specification_id == "float-window"
+    )
+
+    assert failed.status == "not_identified"
+    assert failed.diagnostics == ("specification_periods_must_be_integers",)
