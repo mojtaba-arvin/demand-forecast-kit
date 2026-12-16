@@ -91,11 +91,7 @@ class PromotionDiDSensitivityResult:
 
 
 def _is_finite_number(value: object) -> bool:
-    return (
-        isinstance(value, (int, float))
-        and not isinstance(value, bool)
-        and isfinite(float(value))
-    )
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and isfinite(float(value))
 
 
 def _effect_direction(value: float) -> int:
@@ -114,9 +110,7 @@ def _validate_design(design: PromotionDiDSensitivityDesign) -> None:
     if type(design.predeclared_before_outcome_review) is not bool:
         raise ValueError("predeclared_before_outcome_review must be boolean")
     if not design.predeclared_before_outcome_review:
-        raise ValueError(
-            "freeze sensitivity grid and rule before outcome review"
-        )
+        raise ValueError("freeze sensitivity grid and rule before outcome review")
     if type(design.require_same_effect_direction) is not bool:
         raise ValueError("require_same_effect_direction must be boolean")
     if len(design.specifications) < 2:
@@ -127,23 +121,17 @@ def _validate_design(design: PromotionDiDSensitivityDesign) -> None:
     if len(set(specification_ids)) != len(specification_ids):
         raise ValueError("specification IDs must be unique")
     if design.primary_specification_id not in set(specification_ids):
-        raise ValueError(
-            "primary_specification_id must identify a declared specification"
-        )
+        raise ValueError("primary_specification_id must identify a declared specification")
     if (
         not _is_finite_number(design.max_absolute_effect_deviation)
         or design.max_absolute_effect_deviation < 0.0
     ):
-        raise ValueError(
-            "max_absolute_effect_deviation must be finite and non-negative"
-        )
+        raise ValueError("max_absolute_effect_deviation must be finite and non-negative")
     if (
         not _is_finite_number(design.min_valid_specification_fraction)
         or not 0.0 < design.min_valid_specification_fraction <= 1.0
     ):
-        raise ValueError(
-            "min_valid_specification_fraction must be finite and in (0, 1]"
-        )
+        raise ValueError("min_valid_specification_fraction must be finite and in (0, 1]")
     for name, value in (
         ("max_pretrend_slope_difference", design.max_pretrend_slope_difference),
         ("max_placebo_effect", design.max_placebo_effect),
@@ -211,10 +199,7 @@ def evaluate_promotion_did_sensitivity(
         control_ids = specification.control_unit_ids
         if any(not unit_id.strip() for unit_id in (*treated_ids, *control_ids)):
             raise ValueError("cohort unit IDs must be non-blank")
-        if (
-            len(set(treated_ids)) != len(treated_ids)
-            or len(set(control_ids)) != len(control_ids)
-        ):
+        if len(set(treated_ids)) != len(treated_ids) or len(set(control_ids)) != len(control_ids):
             raise ValueError("cohort unit IDs must be unique within each arm")
         if set(treated_ids) & set(control_ids):
             raise ValueError("treated and control cohorts must be disjoint")
@@ -247,9 +232,7 @@ def evaluate_promotion_did_sensitivity(
             continue
 
         cohort_ids = set(treated_ids) | set(control_ids)
-        declared_periods = set(
-            specification.pre_periods + specification.post_periods
-        )
+        declared_periods = set(specification.pre_periods + specification.post_periods)
         cohort_rows = [
             row
             for row in observations
@@ -312,22 +295,14 @@ def evaluate_promotion_did_sensitivity(
 
     result_by_id = {result.specification_id: result for result in results}
     primary = result_by_id[design.primary_specification_id]
-    valid_estimates: list[
-        tuple[PromotionDiDSensitivitySpecificationResult, float]
-    ] = []
+    valid_estimates: list[tuple[PromotionDiDSensitivitySpecificationResult, float]] = []
     for result in results:
-        if (
-            result.status == "identified_under_declared_diagnostics"
-            and result.estimate is not None
-        ):
+        if result.status == "identified_under_declared_diagnostics" and result.estimate is not None:
             valid_estimates.append((result, result.estimate))
     valid_fraction = len(valid_estimates) / len(results)
     diagnostics: list[str] = []
 
-    primary_valid = (
-        primary.status == "identified_under_declared_diagnostics"
-        and primary.estimate is not None
-    )
+    primary_valid = primary.status == "identified_under_declared_diagnostics" and primary.estimate is not None
     if not primary_valid:
         diagnostics.append("primary_specification_not_identified")
     if valid_fraction < design.min_valid_specification_fraction:
