@@ -39,3 +39,45 @@ Difference-in-Differences, matching, synthetic controls, cannibalization, and pu
 ## Evidence boundary
 
 Synthetic fixtures test estimator behavior against a known randomized effect and reject a declared non-random design. They do not prove any real campaign's causal lift. Real use requires authorized assignment/exposure logs and complete outcome data at the randomization-unit level, including stock availability and stockout/censoring status where sales are the outcome.
+
+
+## Quasi-experimental design contract — specification only
+
+A non-randomized comparison is not accepted merely because a regression or matching algorithm returns a coefficient. The following gates are mandatory before a future implementation may emit a causal estimate.
+
+### Difference-in-Differences (DiD)
+
+- **Analysis unit:** the unit assigned/exposed to the campaign and the comparison unit must have stable identifiers and stable outcome definitions over the full observation window. Repeated observations are clustered at the assignment/interference unit, not treated as independent rows.
+- **Treatment and eligibility:** freeze the eligible population, treatment onset, treated cohort, comparison cohort, anticipation window, event-time origin, and exclusions before inspecting post-period outcomes. Never define cohorts by post-treatment behavior.
+- **Outcome:** predeclare one primary outcome and unit (net units, net revenue, or contribution margin), the aggregation rule, and fixed pre/post windows. Record price, margin, stock availability, stockout censoring, assortment, holidays, seasonality, and concurrent campaigns as separate covariates/diagnostics; do not condition on post-treatment mediators.
+- **Parallel trends:** require multiple pre-treatment periods at the same cadence as the post window. Report treated-minus-control pre-period trajectories, a joint lead/placebo test where sample size permits, and the magnitude of the pre-period slope difference. A non-significant test is not proof of parallel trends; material pretrend divergence or insufficient pre-period history makes the result not_identified.
+- **Placebo and anticipation:** run at least one pre-treatment placebo intervention using only pre-treatment data; check for anticipatory effects and document why the selected anticipation window is credible.
+- **Composition and overlap:** report cohort counts, missingness, attrition, support/overlap, and changes in unit composition. Reject extrapolation beyond common support and reject differential outcome missingness that cannot be bounded credibly.
+- **Inference:** use unit-clustered uncertainty or a unit-level cluster bootstrap that resamples the assignment/interference unit. Never bootstrap individual repeated rows as if independent. State the number of independent clusters and the small-cluster limitation.
+- **Sensitivity:** report sensitivity to pre/post window choice, comparison cohort choice, plausible differential trends, and exclusion of units with stockouts or concurrent campaigns. No single diagnostic can establish identification.
+- **Output gate:** return causal_estimate only if all predeclared design/data gates pass. Otherwise return not_identified with diagnostics and no causal point estimate; an association may be shown only under an explicitly non-causal label.
+
+### Matching and matched controls
+
+Matching is a design aid, not a substitute for randomization. Any future matching implementation must:
+- use pre-treatment covariates only, with covariate definitions and lookback windows frozen before outcomes are examined;
+- declare the matching method, distance/score model, caliper, replacement policy, tie-breaking seed, and estimand (ATT or another explicitly defined target);
+- report propensity-score distributions, common-support exclusions, matched/unmatched counts, effective sample size, and standardized mean differences before and after matching;
+- reject poor overlap and residual imbalance against predeclared thresholds rather than silently widening calipers;
+- account for matched-set or assignment-unit dependence in uncertainty; and
+- include placebo outcomes/time windows and sensitivity to unmeasured confounding. Balance does not prove absence of unmeasured confounding.
+
+Matching alone does not identify a causal effect. It must be paired with a defensible assignment/selection model and a separately documented identification argument. Do not combine matched DiD and ordinary DiD under one unlabelled estimator.
+
+### Cannibalization and purchase pull-forward
+
+These are separate estimands, not adjustments hidden inside gross promoted-SKU lift.
+
+- **Cannibalization:** predeclare the affected substitute/complement universe, category boundary, store/location scope, and net outcome. Estimate category-level incremental units/revenue/margin alongside promoted-SKU outcomes, and report promoted-SKU lift and portfolio/category net lift separately. Spillovers between treated and control units invalidate ordinary no-interference assumptions unless clusters are assigned at a level that contains the spillover.
+- **Purchase pull-forward:** predeclare a post-campaign washout/reversal horizon long enough to cover the plausible replenishment cycle. Report immediate campaign-window effect, post-window deficit/surplus, and cumulative net effect over the full horizon separately. A short campaign window cannot establish incremental demand if purchases may merely have shifted from later periods.
+- **Stock and availability:** distinguish demand from observed sales. Report availability and stockout censoring by arm and period; do not interpret a stockout-constrained sales decline as absence of demand or impute unobserved sales without an explicit model and sensitivity bounds.
+- **Multiple outcomes:** predeclare primary/secondary outcomes and multiplicity handling. Do not select the most favorable category, horizon, or margin definition after inspecting results.
+
+### Implementation boundary and validation plan
+
+This section is a frozen design contract, not a claim that DiD, matching, cannibalization, or pull-forward estimators exist. The randomized complete-randomization ITT estimator remains the only implemented causal path. The next implementation must use synthetic fixtures with known effects to demonstrate: parallel-trend recovery; a deliberately violated pretrend returning not_identified; placebo rejection behavior; no-overlap rejection; cluster-level uncertainty; cannibalization where promoted-SKU lift differs from category net lift; and a pull-forward case where immediate lift reverses over the declared washout horizon. Synthetic recovery validates code paths only, never real-campaign identification. Real campaign claims still require authorized first-party assignment, exposure, availability, and outcome records.
