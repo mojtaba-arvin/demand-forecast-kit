@@ -66,9 +66,7 @@ class PromotionPortfolioResult:
 
 def _is_finite_number(value: object) -> bool:
     return (
-        isinstance(value, (int, float))
-        and not isinstance(value, bool)
-        and isfinite(float(value))
+        isinstance(value, (int, float)) and not isinstance(value, bool) and isfinite(float(value))
     )
 
 
