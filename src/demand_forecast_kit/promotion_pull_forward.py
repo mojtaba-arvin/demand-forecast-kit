@@ -31,6 +31,7 @@ class PromotionPullForwardDesign:
     experiment_id: str
     outcome_name: str
     outcome_unit: str
+    replenishment_cycle_rationale: str
     pre_periods: tuple[int, ...]
     campaign_periods: tuple[int, ...]
     washout_periods: tuple[int, ...]
@@ -99,6 +100,7 @@ def estimate_promotion_pull_forward(
         ("experiment_id", design.experiment_id),
         ("outcome_name", design.outcome_name),
         ("outcome_unit", design.outcome_unit),
+        ("replenishment_cycle_rationale", design.replenishment_cycle_rationale),
     ):
         if not value.strip():
             raise ValueError(f"{name} must be non-blank")
