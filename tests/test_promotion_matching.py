@@ -216,8 +216,14 @@ def test_invalid_matching_design_contracts_are_rejected() -> None:
         (design(covariate_lookback_periods=(0, 2, 1, 3)), "sorted and unique"),
         (design(covariate_lookback_periods=(0, 1, 2, 3.5)), "lookback periods"),
         (design(missingness_policy="mean_impute"), "complete_case"),
-        (design(cohort_selection_basis="post_treatment"), "pre-treatment information only"),
-        (design(predeclared_before_outcome_review=False), "frozen before outcome review"),
+        (
+            design(cohort_selection_basis="post_treatment"),
+            "pre-treatment information only",
+        ),
+        (
+            design(predeclared_before_outcome_review=False),
+            "frozen before outcome review",
+        ),
         (design(predeclared_before_outcome_review=1), "must be boolean"),
         (design(covariate_names=()), "pre-treatment covariate"),
         (design(covariate_names=("x", "x")), "unique"),
