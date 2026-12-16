@@ -75,19 +75,12 @@ def test_material_pretrend_violation_returns_not_identified_without_estimate() -
     assert result.status == "not_identified"
     assert result.causal_estimate is None
     assert result.confidence_interval is None
-    assert (
-        "pretrend_slope_difference_exceeds_predeclared_tolerance"
-        in result.diagnostics
-    )
+    assert "pretrend_slope_difference_exceeds_predeclared_tolerance" in result.diagnostics
 
 
 def test_insufficient_common_support_returns_not_identified() -> None:
-    observations = tuple(
-        row for row in panel() if int(row.unit_id.split("-")[1]) < 15
-    )
-    result = estimate_difference_in_differences(
-        observations, design(min_units_per_arm=10)
-    )
+    observations = tuple(row for row in panel() if int(row.unit_id.split("-")[1]) < 15)
+    result = estimate_difference_in_differences(observations, design(min_units_per_arm=10))
 
     assert result.status == "not_identified"
     assert result.causal_estimate is None
@@ -100,9 +93,7 @@ def test_incomplete_panel_and_duplicate_unit_period_are_rejected() -> None:
         estimate_difference_in_differences(rows[:-1], design())
 
     with pytest.raises(ValueError, match="exactly one"):
-        estimate_difference_in_differences(
-            (*panel(), panel()[0]), design()
-        )
+        estimate_difference_in_differences((*panel(), panel()[0]), design())
 
 
 def test_insufficient_preperiod_history_is_rejected() -> None:
