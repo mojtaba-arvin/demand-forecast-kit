@@ -65,6 +65,7 @@ class PromotionPullForwardResult:
     treatment_concurrent_campaign_fraction: float
     control_concurrent_campaign_fraction: float
     diagnostics: tuple[str, ...]
+    replenishment_cycle_rationale: str = ""
     causal_claim_authorized: bool = False
 
 
@@ -219,6 +220,7 @@ def estimate_promotion_pull_forward(
             treatment_concurrent,
             control_concurrent,
             tuple(diagnostics),
+            replenishment_cycle_rationale=design.replenishment_cycle_rationale,
         )
 
     if len(design.washout_periods) < design.min_washout_periods:
@@ -242,6 +244,7 @@ def estimate_promotion_pull_forward(
             treatment_concurrent,
             control_concurrent,
             ("insufficient_predeclared_washout_history",),
+            replenishment_cycle_rationale=design.replenishment_cycle_rationale,
         )
 
     def unit_window_change(unit_id: str, periods: Sequence[int]) -> float:
@@ -318,4 +321,5 @@ def estimate_promotion_pull_forward(
         treatment_concurrent,
         control_concurrent,
         (),
+        replenishment_cycle_rationale=design.replenishment_cycle_rationale,
     )
