@@ -69,9 +69,15 @@ class PromotionMatchingResult:
     matched_treatment_units: int
     matched_control_assignments: int
     unmatched_treatment_units: int
+    unmatched_control_units: int
     support_excluded_treatment_units: int
     support_excluded_control_units: int
     control_effective_sample_size: float
+    caliper: float
+    with_replacement: bool
+    tie_break_seed: int
+    min_common_support_fraction: float
+    max_abs_standardized_mean_difference: float
     treatment_score_distribution: PropensityScoreDistribution
     control_score_distribution: PropensityScoreDistribution
     standardized_mean_differences_before: tuple[tuple[str, float | None], ...]
@@ -280,9 +286,15 @@ def match_promotion_controls(
         matched_treatment_units=len(matched_treated),
         matched_control_assignments=len(matched_controls),
         unmatched_treatment_units=len(treated) - len(matched_treated),
+        unmatched_control_units=len(controls) - len(control_use_counts),
         support_excluded_treatment_units=len(treated) - len(support_treated),
         support_excluded_control_units=len(controls) - len(support_controls),
         control_effective_sample_size=effective_size,
+        caliper=design.caliper,
+        with_replacement=design.with_replacement,
+        tie_break_seed=design.tie_break_seed,
+        min_common_support_fraction=design.min_common_support_fraction,
+        max_abs_standardized_mean_difference=design.max_abs_standardized_mean_difference,
         treatment_score_distribution=_score_distribution(treated_scores),
         control_score_distribution=_score_distribution(control_scores),
         standardized_mean_differences_before=before,

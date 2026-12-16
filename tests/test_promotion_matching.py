@@ -41,7 +41,7 @@ def units() -> tuple[PromotionMatchingUnit, ...]:
             PromotionMatchingUnit(
                 unit_id=f"control-{index}",
                 treated=False,
-                propensity_score=0.405 + index * 0.01,
+                propensity_score=0.4 + index * 0.01,
                 covariates=covariates,
             )
         )
@@ -57,6 +57,10 @@ def test_matching_reports_deterministic_cohort_balance_and_no_causal_estimate() 
     assert result.matched_control_assignments == 10
     assert result.unmatched_treatment_units == 0
     assert result.control_effective_sample_size == pytest.approx(10.0)
+    assert result.unmatched_control_units == 0
+    assert result.caliper == pytest.approx(0.15)
+    assert result.with_replacement is False
+    assert result.tie_break_seed == 17
     assert result.causal_estimate is None
     assert result.standardized_mean_differences_before == (
         ("baseline_demand", 0.0),
@@ -118,7 +122,7 @@ def test_with_replacement_reports_control_effective_sample_size() -> None:
             PromotionMatchingUnit("treated-c", True, 0.52, (1.0, 1.0)),
             PromotionMatchingUnit("treated-d", True, 0.53, (1.0, 1.0)),
             PromotionMatchingUnit("control-a", False, 0.50, (1.0, 1.0)),
-            PromotionMatchingUnit("control-b", False, 0.55, (1.0, 1.0)),
+            PromotionMatchingUnit("control-b", False, 0.53, (1.0, 1.0)),
         ]
     )
 
@@ -141,7 +145,7 @@ def test_caliper_boundary_is_inclusive_and_outside_distance_is_unmatched() -> No
         PromotionMatchingUnit("treated-a", True, 0.5, (1.0, 1.0)),
         PromotionMatchingUnit("treated-b", True, 0.6, (2.0, 2.0)),
         PromotionMatchingUnit("control-a", False, 0.4, (1.0, 1.0)),
-        PromotionMatchingUnit("control-b", False, 0.5, (2.0, 2.0)),
+        PromotionMatchingUnit("control-b", False, 0.6, (2.0, 2.0)),
     )
 
     result = match_promotion_controls(
