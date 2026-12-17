@@ -351,45 +351,49 @@ def inspect_dataset(
         {
             "http_status": status,
             "metadata_retrieved": True,
-        "returned_persistent_id": returned_id,
-        "dataset_id": dataset.get("id"),
-        "version": {
-            key: latest.get(key)
-            for key in (
-                "versionNumber",
-                "versionMinorNumber",
-                "versionState",
-                "releaseTime",
-                "lastUpdateTime",
-            )
-            if latest.get(key) is not None
-        },
-        "citation": citation,
-        "license": license_summary(license_value),
-        "terms_of_use_and_access": {
-            key: terms.get(key)
-            for key in (
-                "termsOfUse",
-                "confidentialityDeclaration",
-                "specialPermissions",
-                "restrictions",
-                "citationRequirements",
-                "depositorRequirements",
-                "conditions",
-                "disclaimer",
-            )
-            if terms.get(key) is not None
-        },
-        "file_count": len(files),
-        "files": files,
-        "restricted_file_count": sum(1 for item in files if item.get("restricted") is True),
-        "tabular_file_count": sum(1 for item in files if item.get("tabular_data") is True),
-        "limits": {
-            "metadata_only": True,
-            "no_file_downloads": True,
-            "no_credentials_used": True,
-            "no_dataset_license_assumed": True,
-        },
+            "returned_persistent_id": returned_id,
+            "dataset_id": dataset.get("id"),
+            "version": {
+                key: latest.get(key)
+                for key in (
+                    "versionNumber",
+                    "versionMinorNumber",
+                    "versionState",
+                    "releaseTime",
+                    "lastUpdateTime",
+                )
+                if latest.get(key) is not None
+            },
+            "citation": citation,
+            "license": license_summary(license_value),
+            "terms_of_use_and_access": {
+                key: terms.get(key)
+                for key in (
+                    "termsOfUse",
+                    "confidentialityDeclaration",
+                    "specialPermissions",
+                    "restrictions",
+                    "citationRequirements",
+                    "depositorRequirements",
+                    "conditions",
+                    "disclaimer",
+                )
+                if terms.get(key) is not None
+            },
+            "file_count": len(files),
+            "files": files,
+            "restricted_file_count": sum(
+                1 for item in files if item.get("restricted") is True
+            ),
+            "tabular_file_count": sum(
+                1 for item in files if item.get("tabular_data") is True
+            ),
+            "limits": {
+                "metadata_only": True,
+                "no_file_downloads": True,
+                "no_credentials_used": True,
+                "no_dataset_license_assumed": True,
+            },
             "stop_reason": (
                 "Metadata and file inventory retrieved. Dataset-specific rights and file-level "
                 "access must be reviewed before any file download or reuse."
