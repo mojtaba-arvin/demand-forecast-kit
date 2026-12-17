@@ -382,12 +382,8 @@ def inspect_dataset(
             },
             "file_count": len(files),
             "files": files,
-            "restricted_file_count": sum(
-                1 for item in files if item.get("restricted") is True
-            ),
-            "tabular_file_count": sum(
-                1 for item in files if item.get("tabular_data") is True
-            ),
+            "restricted_file_count": sum(1 for item in files if item.get("restricted") is True),
+            "tabular_file_count": sum(1 for item in files if item.get("tabular_data") is True),
             "limits": {
                 "metadata_only": True,
                 "no_file_downloads": True,
