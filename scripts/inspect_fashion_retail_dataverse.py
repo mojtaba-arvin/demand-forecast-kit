@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -45,8 +46,12 @@ def normalize_persistent_id(dataset: dict[str, Any]) -> str | None:
     return None
 
 
-def get_json(session: requests.Session, url: str) -> tuple[dict[str, Any], int]:
-    response = session.get(url, timeout=(15, 60))
+def get_json(
+    session: requests.Session,
+    url: str,
+    headers: dict[str, str] | None = None,
+) -> tuple[dict[str, Any], int]:
+    response = session.get(url, headers=headers, timeout=(15, 60))
     status = response.status_code
     response.raise_for_status()
     if len(response.content) > MAX_RESPONSE_BYTES:
@@ -154,7 +159,11 @@ def summarize_files(files: Any) -> list[dict[str, Any]]:
     return result
 
 
-def inspect_dataset(session: requests.Session, doi: str = DOI) -> dict[str, Any]:
+def inspect_dataset(
+    session: requests.Session,
+    doi: str = DOI,
+    api_token: str | None = None,
+) -> dict[str, Any]:
     url = persistent_id_url(doi)
     report: dict[str, Any] = {
         "requested_doi": doi,
@@ -164,9 +173,14 @@ def inspect_dataset(session: requests.Session, doi: str = DOI) -> dict[str, Any]
         "metadata_retrieved": False,
         "dataset_files_downloaded": False,
         "raw_data_committed": False,
+        "api_token_configured": bool(api_token),
     }
     try:
-        payload, status = get_json(session, url)
+        payload, status = get_json(
+            session,
+            url,
+            headers={"X-Dataverse-key": api_token} if api_token else None,
+        )
     except requests.HTTPError as error:
         response = error.response
         http_status = response.status_code if response is not None else None
@@ -321,7 +335,7 @@ def main() -> None:
     session = requests.Session()
     session.headers.update({"User-Agent": USER_AGENT, "Accept": "application/json"})
     try:
-        report = inspect_dataset(session)
+        report = inspect_dataset(session, api_token=os.environ.get("DATAVERSE_API_TOKEN"))
     except requests.RequestException as error:
         status = error.response.status_code if error.response is not None else None
         report = {
