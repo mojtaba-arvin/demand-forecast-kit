@@ -207,8 +207,7 @@ def inspect_dataset(session: requests.Session, doi: str = DOI) -> dict[str, Any]
         datacite_url = f"https://api.datacite.org/dois/{quote(doi, safe='')}"
         datacite_payload, datacite_status = get_json(session, datacite_url)
         attributes = datacite_payload.get("data", {}).get("attributes", {})
-        report["datacite"] = {
-            "http_status": datacite_status,
+        datacite_fields = {
             key: attributes.get(key)
             for key in (
                 "doi", "titles", "creators", "publisher", "publicationYear",
@@ -216,6 +215,7 @@ def inspect_dataset(session: requests.Session, doi: str = DOI) -> dict[str, Any]
             )
             if attributes.get(key) is not None
         }
+        report["datacite"] = {"http_status": datacite_status, **datacite_fields}
         report["stop_reason"] = (
             "Harvard Dataverse native dataset metadata endpoint requires authentication "
             "(HTTP 401/403). Anonymous Dataverse search and DataCite DOI metadata were "
