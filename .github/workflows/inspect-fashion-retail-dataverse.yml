@@ -15,7 +15,7 @@ permissions:
 
 concurrency:
   group: fashion-retail-dataverse-metadata
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   inspect-metadata:
