@@ -187,44 +187,71 @@ def inspect_dataset(
         report["dataset_api_http_status"] = http_status
         if response is not None:
             report["dataset_api_error"] = response.text[:1500]
-        if http_status not in (401, 403):
+        if http_status not in (401, 403, 404):
             raise
 
-        # The native dataset endpoint can require an API token. Try the
-        # anonymous search and DataCite DOI registry independently so one
-        # authenticated endpoint does not erase evidence from the other.
-        search_url = f"{BASE}/search?q={quote(doi, safe='')}&type=dataset&per_page=1000"
+        # A native endpoint 401/403 can require an API token; 404 can mean
+        # that no public dataset is registered under this PID. Try independent
+        # public discovery routes and retain results without guessing identity.
         expected = f"doi:{doi}".casefold()
+        search_queries = {
+            "doi_literal": doi,
+            "article_doi": ARTICLE_DOI,
+            "title_phrase": "The Resilience of Fashion Retail Stores",
+        }
+        search_results: dict[str, Any] = {}
+        for search_name, query in search_queries.items():
+            search_url = f"{BASE}/search?q={quote(query, safe='')}&type=dataset&per_page=1000"
+            try:
+                search_payload, search_status = get_json(session, search_url)
+                search_data = search_payload.get("data")
+                search_items = search_data.get("items", []) if isinstance(search_data, dict) else []
+                if not isinstance(search_items, list):
+                    search_items = []
+                exact_matches = [
+                    item for item in search_items
+                    if isinstance(item, dict)
+                    and str(item.get("global_id") or item.get("identifier") or "").casefold() == expected
+                ]
+                search_results[search_name] = {
+                    "http_status": search_status,
+                    "result_count": len(search_items),
+                    "exact_doi_match_count": len(exact_matches),
+                    "results": [
+                        {
+                            key: item.get(key)
+                            for key in ("global_id", "name", "url", "description", "published_at")
+                            if item.get(key) is not None
+                        }
+                        for item in search_items[:20]
+                    ],
+                }
+            except requests.RequestException as search_error:
+                search_response = search_error.response
+                search_results[search_name] = {
+                    "http_status": search_response.status_code if search_response is not None else None,
+                    "error_type": type(search_error).__name__,
+                    "error_body": search_response.text[:1000] if search_response is not None else None,
+                }
+        report["public_search"] = search_results
+
         try:
-            search_payload, search_status = get_json(session, search_url)
-            search_data = search_payload.get("data")
-            search_items = search_data.get("items", []) if isinstance(search_data, dict) else []
-            if not isinstance(search_items, list):
-                search_items = []
-            exact_matches = [
-                item for item in search_items
-                if isinstance(item, dict)
-                and str(item.get("global_id") or item.get("identifier") or "").casefold() == expected
-            ]
-            report["public_search"] = {
-                "http_status": search_status,
-                "result_count": len(search_items),
-                "exact_doi_match_count": len(exact_matches),
-                "exact_matches": [
-                    {
-                        key: item.get(key)
-                        for key in ("global_id", "name", "url", "description", "published_at")
-                        if item.get(key) is not None
-                    }
-                    for item in exact_matches
-                ],
+            doi_response = session.get(
+                f"https://doi.org/{quote(doi, safe='/')}",
+                headers={"Accept": "application/vnd.citationstyles.csl+json"},
+                timeout=(15, 60),
+                allow_redirects=False,
+            )
+            report["doi_resolution"] = {
+                "http_status": doi_response.status_code,
+                "location": doi_response.headers.get("Location"),
+                "content_type": doi_response.headers.get("Content-Type"),
             }
-        except requests.RequestException as search_error:
-            search_response = search_error.response
-            report["public_search"] = {
-                "http_status": search_response.status_code if search_response is not None else None,
-                "error_type": type(search_error).__name__,
-                "error_body": search_response.text[:1000] if search_response is not None else None,
+        except requests.RequestException as doi_error:
+            doi_response = doi_error.response
+            report["doi_resolution"] = {
+                "http_status": doi_response.status_code if doi_response is not None else None,
+                "error_type": type(doi_error).__name__,
             }
 
         datacite_url = f"https://api.datacite.org/dois/{quote(doi, safe='')}"
@@ -249,10 +276,10 @@ def inspect_dataset(
             }
 
         report["stop_reason"] = (
-            "Harvard Dataverse native dataset metadata endpoint requires authentication "
-            "(HTTP 401/403). Anonymous Dataverse search and DataCite DOI metadata were "
-            "attempted independently. Dataset version, file manifest, file restrictions, "
-            "and dataset terms remain unverified; no API token was supplied or inferred."
+            f"Harvard Dataverse native dataset metadata endpoint returned HTTP {http_status}. "
+            "Public Dataverse searches (DOI, article DOI, title), DOI resolution, and DataCite "
+            "metadata were attempted independently. Exact public record, version, file manifest, "
+            "file restrictions, and dataset terms remain unverified; no API token was supplied or inferred."
         )
         return report
 
