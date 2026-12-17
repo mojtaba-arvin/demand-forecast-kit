@@ -181,3 +181,24 @@ A follow-up Dataset Viewer audit was run against the same immutable Hugging Face
 - The schema still has no PO identity or creation event, receipt identity or quantity, supplier identity, or explicit realized lead-time field.
 
 **Decision:** retain these as derived-source diagnostics for the existing Zenodo candidate only. Do not count the derivative as independent replication, infer physical receipts or supplier lead times from recency fields, or infer per-series daily chronology from the collection-wide date range. No raw files were downloaded or committed. The #120 full-chain NO-GO and #75 frozen evaluation NO-GO remain unchanged.
+
+
+
+## Non-public academic source lead — Sweeney (2015), Shanghai retail firm
+
+**Source:** Kevin Donald Sweeney, *The Impact of Product Variety on Retailer Operational Performance and Sales: Evidence from China*, University of Maryland dissertation (2015). Public dissertation: https://api.drum.lib.umd.edu/server/api/core/bitstreams/01fae0dd-5a33-4fee-bdba-1d69531feac6/content
+
+The dissertation's Data Appendix (pp. 112–117) documents six linked data sets supplied by one Shanghai retail firm and its distribution centre, comprising slightly more than 50 million observations across all six tables. The documented tables include:
+
+1. Daily store/DC inventory: store, department, SKU, vendor, inventory quantity/value, and observation date.
+2. Retailer replenishment orders to the DC: unique order ID, store, order date, SKU, ordered quantity, and price.
+3. DC-to-store shipments: unique shipment/GRN ID, matching retailer order ID, shipment date, SKU, and shipped quantity.
+4. DC purchase orders to suppliers: unique PO ID, supplier, SKU, ordered quantity, and value.
+5. Supplier shipments received at the DC: unique GRN, supplier, matching PO ID, receipt date, SKU, and received quantity. The dissertation explicitly defines this date as the date the shipment was received by the retailer/DC, not the supplier dispatch date.
+6. Retail POS sales: store, POS ID, SKU, sold quantity, price, and purchase date.
+
+The source is a strong *schema/provenance lead* for #120 because it describes observed inventory and sales plus supplier PO and receipt records with explicit order/receipt identifiers. After cleaning, the dissertation reports 78 stores and 714 SKUs common across the relevant tables. However, the inventory and sales files cover only 2011-04-01 through 2011-10-31 (seven months); order and shipment files cover 2011-01-01 through 2011-11-11 (about ten months).
+
+**Qualification and disposition:** the public repository item contains the dissertation, not the six underlying retailer data files. The appendix documents their schema but does not publish row-level records. No dataset-level reuse licence or public raw-file endpoint was identified; the dissertation states that the retailer supplied the data for research. Do not infer permission to redistribute or use the underlying proprietary data from public access to the thesis. The seven-month inventory/sales chronology also cannot satisfy #75's frozen 180-day training + 14-day purge + 30 non-overlapping 14-day holdout windows (at least 614 days before other calibration needs).
+
+Retain as a non-public academic research lead only. No author/retailer contact, access request, data download, or acceptance claim is made. Revisit only if a lawful public release or authorized row-level access with explicit reuse terms becomes available. This source does not change #120 full-chain or #75 independent-outcome NO-GO status.
