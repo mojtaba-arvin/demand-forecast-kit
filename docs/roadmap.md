@@ -1,7 +1,7 @@
 # Project roadmap and evidence-gated execution plan
 
-**Status date:** 2026-12-16  
-**Implementation baseline:** protected `main` after PR #473 at `80fbef48c79a784b4f72c26a1ec779cc06a00367`. **Latest verified checkpoint:** PR #473 merged the Set C row-level audit into the candidate register; post-merge CI [#49743302183](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49743302183) and Release Candidate [#49743302219](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49743302219) both succeeded on this exact SHA. Live branch/PR read-back contains only protected `main` and zero open PRs; PR #473's branch was automatically deleted.
+**Status date:** 2026-12-17  
+**Implementation baseline:** protected `main` at `edf15673cfe3bfdeca59e4d02abf3edca27b834a` (post-PR #479 roadmap checkpoint). **Latest verified checkpoint:** PR #479 merged the PR #478 branch-lifecycle reconciliation; post-merge CI [#49986633417](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49986633417) and Release Candidate [#49986633400](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/49986633400) both succeeded on this exact SHA. Live branch inventory contains only protected `main`; no non-default branch remains and no open PR remains.
 
 ## Latest execution checkpoint — 2026-12-16
 
