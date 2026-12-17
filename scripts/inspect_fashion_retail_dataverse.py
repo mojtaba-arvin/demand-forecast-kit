@@ -105,7 +105,13 @@ def field_values(metadata_blocks: Any, block_name: str) -> dict[str, Any]:
                 if isinstance(entry, dict):
                     cleaned.append({
                         key: entry.get(key)
-                        for key in ("authorName", "dsDescriptionValue", "subject", "keywordValue", "date")
+                        for key in (
+                            "authorName",
+                            "dsDescriptionValue",
+                            "subject",
+                            "keywordValue",
+                            "date",
+                        )
                         if entry.get(key) is not None
                     })
                 elif isinstance(entry, (str, int, float, bool)):
@@ -215,7 +221,8 @@ def inspect_dataset(
                 exact_matches = [
                     item for item in search_items
                     if isinstance(item, dict)
-                    and str(item.get("global_id") or item.get("identifier") or "").casefold() == expected
+                    and str(item.get("global_id") or item.get("identifier") or "").casefold()
+                    == expected
                 ]
                 search_results[search_name] = {
                     "http_status": search_status,
@@ -241,9 +248,13 @@ def inspect_dataset(
             except requests.RequestException as search_error:
                 search_response = search_error.response
                 search_results[search_name] = {
-                    "http_status": search_response.status_code if search_response is not None else None,
+                    "http_status": (
+                        search_response.status_code if search_response is not None else None
+                    ),
                     "error_type": type(search_error).__name__,
-                    "error_body": search_response.text[:1000] if search_response is not None else None,
+                    "error_body": (
+                        search_response.text[:1000] if search_response is not None else None
+                    ),
                 }
         report["public_search"] = search_results
 
@@ -282,16 +293,21 @@ def inspect_dataset(
         except requests.RequestException as datacite_error:
             datacite_response = datacite_error.response
             report["datacite"] = {
-                "http_status": datacite_response.status_code if datacite_response is not None else None,
+                "http_status": (
+                    datacite_response.status_code if datacite_response is not None else None
+                ),
                 "error_type": type(datacite_error).__name__,
-                "error_body": datacite_response.text[:1000] if datacite_response is not None else None,
+                "error_body": (
+                    datacite_response.text[:1000] if datacite_response is not None else None
+                ),
             }
 
         report["stop_reason"] = (
             f"Harvard Dataverse native dataset metadata endpoint returned HTTP {http_status}. "
             "Public Dataverse searches (DOI, article DOI, title), DOI resolution, and DataCite "
             "metadata were attempted independently. Exact public record, version, file manifest, "
-            "file restrictions, and dataset terms remain unverified; no API token was supplied or inferred."
+            "file restrictions, and dataset terms remain unverified; "
+            "no API token was supplied or inferred."
         )
         return report
 
@@ -329,7 +345,13 @@ def inspect_dataset(
         "dataset_id": dataset.get("id"),
         "version": {
             key: latest.get(key)
-            for key in ("versionNumber", "versionMinorNumber", "versionState", "releaseTime", "lastUpdateTime")
+            for key in (
+                "versionNumber",
+                "versionMinorNumber",
+                "versionState",
+                "releaseTime",
+                "lastUpdateTime",
+            )
             if latest.get(key) is not None
         },
         "citation": citation,
@@ -368,7 +390,11 @@ def inspect_dataset(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=Path("artifacts/fashion-retail-dataverse-metadata.json"))
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path("artifacts/fashion-retail-dataverse-metadata.json"),
+    )
     args = parser.parse_args()
 
     session = requests.Session()
@@ -401,7 +427,10 @@ def main() -> None:
         }
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    args.output.write_text(
+        json.dumps(report, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
     print(json.dumps({
         "doi": DOI,
         "metadata_retrieved": report.get("metadata_retrieved"),
