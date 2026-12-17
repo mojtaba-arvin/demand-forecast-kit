@@ -1,7 +1,16 @@
 # Project roadmap and evidence-gated execution plan
 
 **Status date:** 2026-12-17  
-**Implementation baseline:** protected `main` at `edf15673cfe3bfdeca59e4d02abf3edca27b834a` (post-PR #479 implementation checkpoint; subsequent PRs #482–#483 are documentation-only). **Latest verified checkpoint:** PR #483 merged the candidate-register deduplication at protected `main` SHA `626b37b692e81fb445b2ae9e0a2d8d38ac21966a`; exact post-merge CI [#50075491776](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50075491776) and Release Candidate [#50075491708](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50075491708) both succeeded on this exact SHA. Live branch inventory contains only protected `main`; no non-default branch remains and no open PR remains.
+**Implementation baseline:** protected `main` at `35c0fee0e862bfdbdf0fd72c99cc842864ba8d09` (post-PR #484 roadmap checkpoint). **Latest verified checkpoint:** PR #484 merged the 2026-12-17 evidence checkpoint at this exact SHA; post-merge CI [#50076608332](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50076608332) and Release Candidate [#50076607761](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50076607761) both succeeded on the same SHA. Current follow-up PR #485 adds metadata-only Harvard Dataverse qualification for the Fashion Retail candidate; its dedicated workflow [#50077842305](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50077842305) and PR checks are queued, so no dataset metadata result is claimed yet.
+
+## Latest execution checkpoint — 2026-12-17 (Fashion Retail Dataverse follow-up)
+
+- User authorized acceptance of Harvard Dataverse API/general terms for public metadata retrieval. This authorization is limited to the API metadata lookup; it does not grant rights to download or reuse dataset files, and no dataset-specific licence is assumed.
+- PR #485 adds a metadata-only qualification script, exact persistent-identifier validation, file-manifest/restriction/format extraction, unit tests, and a dedicated GitHub Actions workflow. It does not download raw files, use credentials, change the frozen #75 evaluation contract, or satisfy #120.
+- Dedicated metadata workflow [#50077842305](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50077842305), CI [#50077874730](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50077874730), and performance workflow [#50077874952](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50077874952) were created for exact PR head `b2ee8870b15eb6862191fff85efdb5954fd46a54`; all were still queued at the last live read. No result or API failure is inferred from queued runs.
+- The API lookup is implemented in GitHub Actions because the current chat execution environment cannot resolve external Dataverse hosts. The action will retain only a metadata artifact for 14 days; no raw dataset content is requested.
+- Until the metadata report is reviewed, the Fashion Retail source remains an unqualified #75 candidate. Per-series 614-day coverage, missingness, SKU/store continuity, stockout semantics, and inferred-sales bias still require raw-file review after rights are established. The source cannot satisfy #120's PO/physical-receipt/realized-lead-time evidence gate.
+- No thresholds, holdouts, acceptance criteria, or production correction were changed.
 
 ## Latest execution checkpoint — 2026-12-17
 
