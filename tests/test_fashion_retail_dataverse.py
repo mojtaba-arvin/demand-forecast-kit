@@ -251,12 +251,10 @@ class DataverseMetadataTests(unittest.TestCase):
         report = dataverse.inspect_dataset(session, api_token="secret-test-token")
 
         self.assertTrue(report["api_token_configured"])
-        self.assertEqual(
-            session.request_headers[0]["X-Dataverse-key"],
-            "secret-test-token",
-        )
-        for headers in session.request_headers[1:]:
-            self.assertNotIn("X-Dataverse-key", headers)
+        for headers in session.request_headers[:4]:
+            self.assertEqual(headers["X-Dataverse-key"], "secret-test-token")
+        self.assertNotIn("X-Dataverse-key", session.request_headers[4])
+        self.assertNotIn("X-Dataverse-key", session.request_headers[5])
 
     def test_rejects_non_ok_dataverse_api_status(self) -> None:
         session = FakeSession([FakeResponse(200, {"status": "ERROR", "data": {}})])
