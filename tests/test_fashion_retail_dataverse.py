@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import json
 import unittest
 from urllib.parse import quote
 
@@ -16,7 +17,8 @@ class FakeResponse:
     def __init__(self, status_code: int, payload: dict):
         self.status_code = status_code
         self.payload = payload
-        self.content = b"{}"
+        self.content = json.dumps(payload).encode()
+        self.text = self.content.decode()
 
     def raise_for_status(self) -> None:
         if self.status_code >= 400:
@@ -128,6 +130,70 @@ class DataverseMetadataTests(unittest.TestCase):
             report["stop_reason"],
             "API response did not prove an exact persistent-ID match",
         )
+
+    def test_401_uses_exact_anonymous_search_and_datacite_metadata(self) -> None:
+        search = {
+            "status": "OK",
+            "data": {
+                "items": [
+                    {
+                        "global_id": f"doi:{dataverse.DOI}",
+                        "name": "Fashion Retail Replication Data",
+                        "url": "https://dataverse.harvard.edu/dataset.xhtml",
+                    },
+                    {"global_id": "doi:10.7910/DVN/OTHER123", "name": "Other record"},
+                ]
+            },
+        }
+        datacite = {
+            "data": {
+                "attributes": {
+                    "doi": dataverse.DOI,
+                    "titles": [{"title": "Fashion Retail Replication Data"}],
+                    "publisher": "Harvard Dataverse",
+                    "publicationYear": 2025,
+                    "rightsList": [{"rights": "CC0 1.0", "rightsUri": "https://creativecommons.org/publicdomain/zero/1.0/"}],
+                }
+            }
+        }
+        session = FakeSession([
+            FakeResponse(401, {"status": "ERROR", "message": "Authentication required"}),
+            FakeResponse(200, search),
+            FakeResponse(200, datacite),
+        ])
+
+        report = dataverse.inspect_dataset(session)
+
+        self.assertFalse(report["metadata_retrieved"])
+        self.assertEqual(report["dataset_api_http_status"], 401)
+        self.assertEqual(report["public_search"]["exact_doi_match_count"], 1)
+        self.assertEqual(report["datacite"]["doi"], dataverse.DOI)
+        self.assertEqual(report["datacite"]["publicationYear"], 2025)
+        self.assertEqual(len(session.urls), 3)
+        self.assertIn("/api/search?", session.urls[1])
+        self.assertIn("api.datacite.org/dois/", session.urls[2])
+        self.assertIn("requires authentication", report["stop_reason"])
+
+    def test_401_does_not_promote_a_different_search_result(self) -> None:
+        search = {
+            "status": "OK",
+            "data": {
+                "items": [
+                    {"global_id": "doi:10.7910/DVN/OTHER123", "name": "Other record"}
+                ]
+            },
+        }
+        datacite = {"data": {"attributes": {"doi": dataverse.DOI}}}
+        session = FakeSession([
+            FakeResponse(401, {"message": "Authentication required"}),
+            FakeResponse(200, search),
+            FakeResponse(200, datacite),
+        ])
+
+        report = dataverse.inspect_dataset(session)
+
+        self.assertEqual(report["public_search"]["exact_doi_match_count"], 0)
+        self.assertEqual(report["public_search"]["exact_matches"], [])
 
     def test_rejects_non_ok_dataverse_api_status(self) -> None:
         session = FakeSession([FakeResponse(200, {"status": "ERROR", "data": {}})])
