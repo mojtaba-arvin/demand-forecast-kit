@@ -34,10 +34,16 @@ class FakeSession:
     def __init__(self, responses: list[FakeResponse]):
         self.responses = responses
         self.urls: list[str] = []
-        self.headers: dict[str, str] = {}
+        self.request_headers: list[dict[str, str]] = []
 
-    def get(self, url: str, timeout: tuple[int, int]) -> FakeResponse:
+    def get(
+        self,
+        url: str,
+        headers: dict[str, str] | None = None,
+        timeout: tuple[int, int] = (15, 60),
+    ) -> FakeResponse:
         self.urls.append(url)
+        self.request_headers.append(headers or {})
         return self.responses.pop(0)
 
 
@@ -194,6 +200,26 @@ class DataverseMetadataTests(unittest.TestCase):
 
         self.assertEqual(report["public_search"]["exact_doi_match_count"], 0)
         self.assertEqual(report["public_search"]["exact_matches"], [])
+
+    def test_api_token_is_sent_only_to_the_dataverse_dataset_endpoint(self) -> None:
+        search = {"status": "OK", "data": {"items": []}}
+        datacite = {"data": {"attributes": {"doi": dataverse.DOI}}}
+        session = FakeSession([
+            FakeResponse(401, {"message": "Authentication required"}),
+            FakeResponse(200, search),
+            FakeResponse(200, datacite),
+        ])
+
+        report = dataverse.inspect_dataset(session, api_token="secret-test-token")
+
+        self.assertTrue(report["api_token_configured"])
+        self.assertEqual(
+            session.request_headers[0]["X-Dataverse-key"],
+            "secret-test-token",
+        )
+        self.assertNotIn("X-Dataverse-key", session.request_headers[1])
+        self.assertNotIn("X-Dataverse-key", session.request_headers[2])
+
 
     def test_rejects_non_ok_dataverse_api_status(self) -> None:
         session = FakeSession([FakeResponse(200, {"status": "ERROR", "data": {}})])
