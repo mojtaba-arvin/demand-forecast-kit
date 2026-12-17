@@ -103,3 +103,42 @@ def test_github_hosted_comparison_keeps_cpu_and_kernel_exact() -> None:
     kernel_mismatch = make_github_hosted_report(1.0, kernel_release="6.9.0")
     with pytest.raises(ValueError, match="environments differ"):
         compare(kernel_mismatch, baseline)
+
+
+def make_calibrated_report(seconds: float) -> dict[str, object]:
+    report = make_report(seconds)
+    report["baseline_type"] = "calibrated-performance-baseline"
+    report["sample_count"] = 10
+    report["workload_sha256"] = "same-workload-fingerprint"
+    report["seed"] = 20261124
+    for workload in report["workloads"].values():
+        workload["calibrated_tolerance"] = 0.10
+    return report
+
+
+def test_calibrated_baseline_uses_per_workload_tolerance_not_global_default() -> None:
+    baseline = make_calibrated_report(1.0)
+    current = make_calibrated_report(1.08)
+    result = compare(current, baseline, tolerance=0.05)
+    assert result["regressions"] == []
+    assert all(item["tolerance"] == 0.10 for item in result["workloads"].values())
+
+
+def test_calibrated_baseline_flags_only_changes_above_calibrated_tolerance() -> None:
+    baseline = make_calibrated_report(1.0)
+    current = make_calibrated_report(1.11)
+    result = compare(current, baseline, tolerance=0.20)
+    assert result["regressions"] == ["cli_cold_start", "parquet_scan_validation"]
+    assert all(item["tolerance"] == 0.10 for item in result["workloads"].values())
+
+
+def test_calibrated_baseline_rejects_different_seed_or_workload_fingerprint() -> None:
+    baseline = make_calibrated_report(1.0)
+    current = make_calibrated_report(1.0)
+    current["seed"] = 20261125
+    with pytest.raises(ValueError, match="seed differs"):
+        compare(current, baseline)
+    current["seed"] = baseline["seed"]
+    current["workload_sha256"] = "different-workload-fingerprint"
+    with pytest.raises(ValueError, match="workload_sha256 differs"):
+        compare(current, baseline)
