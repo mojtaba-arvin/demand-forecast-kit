@@ -59,7 +59,10 @@ def valid_dataset() -> dict:
             "versionNumber": 1,
             "versionState": "RELEASED",
             "releaseTime": "2025-06-01T00:00:00Z",
-            "license": {"name": "CC0 1.0", "uri": "https://creativecommons.org/publicdomain/zero/1.0/"},
+            "license": {
+                "name": "CC0 1.0",
+                "uri": "https://creativecommons.org/publicdomain/zero/1.0/",
+            },
             "termsOfUseAndAccess": {"termsOfUse": "Example terms", "restrictions": "None"},
             "metadataBlocks": {
                 "citation": {
@@ -166,18 +169,25 @@ class DataverseMetadataTests(unittest.TestCase):
                     "titles": [{"title": "Fashion Retail Replication Data"}],
                     "publisher": "Harvard Dataverse",
                     "publicationYear": 2025,
-                    "rightsList": [{"rights": "CC0 1.0", "rightsUri": "https://creativecommons.org/publicdomain/zero/1.0/"}],
+                    "rightsList": [
+                        {
+                            "rights": "CC0 1.0",
+                            "rightsUri": "https://creativecommons.org/publicdomain/zero/1.0/",
+                        }
+                    ],
                 }
             }
         }
-        session = FakeSession([
-            FakeResponse(401, {"status": "ERROR", "message": "Authentication required"}),
-            FakeResponse(200, search),
-            FakeResponse(200, {"status": "OK", "data": {"items": []}}),
-            FakeResponse(200, {"status": "OK", "data": {"items": []}}),
-            FakeResponse(302, {}, {"Location": "https://dataverse.harvard.edu/dataset.xhtml"}),
-            FakeResponse(200, datacite),
-        ])
+        session = FakeSession(
+            [
+                FakeResponse(401, {"status": "ERROR", "message": "Authentication required"}),
+                FakeResponse(200, search),
+                FakeResponse(200, {"status": "OK", "data": {"items": []}}),
+                FakeResponse(200, {"status": "OK", "data": {"items": []}}),
+                FakeResponse(302, {}, {"Location": "https://dataverse.harvard.edu/dataset.xhtml"}),
+                FakeResponse(200, datacite),
+            ]
+        )
 
         report = dataverse.inspect_dataset(session)
 
@@ -196,14 +206,16 @@ class DataverseMetadataTests(unittest.TestCase):
 
     def test_404_still_checks_public_search_and_doi_registries(self) -> None:
         empty = {"status": "OK", "data": {"items": []}}
-        session = FakeSession([
-            FakeResponse(404, {"status": "ERROR", "message": "Dataset not found"}),
-            FakeResponse(200, empty),
-            FakeResponse(200, empty),
-            FakeResponse(200, empty),
-            FakeResponse(404, {"message": "DOI not found"}),
-            FakeResponse(404, {"errors": [{"status": "404", "title": "Not found"}]}),
-        ])
+        session = FakeSession(
+            [
+                FakeResponse(404, {"status": "ERROR", "message": "Dataset not found"}),
+                FakeResponse(200, empty),
+                FakeResponse(200, empty),
+                FakeResponse(200, empty),
+                FakeResponse(404, {"message": "DOI not found"}),
+                FakeResponse(404, {"errors": [{"status": "404", "title": "Not found"}]}),
+            ]
+        )
 
         report = dataverse.inspect_dataset(session)
 
@@ -217,22 +229,20 @@ class DataverseMetadataTests(unittest.TestCase):
     def test_401_does_not_promote_a_different_search_result(self) -> None:
         other = {
             "status": "OK",
-            "data": {
-                "items": [
-                    {"global_id": "doi:10.7910/DVN/OTHER123", "name": "Other record"}
-                ]
-            },
+            "data": {"items": [{"global_id": "doi:10.7910/DVN/OTHER123", "name": "Other record"}]},
         }
         empty = {"status": "OK", "data": {"items": []}}
         datacite = {"data": {"attributes": {"doi": dataverse.DOI}}}
-        session = FakeSession([
-            FakeResponse(401, {"message": "Authentication required"}),
-            FakeResponse(200, other),
-            FakeResponse(200, empty),
-            FakeResponse(200, empty),
-            FakeResponse(302, {}, {"Location": "https://dataverse.harvard.edu/"}),
-            FakeResponse(200, datacite),
-        ])
+        session = FakeSession(
+            [
+                FakeResponse(401, {"message": "Authentication required"}),
+                FakeResponse(200, other),
+                FakeResponse(200, empty),
+                FakeResponse(200, empty),
+                FakeResponse(302, {}, {"Location": "https://dataverse.harvard.edu/"}),
+                FakeResponse(200, datacite),
+            ]
+        )
 
         report = dataverse.inspect_dataset(session)
 
@@ -245,14 +255,16 @@ class DataverseMetadataTests(unittest.TestCase):
     def test_api_token_is_sent_only_to_the_dataverse_dataset_endpoint(self) -> None:
         empty = {"status": "OK", "data": {"items": []}}
         datacite = {"data": {"attributes": {"doi": dataverse.DOI}}}
-        session = FakeSession([
-            FakeResponse(401, {"message": "Authentication required"}),
-            FakeResponse(200, empty),
-            FakeResponse(200, empty),
-            FakeResponse(200, empty),
-            FakeResponse(302, {}, {"Location": "https://dataverse.harvard.edu/"}),
-            FakeResponse(200, datacite),
-        ])
+        session = FakeSession(
+            [
+                FakeResponse(401, {"message": "Authentication required"}),
+                FakeResponse(200, empty),
+                FakeResponse(200, empty),
+                FakeResponse(200, empty),
+                FakeResponse(302, {}, {"Location": "https://dataverse.harvard.edu/"}),
+                FakeResponse(200, datacite),
+            ]
+        )
 
         report = dataverse.inspect_dataset(session, api_token="secret-test-token")
 
