@@ -66,8 +66,14 @@ def valid_dataset() -> dict:
                     "fields": [
                         {"typeName": "title", "value": "Fashion Retail Replication Data"},
                         {"typeName": "author", "value": [{"authorName": "Example Author"}]},
-                        {"typeName": "dsDescription", "value": [{"dsDescriptionValue": "Research data"}]},
-                        {"typeName": "datasetContact", "value": [{"datasetContactEmail": "private@example.org"}]},
+                        {
+                            "typeName": "dsDescription",
+                            "value": [{"dsDescriptionValue": "Research data"}],
+                        },
+                        {
+                            "typeName": "datasetContact",
+                            "value": [{"datasetContactEmail": "private@example.org"}],
+                        },
                     ]
                 }
             },
