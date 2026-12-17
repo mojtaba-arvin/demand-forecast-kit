@@ -203,7 +203,11 @@ def inspect_dataset(
         for search_name, query in search_queries.items():
             search_url = f"{BASE}/search?q={quote(query, safe='')}&type=dataset&per_page=1000"
             try:
-                search_payload, search_status = get_json(session, search_url)
+                search_payload, search_status = get_json(
+                    session,
+                    search_url,
+                    headers={"X-Dataverse-key": api_token} if api_token else None,
+                )
                 search_data = search_payload.get("data")
                 search_items = search_data.get("items", []) if isinstance(search_data, dict) else []
                 if not isinstance(search_items, list):
