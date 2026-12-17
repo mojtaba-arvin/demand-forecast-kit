@@ -17,7 +17,7 @@ from urllib.parse import quote
 
 import requests
 
-DOI = "10.7910/DVN/PZC0N9"
+DOI = "10.7910/DVN/PZCON9"
 ARTICLE_DOI = "10.1177/10591478251317485"
 BASE = "https://dataverse.harvard.edu/api"
 USER_AGENT = "demand-forecast-kit/1.0 (metadata-only public Dataverse qualification)"
