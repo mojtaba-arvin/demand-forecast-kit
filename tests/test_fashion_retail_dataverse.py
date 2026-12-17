@@ -14,8 +14,9 @@ import scripts.inspect_fashion_retail_dataverse as dataverse
 
 
 class FakeResponse:
-    def __init__(self, status_code: int, payload: dict):
+    def __init__(self, status_code: int, payload: dict, headers: dict[str, str] | None = None):
         self.status_code = status_code
+        self.headers = headers or {}
         self.payload = payload
         self.content = json.dumps(payload).encode()
         self.text = self.content.decode()
@@ -41,6 +42,7 @@ class FakeSession:
         url: str,
         headers: dict[str, str] | None = None,
         timeout: tuple[int, int] = (15, 60),
+        allow_redirects: bool = True,
     ) -> FakeResponse:
         self.urls.append(url)
         self.request_headers.append(headers or {})
@@ -165,6 +167,9 @@ class DataverseMetadataTests(unittest.TestCase):
         session = FakeSession([
             FakeResponse(401, {"status": "ERROR", "message": "Authentication required"}),
             FakeResponse(200, search),
+            FakeResponse(200, {"status": "OK", "data": {"items": []}}),
+            FakeResponse(200, {"status": "OK", "data": {"items": []}}),
+            FakeResponse(302, {}, {"Location": "https://dataverse.harvard.edu/dataset.xhtml"}),
             FakeResponse(200, datacite),
         ])
 
@@ -172,16 +177,39 @@ class DataverseMetadataTests(unittest.TestCase):
 
         self.assertFalse(report["metadata_retrieved"])
         self.assertEqual(report["dataset_api_http_status"], 401)
-        self.assertEqual(report["public_search"]["exact_doi_match_count"], 1)
+        self.assertEqual(report["public_search"]["doi_literal"]["exact_doi_match_count"], 1)
         self.assertEqual(report["datacite"]["doi"], dataverse.DOI)
         self.assertEqual(report["datacite"]["publicationYear"], 2025)
-        self.assertEqual(len(session.urls), 3)
+        self.assertEqual(len(session.urls), 6)
         self.assertIn("/api/search?", session.urls[1])
-        self.assertIn("api.datacite.org/dois/", session.urls[2])
-        self.assertIn("requires authentication", report["stop_reason"])
+        self.assertIn("api.datacite.org/dois/", session.urls[5])
+        self.assertEqual(
+            report["doi_resolution"]["location"],
+            "https://dataverse.harvard.edu/dataset.xhtml",
+        )
+
+    def test_404_still_checks_public_search_and_doi_registries(self) -> None:
+        empty = {"status": "OK", "data": {"items": []}}
+        session = FakeSession([
+            FakeResponse(404, {"status": "ERROR", "message": "Dataset not found"}),
+            FakeResponse(200, empty),
+            FakeResponse(200, empty),
+            FakeResponse(200, empty),
+            FakeResponse(404, {"message": "DOI not found"}),
+            FakeResponse(404, {"errors": [{"status": "404", "title": "Not found"}]}),
+        ])
+
+        report = dataverse.inspect_dataset(session)
+
+        self.assertFalse(report["metadata_retrieved"])
+        self.assertEqual(report["dataset_api_http_status"], 404)
+        self.assertEqual(report["public_search"]["doi_literal"]["exact_doi_match_count"], 0)
+        self.assertEqual(report["datacite"]["http_status"], 404)
+        self.assertEqual(report["doi_resolution"]["http_status"], 404)
+        self.assertIn("returned HTTP 404", report["stop_reason"])
 
     def test_401_does_not_promote_a_different_search_result(self) -> None:
-        search = {
+        other = {
             "status": "OK",
             "data": {
                 "items": [
@@ -189,24 +217,34 @@ class DataverseMetadataTests(unittest.TestCase):
                 ]
             },
         }
+        empty = {"status": "OK", "data": {"items": []}}
         datacite = {"data": {"attributes": {"doi": dataverse.DOI}}}
         session = FakeSession([
             FakeResponse(401, {"message": "Authentication required"}),
-            FakeResponse(200, search),
+            FakeResponse(200, other),
+            FakeResponse(200, empty),
+            FakeResponse(200, empty),
+            FakeResponse(302, {}, {"Location": "https://dataverse.harvard.edu/"}),
             FakeResponse(200, datacite),
         ])
 
         report = dataverse.inspect_dataset(session)
 
-        self.assertEqual(report["public_search"]["exact_doi_match_count"], 0)
-        self.assertEqual(report["public_search"]["exact_matches"], [])
+        self.assertEqual(report["public_search"]["doi_literal"]["exact_doi_match_count"], 0)
+        self.assertEqual(
+            report["public_search"]["doi_literal"]["results"][0]["global_id"],
+            "doi:10.7910/DVN/OTHER123",
+        )
 
     def test_api_token_is_sent_only_to_the_dataverse_dataset_endpoint(self) -> None:
-        search = {"status": "OK", "data": {"items": []}}
+        empty = {"status": "OK", "data": {"items": []}}
         datacite = {"data": {"attributes": {"doi": dataverse.DOI}}}
         session = FakeSession([
             FakeResponse(401, {"message": "Authentication required"}),
-            FakeResponse(200, search),
+            FakeResponse(200, empty),
+            FakeResponse(200, empty),
+            FakeResponse(200, empty),
+            FakeResponse(302, {}, {"Location": "https://dataverse.harvard.edu/"}),
             FakeResponse(200, datacite),
         ])
 
@@ -217,9 +255,8 @@ class DataverseMetadataTests(unittest.TestCase):
             session.request_headers[0]["X-Dataverse-key"],
             "secret-test-token",
         )
-        self.assertNotIn("X-Dataverse-key", session.request_headers[1])
-        self.assertNotIn("X-Dataverse-key", session.request_headers[2])
-
+        for headers in session.request_headers[1:]:
+            self.assertNotIn("X-Dataverse-key", headers)
 
     def test_rejects_non_ok_dataverse_api_status(self) -> None:
         session = FakeSession([FakeResponse(200, {"status": "ERROR", "data": {}})])
