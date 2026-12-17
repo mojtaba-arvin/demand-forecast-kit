@@ -165,7 +165,65 @@ def inspect_dataset(session: requests.Session, doi: str = DOI) -> dict[str, Any]
         "dataset_files_downloaded": False,
         "raw_data_committed": False,
     }
-    payload, status = get_json(session, url)
+    try:
+        payload, status = get_json(session, url)
+    except requests.HTTPError as error:
+        response = error.response
+        http_status = response.status_code if response is not None else None
+        report["dataset_api_http_status"] = http_status
+        if response is not None:
+            report["dataset_api_error"] = response.text[:1500]
+        if http_status not in (401, 403):
+            raise
+
+        # The native dataset endpoint can require an API token. Fall back only
+        # to anonymous public search and DataCite DOI metadata; never guess a
+        # record from a title/author-only match.
+        search_url = f"{BASE}/search?q={quote(doi, safe='')}&type=dataset&per_page=20"
+        search_payload, search_status = get_json(session, search_url)
+        search_data = search_payload.get("data")
+        search_items = search_data.get("items", []) if isinstance(search_data, dict) else []
+        if not isinstance(search_items, list):
+            search_items = []
+        expected = f"doi:{doi}".casefold()
+        exact_matches = [
+            item for item in search_items
+            if isinstance(item, dict)
+            and str(item.get("global_id") or item.get("identifier") or "").casefold() == expected
+        ]
+        report["public_search"] = {
+            "http_status": search_status,
+            "result_count": len(search_items),
+            "exact_doi_match_count": len(exact_matches),
+            "exact_matches": [
+                {
+                    key: item.get(key)
+                    for key in ("global_id", "name", "url", "description", "published_at")
+                    if item.get(key) is not None
+                }
+                for item in exact_matches
+            ],
+        }
+        datacite_url = f"https://api.datacite.org/dois/{quote(doi, safe='')}"
+        datacite_payload, datacite_status = get_json(session, datacite_url)
+        attributes = datacite_payload.get("data", {}).get("attributes", {})
+        report["datacite"] = {
+            "http_status": datacite_status,
+            key: attributes.get(key)
+            for key in (
+                "doi", "titles", "creators", "publisher", "publicationYear",
+                "version", "dates", "rightsList", "url", "relatedIdentifiers",
+            )
+            if attributes.get(key) is not None
+        }
+        report["stop_reason"] = (
+            "Harvard Dataverse native dataset metadata endpoint requires authentication "
+            "(HTTP 401/403). Anonymous Dataverse search and DataCite DOI metadata were "
+            "retrieved where available; file manifest and dataset terms remain unverified. "
+            "No dataset API token was supplied or inferred."
+        )
+        return report
+
     dataset = payload.get("data")
     if not isinstance(dataset, dict):
         report["stop_reason"] = "API response did not contain a dataset object"
