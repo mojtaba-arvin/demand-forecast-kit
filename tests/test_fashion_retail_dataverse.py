@@ -51,7 +51,7 @@ def valid_dataset() -> dict:
     return {
         "protocol": "doi",
         "authority": "10.7910",
-        "identifier": "DVN/PZC0N9",
+        "identifier": "DVN/PZCON9",
         "id": 12345,
         "latestVersion": {
             "versionNumber": 1,
