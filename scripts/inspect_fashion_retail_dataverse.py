@@ -51,7 +51,7 @@ def get_json(
     url: str,
     headers: dict[str, str] | None = None,
 ) -> tuple[dict[str, Any], int]:
-    response = session.get(url, headers=headers, timeout=(15, 60))
+    response = session.get(url, headers=headers, timeout=(10, 20))
     status = response.status_code
     response.raise_for_status()
     if len(response.content) > MAX_RESPONSE_BYTES:
@@ -217,6 +217,14 @@ def inspect_dataset(
                     "http_status": search_status,
                     "result_count": len(search_items),
                     "exact_doi_match_count": len(exact_matches),
+                    "exact_matches": [
+                        {
+                            key: item.get(key)
+                            for key in ("global_id", "name", "url", "description", "published_at")
+                            if item.get(key) is not None
+                        }
+                        for item in exact_matches
+                    ],
                     "results": [
                         {
                             key: item.get(key)
