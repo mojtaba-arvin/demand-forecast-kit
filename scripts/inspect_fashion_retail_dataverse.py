@@ -103,17 +103,19 @@ def field_values(metadata_blocks: Any, block_name: str) -> dict[str, Any]:
             cleaned = []
             for entry in value:
                 if isinstance(entry, dict):
-                    cleaned.append({
-                        key: entry.get(key)
-                        for key in (
-                            "authorName",
-                            "dsDescriptionValue",
-                            "subject",
-                            "keywordValue",
-                            "date",
-                        )
-                        if entry.get(key) is not None
-                    })
+                    cleaned.append(
+                        {
+                            key: entry.get(key)
+                            for key in (
+                                "authorName",
+                                "dsDescriptionValue",
+                                "subject",
+                                "keywordValue",
+                                "date",
+                            )
+                            if entry.get(key) is not None
+                        }
+                    )
                 elif isinstance(entry, (str, int, float, bool)):
                     cleaned.append(entry)
             result[name] = cleaned
@@ -132,11 +134,7 @@ def license_summary(value: Any) -> dict[str, Any] | str | None:
     if isinstance(value, str):
         return value
     if isinstance(value, dict):
-        return {
-            key: value.get(key)
-            for key in ("name", "uri", "url")
-            if value.get(key) is not None
-        }
+        return {key: value.get(key) for key in ("name", "uri", "url") if value.get(key) is not None}
     return None
 
 
@@ -219,7 +217,8 @@ def inspect_dataset(
                 if not isinstance(search_items, list):
                     search_items = []
                 exact_matches = [
-                    item for item in search_items
+                    item
+                    for item in search_items
                     if isinstance(item, dict)
                     and str(item.get("global_id") or item.get("identifier") or "").casefold()
                     == expected
@@ -284,8 +283,16 @@ def inspect_dataset(
             datacite_fields = {
                 key: attributes.get(key)
                 for key in (
-                    "doi", "titles", "creators", "publisher", "publicationYear",
-                    "version", "dates", "rightsList", "url", "relatedIdentifiers",
+                    "doi",
+                    "titles",
+                    "creators",
+                    "publisher",
+                    "publicationYear",
+                    "version",
+                    "dates",
+                    "rightsList",
+                    "url",
+                    "relatedIdentifiers",
                 )
                 if attributes.get(key) is not None
             }
@@ -320,11 +327,13 @@ def inspect_dataset(
     returned_id = normalize_persistent_id(dataset)
     expected_id = f"doi:{doi}".casefold()
     if returned_id is None or returned_id.casefold() != expected_id:
-        report.update({
-            "http_status": status,
-            "returned_persistent_id": returned_id,
-            "stop_reason": "API response did not prove an exact persistent-ID match",
-        })
+        report.update(
+            {
+                "http_status": status,
+                "returned_persistent_id": returned_id,
+                "stop_reason": "API response did not prove an exact persistent-ID match",
+            }
+        )
         return report
 
     latest = dataset.get("latestVersion")
@@ -338,9 +347,10 @@ def inspect_dataset(
         terms = {}
 
     license_value = latest.get("license") or dataset.get("license")
-    report.update({
-        "http_status": status,
-        "metadata_retrieved": True,
+    report.update(
+        {
+            "http_status": status,
+            "metadata_retrieved": True,
         "returned_persistent_id": returned_id,
         "dataset_id": dataset.get("id"),
         "version": {
@@ -380,11 +390,12 @@ def inspect_dataset(
             "no_credentials_used": True,
             "no_dataset_license_assumed": True,
         },
-        "stop_reason": (
-            "Metadata and file inventory retrieved. Dataset-specific rights and file-level "
-            "access must be reviewed before any file download or reuse."
-        ),
-    })
+            "stop_reason": (
+                "Metadata and file inventory retrieved. Dataset-specific rights and file-level "
+                "access must be reviewed before any file download or reuse."
+            ),
+        }
+    )
     return report
 
 
@@ -431,16 +442,22 @@ def main() -> None:
         json.dumps(report, indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
-    print(json.dumps({
-        "doi": DOI,
-        "metadata_retrieved": report.get("metadata_retrieved"),
-        "version": report.get("version"),
-        "license": report.get("license"),
-        "file_count": report.get("file_count"),
-        "restricted_file_count": report.get("restricted_file_count"),
-        "stop_reason": report.get("stop_reason"),
-        "report": str(args.output),
-    }, indent=2, ensure_ascii=False))
+    print(
+        json.dumps(
+            {
+                "doi": DOI,
+                "metadata_retrieved": report.get("metadata_retrieved"),
+                "version": report.get("version"),
+                "license": report.get("license"),
+                "file_count": report.get("file_count"),
+                "restricted_file_count": report.get("restricted_file_count"),
+                "stop_reason": report.get("stop_reason"),
+                "report": str(args.output),
+            },
+            indent=2,
+            ensure_ascii=False,
+        )
+    )
 
 
 if __name__ == "__main__":
