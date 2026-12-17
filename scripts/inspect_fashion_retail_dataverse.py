@@ -193,7 +193,7 @@ def inspect_dataset(
         # The native dataset endpoint can require an API token. Try the
         # anonymous search and DataCite DOI registry independently so one
         # authenticated endpoint does not erase evidence from the other.
-        search_url = f"{BASE}/search?q={quote(doi, safe='')}&type=dataset&per_page=20"
+        search_url = f"{BASE}/search?q={quote(doi, safe='')}&type=dataset&per_page=1000"
         expected = f"doi:{doi}".casefold()
         try:
             search_payload, search_status = get_json(session, search_url)
