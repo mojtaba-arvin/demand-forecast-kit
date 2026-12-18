@@ -1,7 +1,17 @@
 # Project roadmap and evidence-gated execution plan
 
-**Status date:** 2026-12-17  
-**Implementation baseline:** protected `main` at `5d3051213ed12ed9555712f4b1adb7bfd13c56c5` (post-PR #487 merge). **Latest verified checkpoint:** PR #487 merged the metadata-only Fashion Retail qualification tooling and candidate-register update at this exact SHA. PR CI [#50082860354](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50082860354) and reproducible benchmark [#50082860201](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50082860201) succeeded on its head; post-merge CI [#50083265010](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50083265010) and Release Candidate [#50083265146](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50083265146) are queued. Live inventory contains only protected `main`; no non-default branch or open PR remains.
+**Status date:** 2026-12-18  
+**Implementation baseline:** protected `main` at `9602a6b9da0982c5c07df18eb4badac09575b058`. PR #490 upgraded the Gateway consumer pin to immutable source `607366b237f4cce3cc1905eeef4d584440a488ad` / version `0.1.0`, including GH-019 Environment lifecycle and GH-025 process-pause routing; PR #492 advanced the pin to immutable source `8aaf71fd9bdbef1464c23f9057afc19cbfd6e281` / version `0.1.1-rc.1`. Post-merge CI run [#50092012991](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50092012991) succeeded on the current main SHA. Live branch inventory: protected `main` only; open PR inventory: zero. No non-default branch remains to transfer, merge, or delete.
+
+## Latest live reconciliation — 2026-12-18
+
+- PR #490 merged the Gateway consumer skill and repository configuration pin to Gateway version `0.1.0`, source SHA `607366b237f4cce3cc1905eeef4d584440a488ad`. Its capability-routing update documents the guarded GH-005 branch deletion contract, GH-019 Environment create/update/delete preconditions, and GH-025 fixed `NEW_WORK_PAUSED` process flag.
+- PR #492 then corrected the consumer pin to Gateway version `0.1.1-rc.1`, source SHA `8aaf71fd9bdbef1464c23f9057afc19cbfd6e281`. This is the current immutable pin; do not revert to the prior `0.1.0` source.
+- Exact current-main CI run [#50092012991](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50092012991) completed successfully.
+- Complete branch search returned only protected `main`; open-PR search returned zero. There are no branch-specific changes to replay and no obsolete refs to delete.
+- External evidence gates remain unchanged: #31 requires an independent maintainer review before regression enforcement; #75 remains NO-GO for global retail calibration; #120 remains open for genuinely new rights-cleared full-chain evidence; #486 requires the owner to configure `DATAVERSE_API_TOKEN` securely before the metadata-only workflow can be dispatched. #73 remains optional and non-blocking.
+- No dataset file was downloaded, no data licence or access right was inferred, no acceptance threshold was weakened, and no global calibration correction or regression gate was enabled.
+
 
 ## Latest execution checkpoint — 2026-12-17 (Fashion Retail Dataverse follow-up)
 
