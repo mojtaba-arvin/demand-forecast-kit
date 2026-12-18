@@ -64,3 +64,13 @@ The inventory covers the complete branch-ref collection and complete PR collecti
 - The PR #504 inventory snapshot above is historical and its SHA `7f7557bd650fd176169246df4250610bbdfa1887` is the pre-PR-506 base, not current `main`.
 - No remaining non-default branch exists to transfer, merge, or delete. No branch protection, ruleset, benchmark threshold, dataset qualification, or evidence gate was changed.
 - This read-back is being recorded under Issue #507; it does not infer deletion provenance beyond the observed absence of the PR branch after merge.
+
+
+## Latest live inventory read-back — after PR #511 (2026-12-18)
+
+- Protected default branch `main` points to `4aa28b1610471042cbfbb64631f775de8c148235`, the verified PR #511 merge commit.
+- Exact-head CI [#50272961470](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50272961470) and Release Candidate [#50272961488](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50272961488) both succeeded on that SHA.
+- Complete branch pagination returned exactly one ref, `main`; the continuation page returned zero refs and no further cursor. The independent open-PR inventory returned zero.
+- The branch endpoint reports `protected: true` for `main`. No non-default ref exists to classify, transfer, merge, archive, or delete. No branch deletion is claimed or needed.
+- This current read-back supersedes the older post-PR #506 inventory above. Historical branch records remain intact for audit; no deletion provenance is inferred.
+- No branch protection, ruleset, required check, evidence threshold, dataset qualification, or acceptance gate was changed.
