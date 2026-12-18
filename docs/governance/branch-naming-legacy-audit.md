@@ -35,3 +35,11 @@ The inventory covers the complete branch-ref collection and complete PR collecti
 - The nonconforming branch `docs/evidence-gates-2026-12-18` at source SHA `507f9bb1aa63c44bfa44a7da75605e8b81c461a3` was migrated without changing its tree to the canonical Issue-linked branch `docs/issue-500-reconcile-evidence-gates` under Issue #500 and replacement PR #501.
 - Superseded PR #499 was closed after the replacement branch and PR were verified. Its roadmap content remains unchanged in the replacement tree; the original source commit remains in the replacement branch history.
 - The superseded source ref remains pending guarded Gateway deletion after PR #501 merges. No deletion, archive, or discard is claimed at this checkpoint.
+
+
+## Post-merge read-back — 2026-12-18
+
+- Replacement PR #501 merged at `84289ea7b51d4456c44321a4ae8d1efe51adf88d` from head `6c3adfcd7d853734c963701b104563ca15640853`; exact-head CI and benchmark-image checks passed, and post-merge CI plus Release Candidate both succeeded.
+- GitHub automatically deleted replacement branch `docs/issue-500-reconcile-evidence-gates`. Complete live branch inventory is protected `main` at `84289ea7b51d4456c44321a4ae8d1efe51adf88d` and the sole remaining non-default ref `docs/evidence-gates-2026-12-18` at `507f9bb1aa63c44bfa44a7da75605e8b81c461a3`; open-PR inventory is zero.
+- The legacy source branch's only changed path is `docs/roadmap.md`. Its Git blob `f2fb3364022471ca14d3f273c961209973224aae` was verified identical to the merged PR #501 head; the source commit remains in PR #501 history and the content is on protected `main`.
+- Gateway GH-022 request [#8326](https://github.com/mojtaba-arvin/github-agent-gateway/issues/8326) returned `GATEWAY_INSTALLATION_NOT_VERIFIED` at `app_installation`. No GH-005 mutation was attempted. Owner-side verification/installation of Gateway App ID `6081322` on this repository, with the exact GH-005 minimum permissions, is required before a new GH-022 qualification and guarded deletion. No archive or discard is authorized or claimed.
