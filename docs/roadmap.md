@@ -2,6 +2,14 @@
 
 **Status date:** 2026-12-18  
 
+## Verified checkpoint — immediately after PR #513 (2026-12-18)
+
+- PR #513 merged through the protected squash-merge path at `fb9016590fb372db614a22fa881f42f437283427`. Its exact-head PR gate [#50279452945](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50279452945) and isolated benchmark-image build [#50279452843](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50279452843) succeeded.
+- Post-merge Release Candidate [#50279982947](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50279982947) succeeded on the exact merge SHA. Post-merge CI [#50279982955](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50279982955) completed its Python 3.13 quality gates, packaging, and Restic recovery jobs successfully; the aggregate `PR gate` job remained queued at this read-back and is not reported as passed.
+- Immediately after PR #513 merged and before this follow-up documentation branch was created, the complete branch inventory contained only protected `main`; pagination continuation was empty, the PR #513 branch direct-ref lookup returned 404, and the open-PR inventory was zero.
+- Issue #31 and #205 are closed as completed. #73 remains optional and non-blocking. #75 remains NO-GO for independent retail outcome acceptance; #120 remains NO-GO for the full observed PO/physical-receipt/realized-lead-time evidence chain.
+- This is a verified checkpoint, not a claim that the SHA will remain unchanged after later documentation PRs. No model defaults, calibration thresholds, holdouts, evidence boundaries, or branch protections changed.
+
 ## Historical live reconciliation — after PR #511 (2026-12-18)
 
 - Protected default branch `main` points to `4aa28b1610471042cbfbb64631f775de8c148235`, the verified merge commit of PR #511.
