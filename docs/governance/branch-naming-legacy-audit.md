@@ -66,7 +66,7 @@ The inventory covers the complete branch-ref collection and complete PR collecti
 - This read-back is being recorded under Issue #507; it does not infer deletion provenance beyond the observed absence of the PR branch after merge.
 
 
-## Latest live inventory read-back — after PR #511 (2026-12-18)
+## Historical live inventory read-back — after PR #511 (2026-12-18)
 
 - Protected default branch `main` points to `4aa28b1610471042cbfbb64631f775de8c148235`, the verified PR #511 merge commit.
 - Exact-head CI [#50272961470](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50272961470) and Release Candidate [#50272961488](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50272961488) both succeeded on that SHA.
@@ -74,3 +74,12 @@ The inventory covers the complete branch-ref collection and complete PR collecti
 - The branch endpoint reports `protected: true` for `main`. No non-default ref exists to classify, transfer, merge, archive, or delete. No branch deletion is claimed or needed.
 - This current read-back supersedes the older post-PR #506 inventory above. Historical branch records remain intact for audit; no deletion provenance is inferred.
 - No branch protection, ruleset, required check, evidence threshold, dataset qualification, or acceptance gate was changed.
+
+
+## Verified post-PR #513 read-back (2026-12-18)
+
+- PR #513 merged by squash at `fb9016590fb372db614a22fa881f42f437283427`; its issue-linked docs branch was automatically deleted and exact direct-ref lookup returned 404.
+- Immediately after that merge and before the next reconciliation branch was created, the complete `branches?per_page=100` response contained only protected `main` at the merge SHA. The branch inventory was terminal (one page), and open-PR inventory returned zero.
+- Exact-head PR gate [#50279452945](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50279452945) and benchmark-image build [#50279452843](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50279452843) succeeded. Post-merge Release Candidate [#50279982947](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50279982947) succeeded. Post-merge CI [#50279982955](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50279982955) had successful quality, packaging, and recovery jobs; the aggregate PR gate remained queued at this read-back.
+- A separate continuation branch `docs/issue-512-finish-roadmap-reconciliation` was subsequently created from the verified merge SHA for the remaining stale P0/P1 roadmap bullets. It is the only temporary non-default ref for this follow-up; it must merge through the protected PR path and be deleted after merge.
+- No other branch was archived, force-pushed, rewritten, or deleted. No protection or required-check setting changed.
