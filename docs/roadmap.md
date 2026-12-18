@@ -2,7 +2,17 @@
 
 **Status date:** 2026-12-18  
 
-## Latest live reconciliation — after PR #508 (2026-12-18)
+## Latest live reconciliation — after PR #511 (2026-12-18)
+
+- Protected default branch `main` points to `4aa28b1610471042cbfbb64631f775de8c148235`, the verified merge commit of PR #511.
+- Exact-head CI run [#50272961470](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50272961470) and Release Candidate run [#50272961488](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50272961488) both completed successfully on this exact SHA.
+- Complete paginated branch inventory contains only protected `main`; the continuation page returned zero refs and no further cursor. Complete open-PR inventory is zero. There are no non-default branches to transfer, merge, or delete.
+- PR #511 removes second-maintainer approval as a repository acceptance dependency. The ten-run performance calibration and compatible follow-up are complete; the performance regression gate remains disabled by default as an explicit policy choice. Issue #31 is closed for its repository-owned calibration/follow-up scope.
+- Current remaining work is limited to three distinct lanes: #73 is optional, owner-controlled live ERPNext validation and non-blocking; #75 remains NO-GO for independent retail outcome acceptance; #120 remains NO-GO for full-chain observed PO/physical-receipt/realized-lead-time evidence. No external acceptance, dataset licence, or empirical result is inferred.
+- The previous “after PR #508” and earlier roadmap checkpoints are historical snapshots, not the current branch head. This reconciliation changes documentation only; no thresholds, holdouts, model defaults, protections, or production claims are changed.
+
+
+## Historical live reconciliation — after PR #508 (2026-12-18)
 
 - PR #506, tracked by [Issue #505](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/505), merged through the protected PR path at `b856b8a9ca09382c2cf403df9da56e3c345fb26b`. The protected default branch `main` points to this exact merge commit.
 - Post-merge CI [#50271052565](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50271052565) and Release Candidate [#50271052516](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50271052516) both completed successfully on the exact current `main` SHA.
