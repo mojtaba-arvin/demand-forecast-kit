@@ -54,3 +54,13 @@ The inventory covers the complete branch-ref collection and complete PR collecti
 - Exact-current-head push CI run [#50263164435](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50263164435) completed successfully on `7f7557bd650fd176169246df4250610bbdfa1887`.
 - PR #504's repository-administration manifest records observed `branch_protection_state: NOT_CONFIGURED` and reconciliation `NOT_REQUESTED`. The active `protect main` ruleset is preserved; this audit makes no claim that required status checks or branch-protection settings are configured.
 - No branch was deleted or modified by this reconciliation. No repository setting, ruleset, evidence threshold, or acceptance boundary was changed.
+
+
+## Post-PR #506 live read-back — 2026-12-18
+
+- Issue #505 was completed by PR #506, merged at `b856b8a9ca09382c2cf403df9da56e3c345fb26b`.
+- Protected default branch `main` points to that exact merge commit. Post-merge CI [#50271052565](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50271052565) and Release Candidate [#50271052516](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50271052516) both succeeded on the exact SHA.
+- Complete paginated branch search returned only `main`; the continuation page was empty. Open-PR search returned zero. Temporary branch `docs/issue-505-reconcile-branch-inventory` is absent after PR #506 merged.
+- The PR #504 inventory snapshot above is historical and its SHA `7f7557bd650fd176169246df4250610bbdfa1887` is the pre-PR-506 base, not current `main`.
+- No remaining non-default branch exists to transfer, merge, or delete. No branch protection, ruleset, benchmark threshold, dataset qualification, or evidence gate was changed.
+- This read-back is being recorded under Issue #507; it does not infer deletion provenance beyond the observed absence of the PR branch after merge.

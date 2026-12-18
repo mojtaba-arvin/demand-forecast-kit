@@ -2,13 +2,15 @@
 
 **Status date:** 2026-12-18  
 
-## Latest live reconciliation — after PR #504 (2026-12-18)
+## Latest live reconciliation — after PR #506 (2026-12-18)
 
-- Protected default branch `main` is at `7f7557bd650fd176169246df4250610bbdfa1887`, PR #504's merge commit. Exact-head push CI [#50263164435](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50263164435) completed successfully.
-- Complete paginated branch inventory contains only `main`; the continuation page is empty. The open-PR inventory is zero. No non-default branch remains to transfer, merge, or delete. The previously recorded `docs/evidence-gates-2026-12-18` ref is absent; the current read-back does not establish its deletion actor or mechanism.
-- PR #504 records repository-administration observation `NOT_CONFIGURED` for branch protection and `NOT_REQUESTED` for reconciliation. Preserve the active ruleset and do not claim required-check enforcement. No administration setting was changed.
-- Evidence gates remain unchanged: #31 awaits independent review; #75 remains NO-GO for independent retail outcome acceptance; #120 remains NO-GO for full-chain observed PO/physical-receipt evidence; #73 remains optional and non-blocking. No thresholds, holdouts, licences, or empirical claims were changed.
-- This reconciliation is documentation-only under [Issue #505](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/505).
+- PR #506, tracked by [Issue #505](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/505), merged through the protected PR path at `b856b8a9ca09382c2cf403df9da56e3c345fb26b`. The protected default branch `main` points to this exact merge commit.
+- Post-merge CI [#50271052565](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50271052565) and Release Candidate [#50271052516](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50271052516) both completed successfully on the exact current `main` SHA.
+- Complete paginated branch inventory contains only `main`; the continuation page is empty. The open-PR inventory is zero. PR #506's temporary branch `docs/issue-505-reconcile-branch-inventory` is absent after merge. No non-default branch remains to transfer, merge, or delete.
+- The preceding PR #504 snapshot below is historical; its `7f7557bd650fd176169246df4250610bbdfa1887` SHA was the pre-PR-506 base, not current `main`.
+- Evidence gates remain unchanged: #31 awaits independent maintainer review; #75 remains NO-GO for independent retail outcome acceptance; #120 remains NO-GO for full-chain observed PO/physical-receipt evidence; #73 remains optional and non-blocking. No thresholds, holdouts, licences, or empirical claims were changed.
+- This post-merge reconciliation is documentation-only under [Issue #507](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/507). No repository settings, rulesets, or protections were changed.
+
 **Implementation baseline:** protected `main` at `46b1ba36f3150cd3a2c08a37868a5b85e9c49fd7` (PR #495 merge commit). PR #490 upgraded the Gateway consumer pin to immutable source `607366b237f4cce3cc1905eeef4d584440a488ad` / version `0.1.0`, including GH-019 Environment lifecycle and GH-025 process-pause routing; PR #492 advanced the pin to immutable source `8aaf71fd9bdbef1464c23f9057afc19cbfd6e281` / version `0.1.1-rc.1`. Implementation baseline remains the PR #495 merge commit `46b1ba36f3150cd3a2c08a37868a5b85e9c49fd7`. The source snapshot reconciled by PR #497 was protected `main` at `d9b800203a4f8799e5bbfaf0a43231693882594c` (PR #496, documentation-only), whose exact-head CI [#50228632997](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50228632997) and Release Candidate [#50228633078](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50228633078) both succeeded. PR #497 delivered the reconciliation at merge commit `6dbbc41b73753f0902a59cd509277c12e85b6623`; its post-merge CI and Release Candidate evidence is recorded in the latest reconciliation section below. The complete branch inventory after PR #497 contained only protected `main` (page 1: one ref; page 2: zero refs, no continuation), and the open-PR inventory was zero. No non-default branch remains to transfer, merge, or delete.
 
 ## Latest execution checkpoint — 2026-12-18 (post PR #501 and live branch read-back)
