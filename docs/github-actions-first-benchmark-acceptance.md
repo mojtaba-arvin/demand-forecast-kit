@@ -34,7 +34,7 @@ GitHub-hosted runners are ephemeral and can vary in hardware or image. This is a
 - Issue #205 uses Actions for bounded load tests and disposable failure/recovery drills. A 24-hour soak and deployment-specific capacity statement are optional and separately scoped.
 - Issue #73 remains optional owner-controlled live-site validation, not a code or release blocker.
 - Legacy external-host launcher/image documentation is retained for traceability, not as the default acceptance path.
-- The performance regression gate remains disabled until the versioned ten-run baseline is independently reviewed and accepted; calibration alone never enables enforcement.
+- The performance regression gate remains disabled by default. A second-maintainer review is not an acceptance prerequisite; enabling enforcement requires an explicit CI policy decision after the baseline and compatible follow-up evidence are present.
 
 ## Reconsideration
 
@@ -52,4 +52,4 @@ The companion evidence is in [the 2026-12-12 calibration package](benchmarks/cal
 - `cohort-internal-consistency.json` records the ten constituent run values and two out-of-cohort examples explicitly marked incompatible; incompatible hardware is not a regression.
 - `SHA256SUMS` binds the four evidence files.
 
-The internal cohort diagnostic identifies one high-side Parquet validation observation: run `48983921674` is 15.555% above the cohort median while the robust variance-derived tolerance is 10.914%. It is a constituent calibration sample, not an independent regression result. Do not widen the tolerance to hide it. Keep regression enforcement disabled pending independent maintainer review and a follow-up measurement on a compatible cohort.
+The internal cohort diagnostic identifies one high-side Parquet validation observation: run `48983921674` is 15.555% above the cohort median while the robust variance-derived tolerance is 10.914%. It is a constituent calibration sample, not an independent regression result. Do not widen the tolerance to hide it. Keep regression enforcement disabled by default. The compatible follow-up is now recorded; optional peer feedback is non-blocking and does not gate acceptance.

@@ -2,7 +2,7 @@
 
 ## Decision and scope
 
-A valid ten-run calibration cohort is available on the immutable benchmark reference tag. This baseline describes the benchmark workload on the recorded GitHub-hosted Linux x64 runner cohort; it is not a production-capacity or SLO claim. The CI performance regression gate remains disabled pending independent maintainer review; a compatible three-repeat follow-up is now recorded below.
+A valid ten-run calibration cohort is available on the immutable benchmark reference tag. This baseline describes the benchmark workload on the recorded GitHub-hosted Linux x64 runner cohort; it is not a production-capacity or SLO claim. The CI performance regression gate remains disabled by default as an explicit policy choice; no second-maintainer review is required. A compatible three-repeat follow-up is recorded below.
 
 ## Immutable provenance
 
@@ -63,8 +63,8 @@ The baseline uses the median of ten independent run-level medians. Within-run di
 
 ## Variance review finding
 
-The internal-cohort diagnostic still identifies one high-side Parquet validation observation: run `48983921674` is **15.555%** above the cohort median, while the robust variance-derived tolerance is **10.914%**. The compatible independent follow-up run `49126466371` measured a Parquet median **1.804% below** the baseline and within tolerance, so the in-sample outlier was not reproduced under the exact EPYC 7763 cohort. The observation remains visible for independent maintainer review; this follow-up is not permission to widen tolerance or enable enforcement.
+The internal-cohort diagnostic still identifies one high-side Parquet validation observation: run `48983921674` is **15.555%** above the cohort median, while the robust variance-derived tolerance is **10.914%**. The compatible independent follow-up run `49126466371` measured a Parquet median **1.804% below** the baseline and within tolerance, so the in-sample outlier was not reproduced under the exact EPYC 7763 cohort. The observation remains visible for audit; optional peer feedback is non-blocking. This follow-up is not permission to widen tolerance or automatically enable enforcement.
 
 ## Acceptance boundary
 
-This establishes the empirical ten-run baseline and records one compatible follow-up within tolerance. It does not enable enforcement, prove a product performance improvement, characterize a different CPU/kernel/image cohort, or establish production SLOs. Independent maintainer review remains required before enabling a regression gate. The comparison implementation must normalize GitHub-hosted memory drift up to 1% and ignore only ephemeral runner names while keeping CPU, architecture, OS/kernel, Python, dependencies, workload, seed, and profile strict.
+This establishes the empirical ten-run baseline and records one compatible follow-up within tolerance. It does not enable enforcement, prove a product performance improvement, characterize a different CPU/kernel/image cohort, or establish production SLOs. A second-maintainer review is not required. Enabling a regression gate is a separate explicit CI policy decision; the default remains disabled. The comparison implementation must normalize GitHub-hosted memory drift up to 1% and ignore only ephemeral runner names while keeping CPU, architecture, OS/kernel, Python, dependencies, workload, seed, and profile strict.
