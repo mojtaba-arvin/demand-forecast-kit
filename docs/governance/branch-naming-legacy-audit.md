@@ -43,3 +43,14 @@ The inventory covers the complete branch-ref collection and complete PR collecti
 - GitHub automatically deleted replacement branch `docs/issue-500-reconcile-evidence-gates`. Complete live branch inventory is protected `main` at `84289ea7b51d4456c44321a4ae8d1efe51adf88d` and the sole remaining non-default ref `docs/evidence-gates-2026-12-18` at `507f9bb1aa63c44bfa44a7da75605e8b81c461a3`; open-PR inventory is zero.
 - The legacy source branch's only changed path is `docs/roadmap.md`. Its Git blob `f2fb3364022471ca14d3f273c961209973224aae` was verified identical to the merged PR #501 head; the source commit remains in PR #501 history and the content is on protected `main`.
 - Gateway GH-022 request [#8326](https://github.com/mojtaba-arvin/github-agent-gateway/issues/8326) returned `GATEWAY_INSTALLATION_NOT_VERIFIED` at `app_installation`. No GH-005 mutation was attempted. Owner-side verification/installation of Gateway App ID `6081322` on this repository, with the exact GH-005 minimum permissions, is required before a new GH-022 qualification and guarded deletion. No archive or discard is authorized or claimed.
+
+
+## Latest live inventory read-back — 2026-12-18 (after PR #504)
+
+- Default branch `main` is at `7f7557bd650fd176169246df4250610bbdfa1887`, the merge commit of PR #504.
+- Complete paginated branch search returned only `main`: page 1 contained the default branch and its continuation page returned zero refs with no further cursor. No non-default branch is currently present to transfer, merge, or delete.
+- The previously recorded redundant ref `docs/evidence-gates-2026-12-18` at `507f9bb1aa63c44bfa44a7da75605e8b81c461a3` is absent from the current inventory. This read-back does not establish who removed it or which mechanism was used; no deletion provenance is inferred.
+- Complete open-PR search returned zero pull requests.
+- Exact-current-head push CI run [#50263164435](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50263164435) completed successfully on `7f7557bd650fd176169246df4250610bbdfa1887`.
+- PR #504's repository-administration manifest records observed `branch_protection_state: NOT_CONFIGURED` and reconciliation `NOT_REQUESTED`. The active `protect main` ruleset is preserved; this audit makes no claim that required status checks or branch-protection settings are configured.
+- No branch was deleted or modified by this reconciliation. No repository setting, ruleset, evidence threshold, or acceptance boundary was changed.
