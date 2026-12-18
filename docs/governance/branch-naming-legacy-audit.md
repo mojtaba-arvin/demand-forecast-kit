@@ -28,4 +28,10 @@ This is a point-in-time inventory of all 9 branch refs returned by GitHub at aud
 
 ## Scope and limitations
 
-The inventory covers the complete branch-ref collection and complete PR collection returned by GitHub during this audit. Closed PR history is retained. The audit does not claim that every orphaned ref has been proven redundant or that external operational acceptance gates are satisfied.
+The inventory covers the complete branch-ref collection and complete PR collection returned by GitHub during the audit. Closed PR history is retained. The audit does not claim that every orphaned ref has been proven redundant or that external operational acceptance gates are satisfied.
+
+## Migration checkpoint — 2026-12-18
+
+- The nonconforming branch `docs/evidence-gates-2026-12-18` at source SHA `507f9bb1aa63c44bfa44a7da75605e8b81c461a3` was migrated without changing its tree to the canonical Issue-linked branch `docs/issue-500-reconcile-evidence-gates` under Issue #500 and replacement PR #501.
+- Superseded PR #499 was closed after the replacement branch and PR were verified. Its roadmap content remains unchanged in the replacement tree; the original source commit remains in the replacement branch history.
+- The superseded source ref remains pending guarded Gateway deletion after PR #501 merges. No deletion, archive, or discard is claimed at this checkpoint.
