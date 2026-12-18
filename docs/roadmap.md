@@ -2,13 +2,13 @@
 
 **Status date:** 2026-12-18  
 
-## Latest live reconciliation — after PR #506 (2026-12-18)
+## Latest live reconciliation — after PR #508 (2026-12-18)
 
 - PR #506, tracked by [Issue #505](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/505), merged through the protected PR path at `b856b8a9ca09382c2cf403df9da56e3c345fb26b`. The protected default branch `main` points to this exact merge commit.
 - Post-merge CI [#50271052565](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50271052565) and Release Candidate [#50271052516](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50271052516) both completed successfully on the exact current `main` SHA.
 - Complete paginated branch inventory contains only `main`; the continuation page is empty. The open-PR inventory is zero. PR #506's temporary branch `docs/issue-505-reconcile-branch-inventory` is absent after merge. No non-default branch remains to transfer, merge, or delete.
 - The preceding PR #504 snapshot below is historical; its `7f7557bd650fd176169246df4250610bbdfa1887` SHA was the pre-PR-506 base, not current `main`.
-- Evidence gates remain unchanged: #31 awaits independent maintainer review; #75 remains NO-GO for independent retail outcome acceptance; #120 remains NO-GO for full-chain observed PO/physical-receipt evidence; #73 remains optional and non-blocking. No thresholds, holdouts, licences, or empirical claims were changed.
+- Current disposition: #31 performance calibration and compatible follow-up are complete; no second-maintainer review is required and #31 is being closed. The CI regression gate remains disabled by default as an explicit policy choice, not because approval is missing. #75 remains NO-GO for independent retail outcome acceptance; #120 remains NO-GO for full-chain observed PO/physical-receipt evidence; #73 remains optional and non-blocking. No thresholds, holdouts, licences, or empirical claims were changed.
 - This post-merge reconciliation is documentation-only under [Issue #507](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/507). No repository settings, rulesets, or protections were changed.
 
 **Implementation baseline:** protected `main` at `46b1ba36f3150cd3a2c08a37868a5b85e9c49fd7` (PR #495 merge commit). PR #490 upgraded the Gateway consumer pin to immutable source `607366b237f4cce3cc1905eeef4d584440a488ad` / version `0.1.0`, including GH-019 Environment lifecycle and GH-025 process-pause routing; PR #492 advanced the pin to immutable source `8aaf71fd9bdbef1464c23f9057afc19cbfd6e281` / version `0.1.1-rc.1`. Implementation baseline remains the PR #495 merge commit `46b1ba36f3150cd3a2c08a37868a5b85e9c49fd7`. The source snapshot reconciled by PR #497 was protected `main` at `d9b800203a4f8799e5bbfaf0a43231693882594c` (PR #496, documentation-only), whose exact-head CI [#50228632997](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50228632997) and Release Candidate [#50228633078](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50228633078) both succeeded. PR #497 delivered the reconciliation at merge commit `6dbbc41b73753f0902a59cd509277c12e85b6623`; its post-merge CI and Release Candidate evidence is recorded in the latest reconciliation section below. The complete branch inventory after PR #497 contained only protected `main` (page 1: one ref; page 2: zero refs, no continuation), and the open-PR inventory was zero. No non-default branch remains to transfer, merge, or delete.
@@ -23,6 +23,16 @@
 - **#120 — PO and physical receipt full chain: NO-GO.** No observed retail PO-to-physical-receipt source qualifies. The surfaced Charles River schema is synthetic and its indexed Zenodo publication date is future relative to this checkpoint; it is excluded from empirical acceptance and recorded only as a possible synthetic fixture. No data was downloaded.
 - **#73 — ERPNext live validation: OPTIONAL / NON-BLOCKING.** Existing synthetic-only integration acceptance remains sufficient for repository code. Live validation still requires explicit owner confirmation and protected credentials; no live site or production/customer data was accessed.
 - No acceptance threshold, holdout, source licence, empirical outcome, or production claim was changed. No direct write to protected `main`, force-push, history rewrite, required-check bypass, or protection weakening occurred.
+
+
+
+## Policy correction — no second-maintainer approval dependency (2026-12-18)
+
+- The ten-run performance baseline, immutable provenance/checksum package, and exact-environment three-repeat Parquet follow-up are complete. The follow-up median was 1.8040% below the baseline and within the existing 10.9139% tolerance; the original in-sample observation remains visible and the tolerance is unchanged.
+- A second maintainer's review is not required for repository acceptance, issue closure, merge, or release. Automated tests, reproducible artifacts, exact source/environment identity, and CI evidence are the verification path. Optional peer feedback may be useful but is never a blocking dependency.
+- Issue #31 is closed as completed for calibration and follow-up. The CI performance regression gate remains disabled by default; enabling it is an explicit future policy choice and is not blocked on a human reviewer. No performance threshold was widened and no production SLO claim is made.
+- This correction supersedes older roadmap checkpoints that listed independent maintainer review as pending. Those entries are retained only as historical records of the former policy.
+- #73 remains optional owner-controlled live ERPNext validation and is not required for repository code/release completion. #75 and #120 remain separate empirical evidence gates; their word "independent" refers to dataset/source provenance and observed outcomes, not a second maintainer.
 
 ## Historical live reconciliation — 2026-12-18 (post PR #497, pre PR #501)
 
