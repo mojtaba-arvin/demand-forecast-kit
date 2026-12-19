@@ -522,3 +522,11 @@ At this historical checkpoint the randomized complete-randomization ITT estimato
 - #31 and #205 remain completed for repository-owned work. #73 remains optional and owner-controlled. #75 remains OPEN / NO-GO for independent retail outcome acceptance; #120 remains OPEN / NO-GO for the observed PO/physical-receipt/realized-lead-time chain. No rights, observed outcomes, chronology, calibration thresholds, or production claims were inferred or weakened.
 - No direct write to protected `main`, force-push, history rewrite, required-check bypass, protection weakening, or raw-data publication occurred.
 
+
+ 
+## Cin7 single-account sourcing refinement — 2026-12-19
+
+- A new SourceX route was screened: [Cin7 inventory and order datasets](https://sourcex.si/datasets/cin7). Unlike the separate POS + inventory-ledger + PO route, this describes one seller's Cin7 account with sales stages, purchases/stock received, products, stock documents, transfers, stocktakes, assemblies and location-level availability. It is now candidate #26 in the candidate register and is linked to child #523.
+- This improves the *potential join architecture*, not evidence status. SourceX explicitly says availability is a current snapshot; historical on-hand must be reconstructed from complete stock documents and reconciled to the extract snapshot. Core and Omni are separate schemas; sale/purchase stage records do not preserve full edit history; older periods may be opening balances only.
+- Full-chain acceptance still requires original PO creation/authorization timestamps, stable SKU/location/supplier/PO-line keys, complete stock movement history, and independently evidenced physical arrival plus received quantities. ERP stock-received/posting dates and illustrative batch-origin dates are not by themselves proof of physical arrival.
+- No dataset, partner, sample, dataset-specific licence, eligible chronology or quote is verified. No contact or purchase was made. #120 remains OPEN / NO-GO and #75 remains NO-GO; no thresholds or evidence rules changed.
