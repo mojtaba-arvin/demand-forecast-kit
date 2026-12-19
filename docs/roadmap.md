@@ -492,3 +492,14 @@ At this historical checkpoint the randomized complete-randomization ITT estimato
 - **Next execution boundary:** continue repository-owned engineering only when a concrete code/test gap is identified. For #75/#120, screen only genuinely new public candidates against the unchanged acceptance contract; do not infer permissions or outcomes. For #73, wait for the owner-controlled prerequisites without blocking unrelated work.
 - No direct write to protected `main`, force-push, history rewrite, required-check bypass, protection weakening, raw-data publication, or external acceptance claim occurred.
 
+
+
+## Terminal live read-back — 2026-12-19 (post PR #517 and GH-005)
+
+- PR #517 merged through the protected squash-merge path at `e3f8fbe3e6ccbcb536a2d06c6c8a265c540e37fe`. Its exact-head CI [#50439957600](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50439957600) and reproducible benchmark-image build [#50439957598](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50439957598) both succeeded on head `d216f984aca741d4fefdf186e6391888e2e26784`. Post-merge CI [#50440128381](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50440128381) and Release Candidate [#50440128450](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50440128450) both succeeded on the exact merge SHA.
+- GitHub automatically removed the consumed PR branch `docs/issue-515-live-roadmap-reconciliation`; direct ref lookup returned 404.
+- The duplicate terminal ref `docs/issue-undefined-live-roadmap-reconciliation` at expected SHA `d216f984aca741d4fefdf186e6391888e2e26784` was retired through Gateway GH-005 request [#9235](https://github.com/mojtaba-arvin/github-agent-gateway/issues/9235). The terminal result reported `status=ok`, `expected_sha_guard=true`, `changed_paths_preserved=true`, and `preserved_on_default_branch=true`; independent post-delete read-back returned HTTP 404. The Gateway records the expected-SHA check as a non-atomic precondition, not an atomic compare-and-delete.
+- Final target read-back: protected `main` is the sole branch at `e3f8fbe3e6ccbcb536a2d06c6c8a265c540e37fe`; the complete one-page branch inventory contains no other refs, and the independent open-PR inventory is empty. No branch remains to transfer, merge, archive, or delete.
+- #31 and #205 remain completed for repository-owned work. #73 remains optional and owner-controlled. #75 remains OPEN / NO-GO for independent retail outcome acceptance; #120 remains OPEN / NO-GO for the observed PO/physical-receipt/realized-lead-time chain. No rights, observed outcomes, chronology, calibration thresholds, or production claims were inferred or weakened.
+- No direct write to protected `main`, force-push, history rewrite, required-check bypass, protection weakening, or raw-data publication occurred.
+
