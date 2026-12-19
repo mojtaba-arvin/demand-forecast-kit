@@ -260,6 +260,23 @@ The [ATTRIBUTION.md](https://huggingface.co/datasets/LemeBase/hackathon-retail-s
 Tracked in [Issue #527](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/527). No raw file was downloaded; only the dataset card, attribution/license text, schema, three example rows, and first/last history rows were inspected. No external party was contacted and no licence or acceptance was inferred. #75 remains NO-GO; #120 remains OPEN / NO-GO.
 
 
+### LemeBase A–D source crosswalk — 2026-12-19 (wrapper audit; not four new sources)
+
+The LemeBase card and `ATTRIBUTION.md` were read directly, and the Dataset Viewer structure was inspected. The collection is a repackaging layer, not a fifth/sixth independent source family. Its four attributed inputs are Mancino Market (explicitly synthetic), Mendeley V1, VN2, and Jimmy Smith's Zenodo 19784493. The README says the four sets represent different shop chains with no shared stores or articles; that statement is about the packaged sets and does not create independent source provenance beyond the original publishers.
+
+- **Set B:** explicitly synthetic grocery data (504,000 sales lines plus stock and stock-event tables); exclude from empirical #75/#120 evidence.
+- **Set C:** its 491,857-row, 25-column daily table matches the already registered Zenodo 19784493 candidate's published row/column counts and store/SKU/date footprint (851 series, 29 stores, 338 products, 842 dates). Treat it as the same candidate #2, not a new independent dataset. The exposed schema includes sales, on-hand, last-receipt date and audit flags, but no PO IDs, receipt quantities, supplier identity or physical-arrival event. A last-receipt date/recency field is not a realized supplier lead-time chain.
+- **Set D:** its 125,751-row sales table and 284,755-row stock table exactly match the already registered Mendeley V1 files' row counts. Treat it as candidate #1, not a new independent source. Its existing chronology, snapshot-semantics and missing PO/physical-receipt limitations remain unchanged.
+- **Set A:** 98,835 weekly rows and a 599-row article/store catalogue. The 599-series count resembles the existing VN2 candidate, but the inspected LemeBase README/ATTRIBUTION does not map individual set names to original source records, and the weekly row count does not match the previously recorded VN2 footprint without further reconciliation. Do not assert this mapping or count it as a new independent source until a row-level/hash or publisher manifest establishes the exact source/version and transformation.
+- **Test shop:** remains a separate, unattributed single-shop lead as documented under candidate #27; it is not one of the four attributed sets and has no verified source-specific rights chain.
+
+The Hugging Face Dataset Viewer reported 2,197,261 rows across the collection. Its structure endpoint exposed Set A weekly (98,835 rows), Set B synthetic tables, Set C daily (491,857 rows), Set D sales/stock (125,751 / 284,755 rows), and test-shop history (415,272 rows). The Viewer did not provide a stable filtered row-read path for Set A/Set C during this screen; no population-level per-series coverage or cohort minima are claimed. No full archive download, paid compute, external contact, or hidden-label access was performed.
+
+**Disposition:** this crosswalk prevents double-counting Set C and Set D as new independent evidence. Existing candidates #1–#3 retain their prior qualifications; Set B is synthetic; Set A's exact source mapping is unresolved; test-shop remains unqualified. #75 stays NO-GO and #120 stays OPEN / NO-GO.
+
+Sources: [LemeBase dataset card and table inventory](https://huggingface.co/datasets/LemeBase/hackathon-retail-sets), [ATTRIBUTION.md](https://huggingface.co/datasets/LemeBase/hackathon-retail-sets/blob/main/ATTRIBUTION.md), [Mendeley V1](https://data.mendeley.com/datasets/27x8mjm8k4/1), [Zenodo 19784493](https://zenodo.org/records/19784493), [VN2](https://zenodo.org/records/23265416).
+
+
 ### FreshRetailNet-LT variant screen — 2026-12-19 (related to existing #136; not a new independent source)
 
 The newer [Dingdong-Inc/FreshRetailNet-LT](https://huggingface.co/datasets/Dingdong-Inc/FreshRetailNet-LT) Hugging Face release declares CC BY 4.0 and describes more than 20K store-product series across 1,057 stores and 576 perishable SKUs. The Dataset Viewer exposes 7,869,549 train rows and 70,000 eval rows with hourly sales, hourly stock-status arrays and daily stockout-hour counts. The card's technical-report link is still a placeholder; its citation lists anonymous authors and a placeholder arXiv identifier. The schema contains no numeric on-hand snapshots, PO identities, physical receipt quantities/timestamps, suppliers or realized lead times.
