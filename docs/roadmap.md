@@ -12,10 +12,6 @@
 - The repository remains **early development, not production-ready**. No model defaults, calibration thresholds, holdouts, cohort minima, empirical acceptance criteria, release policy, or branch protections changed. GitHub-hosted Actions remains the accepted code-level benchmark environment; owner-controlled live integrations and independent dataset evidence are separate real-world acceptance lanes.
 - [Issue #521](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/521) tracks this roadmap reconciliation and its protected-PR verification.
 
-## Historical checkpoint — immediately after PR #513 (2026-12-18)
-
-
-
 ## Verified checkpoint — immediately after PR #513 (2026-12-18)
 
 - PR #513 merged through the protected squash-merge path at `fb9016590fb372db614a22fa881f42f437283427`. Its exact-head PR gate [#50279452945](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50279452945) and isolated benchmark-image build [#50279452843](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50279452843) succeeded.
