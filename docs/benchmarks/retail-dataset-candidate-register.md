@@ -4,7 +4,7 @@
 # Retail dataset candidate register
 
 **Related:** #173, #120, #75  
-**Assessed:** 2026-12-14
+**Assessed:** 2026-12-19
 
 ## Qualification rule
 
@@ -40,6 +40,10 @@ A full-chain benchmark must have rights-cleared original data, stable SKU-locati
 
 
 | 22 | Ishfaq & Raja, [Effectiveness of frequent inventory audits in retail stores](https://www.diamond-congress.hu/archiv/euroma2018/wp-content/uploads/proceeding/200_103_3.pdf), EUROMA 2018 proceedings | The public paper describes an empirical extract from one large U.S. retail store: an apparel category with more than 10,000 SKUs; 248,000 weekly records (199,807 after filtering, covering 7,260 SKUs); weekly sales, price, store inventory and replenishment receipt quantities/dates from the retailer's distribution centre; and monthly RFID physical counts compared with system inventory to quantify inventory-record inaccuracy. | **Inaccessible inventory-accuracy / store-replenishment research lead; not a qualified dataset.** The paper is a proceedings PDF, not a row-level data deposit. No source-specific data licence, downloadable file manifest, exact observation dates, or raw schema was verified. The disclosed receipts are store replenishments from a DC, not supplier PO creation or supplier physical-receipt events; supplier identity and realized supplier lead times are not established. Monthly RFID discrepancies measure inventory-record accuracy, not a validated stockout/lost-demand label. One store and unknown per-series chronology cannot satisfy #75's frozen multi-series/holdout protocol. Retain as literature evidence only; not eligible for #120 full-chain or #75 independent outcome acceptance. No raw data downloaded. |
+
+| 23 | [Mizan Home Products: Forecast, Stock and the Empty Shelf — findi360 DD-SCP-001](https://www.findi360.com/data-dare/datasets/DD-SCP-001/mizan-home-products-forecast-stock-and-the-empty-shelf) | Publisher page describes 120 cleaning/hygiene products, 143 weekly periods (Jan 2024–Sep 2026), customer orders, shipments, receipts, stock left, replenishment orders and promised/received dates; 16,813 rows across five tables. | **High schema-fit lead; unqualified.** This is presented as a practice dataset; the public page does not identify an underlying retailer/data owner, explain whether the rows are real or synthetic, publish the raw data dictionary, provide a dataset-specific licence or establish stable join keys and actual physical-receipt semantics. Download requires a findi360 account. Per-series chronology and supplier/PO receipt linkage cannot be independently checked from the public page. Do not treat the exercise's “real lead time” question as proof of real operational events. |
+| 24 | [Mizan Group: From Requisition to Payment, and the Fuel Cards — findi360 DD-PRC-003](https://www.findi360.com/data-dare/datasets/DD-PRC-003/mizan-group-from-requisition-to-payment-and-the-fuel-cards-procurement-spend) | Publisher page describes about 3.75 years, ~561,140 rows across 12 tables, ~500,000 PO lines, supplier invoices, timed goods receipts and about 150 suppliers. | **Procurement-only practice lead; unqualified.** The page does not publish an underlying real source owner, real-vs-synthetic generation method or dataset-specific licence; download requires an account. No retail POS sales or item-location on-hand history is evidenced. Do not join this to DD-SCP-001 merely because both use the Mizan name; shared source entity, item/supplier/PO keys and data lineage are not established. |
+| 25 | [B2B-Parts-Rec](https://zenodo.org/records/19492687), DOI 10.5281/zenodo.19492687 | Zenodo describes real anonymized industrial B2B procurement from 238 food/beverage manufacturing companies: 24,532 orders, 285,941 order lines and six years; CC BY 4.0. The published schema includes order/customer/item IDs, request date and price. | **Real procurement transaction supplement; not retail/full-chain.** It does not publish PO-to-physical-receipt events, receipt quantities/timestamps, supplier identity, item-location on-hand snapshots or POS sales. REQUEST_DATE is time-shifted by a fixed offset, so original calendar chronology is not directly available. Useful only for B2B purchasing/recommendation research; not eligible for #120. |
 
 ## Ranked recommendation
 
@@ -189,3 +193,35 @@ A follow-up Dataset Viewer audit was run against the same immutable Hugging Face
 - The schema still has no PO identity or creation event, receipt identity or quantity, supplier identity, or explicit realized lead-time field.
 
 **Decision:** retain these as derived-source diagnostics for the existing Zenodo candidate only. Do not count the derivative as independent replication, infer physical receipts or supplier lead times from recency fields, or infer per-series daily chronology from the collection-wide date range. No raw files were downloaded or committed. The #120 full-chain NO-GO and #75 frozen evaluation NO-GO remain unchanged.
+
+
+## Additional public-source and commercial-route screen — 2026-12-19
+
+### SourceX: commercially licensed, single-holder acquisition route (not yet a dataset)
+
+SourceX publicly lists three relevant source families:
+
+- [Retail POS transactions](https://sourcex.si/datasets/retail-point-of-sale-transactions): receipt-level sales lines, quantities, prices, store and timestamp, returns and voids.
+- [Inventory ledger histories](https://sourcex.si/datasets/inventory-ledger-histories): item-location stock movements, balance snapshots, source-document links, replenishment orders and receipt movements.
+- [Purchase-order histories](https://sourcex.si/datasets/purchase-order-histories): requisition/PO headers and lines, revisions, supplier acknowledgments, receipt postings and quantities.
+
+This is the strongest newly discovered commercial acquisition route, but **not a qualified dataset**. SourceX states that records are sourced to specification from partner businesses, rights are reviewed per holder, supply is not guaranteed, and files are not delivered before a signed licence. Public catalog examples are illustrative, not an available sample or evidence that one retail operator has all three systems and joinable records. See child [#523](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/523).
+
+The required request is a single retail operator/holder whose POS, inventory ledger and PO/receipt records share stable item/SKU, store/location, supplier and PO/line tokens. Require original physical-arrival/dock evidence and quantities; an ERP goods-receipt posting date alone is insufficient. Realized lead time must be derived from original PO creation to independently evidenced physical arrival. Verify at least 614 days per eligible series for the frozen 180-day training + 14-day purge + 30 non-overlapping 14-day holdout structure, plus any separate calibration allocation and cohort minima.
+
+Commercial diligence is not complete: no sample, partner identity, price quote, source-specific licence, DPA or dataset manifest is public. The SourceX request form exposes budget bands starting at USD 250,000; no budget approval exists, so no request, commitment, signature or purchase was made. SourceX's trust page states SOC 2 Type II, ISO/IEC 27001 and ISO/IEC 27701 are in progress and reports/certifications have not yet been issued. Require current security, privacy, subprocessor, processing-location and deletion documentation before any data transfer.
+
+### Sources screened and not accepted
+
+- [Analytics Engineering Inventory & Supply Chain Dataset](https://www.analyticsengineering.com/datasets/inventory-supply-chain): CC BY 4.0 and unusually complete schema (opening balances, inventory movements, PO lines, suppliers and receipt dates), but its publisher explicitly identifies it as synthetic educational data for a fictional business. Rejected for empirical acceptance.
+- [Govind-Soni1 retail-inventory-supply-chain-analysis](https://github.com/Govind-Soni1/retail-inventory-supply-chain-analysis): README explicitly says synthetic data and a synthetic data generator; the public repository has no declared licence. Rejected.
+- [Lokad 1-echelon 2017](https://docs.lokad.com/gallery/dataset-one-echelon-2017/): includes orders, supplier POs, delivery dates and supplier master, but Lokad explicitly says it represents a small fictitious retailer. Rejected.
+- [Mindweave US Purchasing & Procurement](https://huggingface.co/datasets/mindweave/purchasing-procurement-us) and [UK Purchasing & Procurement](https://huggingface.co/datasets/mindweave/purchasing-procurement-uk): explicitly simulated procurement datasets. Rejected.
+- [DatabaseSample procurement and PO/lead-time datasets](https://databasesample.com/datasets/procurement-purchase-orders-and-receipts-dataset): publisher descriptions state invented/synthetic suppliers and data; derived lead times or absent receipt dates do not establish observed physical delivery. Rejected.
+- [UiPath purchase-order schema](https://docs.uipath.com/industry-department-solutions/automation-cloud/latest/supply-chain-retail-user-guide/purchase-orders-dataset) and [Netstock completed-PO interface specification](https://help.netstock.com/en/articles/12496295-data-interface-requirements-completed-purchase-orders): useful field-contract references (PO, supplier, SKU/location, order date, received quantity/date), but schema documentation, not datasets or empirical observations.
+
+### Commands repository cross-check
+
+The shared [AIIF-008 dataset-sourcing research](https://github.com/mojtaba-arvin/commands/blob/96f8435682d2ee3cc06228672d4176ec91da39b7/rfs/aiif/008-demand-intelligence-forecasting/dataset-sourcing-research.md) identifies owner-authorized ERP/POS/WMS/MES exports as the primary route and classifies M5, Favorita and Rossmann as forecasting benchmarks only. Its Dena/Sasan route is a separate first-party pilot lead: no sample, schema, data-owner authorization or access evidence is recorded, so it cannot be treated as already available to this repository.
+
+**Decision:** no new candidate passes #120. Keep #120 open and #75 NO-GO. SourceX is now a concrete, scoped commercial route with an explicit external qualification issue, but it requires a single-holder data match, legal/security diligence, a quote and owner budget approval before it can progress to sample acquisition. No raw data was downloaded or committed, no external party was contacted, and no dataset was accepted.
