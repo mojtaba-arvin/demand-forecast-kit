@@ -530,3 +530,20 @@ At this historical checkpoint the randomized complete-randomization ITT estimato
 - This improves the *potential join architecture*, not evidence status. SourceX explicitly says availability is a current snapshot; historical on-hand must be reconstructed from complete stock documents and reconciled to the extract snapshot. Core and Omni are separate schemas; sale/purchase stage records do not preserve full edit history; older periods may be opening balances only.
 - Full-chain acceptance still requires original PO creation/authorization timestamps, stable SKU/location/supplier/PO-line keys, complete stock movement history, and independently evidenced physical arrival plus received quantities. ERP stock-received/posting dates and illustrative batch-origin dates are not by themselves proof of physical arrival.
 - No dataset, partner, sample, dataset-specific licence, eligible chronology or quote is verified. No contact or purchase was made. #120 remains OPEN / NO-GO and #75 remains NO-GO; no thresholds or evidence rules changed.
+
+
+## LemeBase real-shop weekly history screen — 2026-12-19
+
+- New candidate #27 is tracked in [Issue #527](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/527) and the retail dataset candidate register: the `test-shop/history.parquet` subset in [LemeBase/hackathon-retail-sets](https://huggingface.co/datasets/LemeBase/hackathon-retail-sets).
+- The dataset card describes 415,272 weekly rows from one real shop. Its first/last inspected records span 2020-07-27 to 2023-04-17 (143 weekly periods); the publisher says every article has every week, corresponding to 2,904 article series if complete. IDs are randomized, dates shifted, and a 13-week future scoring horizon is hidden.
+- The source itself reports that on-hand is carried forward from a noisy stock ledger, may be negative, is missing before the first ledger entry, and reconciles with opening stock + receipts - issues on only about 56% of rows. There is no explicit stockout/lost-sales label.
+- The aggregate [ATTRIBUTION.md](https://huggingface.co/datasets/LemeBase/hackathon-retail-sets/blob/main/ATTRIBUTION.md) lists four source datasets but no source owner/original source/source-specific rights for the separately described real `test-shop`. The aggregate CC BY 4.0 label does not resolve that provenance gap. No raw file was downloaded or external party contacted.
+- **Disposition:** unqualified weekly sales/noisy-ledger lead only. Do not infer stockouts from noisy on-hand or use hidden scoring labels. No #75 independent outcome acceptance, no #120 PO/physical-receipt/supplier-lead-time evidence, and no gate/threshold changes.
+
+
+## FreshRetailNet-LT variant screen — 2026-12-19
+
+- A newer related release, [Dingdong-Inc/FreshRetailNet-LT](https://huggingface.co/datasets/Dingdong-Inc/FreshRetailNet-LT), was inspected through Hugging Face metadata and Dataset Viewer. It declares CC BY 4.0, reports 7,869,549 train and 70,000 eval rows, and exposes hourly sales/stockout-status features across >20K store-product series.
+- Per-series coverage is variable in sampled records: 75 days for store 0/product 54, 302 days for store 24/product 231, and 695 days for store 0/product 394. One 695-day series is not proof of cohort eligibility; 614 days is only the floor before separate calibration allocation. Full per-series distribution/minima remain unquantified.
+- The technical-report link remains a placeholder and authors are anonymous in the card; source independence from the existing FreshRetailNet-50K #136 is not established. Treat it as a related variant, not an independent source. It has no numeric on-hand, PO, physical receipt or supplier-lead-time fields.
+- Qualification is tracked by [Issue #529](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/529). No raw data was downloaded and no paid HF compute job was launched. #75 remains NO-GO; #120 remains OPEN / NO-GO.
