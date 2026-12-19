@@ -1,6 +1,16 @@
 # Project roadmap and evidence-gated execution plan
 
-**Status date:** 2026-12-18  
+**Status date:** 2026-12-19  
+
+## Verified live reconciliation — post PR #520 (2026-12-19)
+
+- PR [#520](https://github.com/mojtaba-arvin/demand-forecast-kit/pull/520), tracked by [Issue #120](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/120), merged through the protected PR path at `006b21d997013b583dd6903cf20e1921b2f097ff`. It adds candidate #22, the Ishfaq–Raja RFID inventory-audit literature lead, to the candidate register. The paper is not a row-level data deposit; its rights, file manifest, exact dates and raw schema are unverified. DC store-replenishment records and RFID inventory-record discrepancies do not establish supplier physical receipts, realized supplier lead times, or independent stock-out outcomes.
+- PR #520 exact-head CI [#50451679485](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50451679485) and reproducible benchmark-image workflow [#50451679746](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50451679746) both succeeded on head `0f79a9e9f8257a2f6264a429d2dafc9f7bf4b523`. Post-merge CI [#50451814940](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50451814940) and Release Candidate [#50451814950](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50451814950) both completed successfully on the exact protected `main` SHA above.
+- Complete live branch inventory: only protected `main`; the continuation page is empty. Complete open-PR inventory: zero. There are no non-default branches to replay, merge, archive, or delete. PR #520's task branch is no longer present after merge.
+- The current open evidence/operations lanes remain distinct: [#120](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/120) is open only for genuinely new rights-cleared row-level evidence proving the full observed sales/on-hand/PO/physical-receipt/supplier-realized-lead-time chain; [#75](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/75) remains NO-GO for independent retail outcome acceptance and global calibration correction stays disabled; [#73](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/73) remains optional owner-controlled live ERPNext validation and non-blocking for repository code/release completion.
+- Fashion Retail / Harvard Dataverse candidate #21 remains unqualified pending owner-configured metadata access and subsequent file-rights/schema/per-series inspection. Candidate #22 is literature-only. No raw dataset was downloaded, no data licence or access right was inferred, and no new empirical acceptance was claimed.
+- The repository remains **early development, not production-ready**. No model defaults, calibration thresholds, holdouts, cohort minima, empirical acceptance criteria, release policy, or branch protections changed. GitHub-hosted Actions remains the accepted code-level benchmark environment; owner-controlled live integrations and independent dataset evidence are separate real-world acceptance lanes.
+- [Issue #521](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/521) tracks this roadmap reconciliation and its protected-PR verification.
 
 ## Verified checkpoint — immediately after PR #513 (2026-12-18)
 
