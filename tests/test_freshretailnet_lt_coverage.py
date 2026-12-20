@@ -58,6 +58,9 @@ def test_freshretailnet_lt_reports_frozen_cohorts_and_614_day_floor() -> None:
     report, coverage = summarize_coverage(train, evaluation)
 
     assert report["source"]["dataset_id"] == "Dingdong-Inc/FreshRetailNet-LT"
+    assert "timezone semantics are not documented" in report["source"]["date_semantics"]
+    assert report["source_missingness"]["imputation_performed"] is False
+    assert set(report["source_missingness"]["train_column_null_counts"].values()) == {0}
     assert report["train"]["series_count"] == 4
     assert report["evaluation"]["labels_excluded_from_cohort_and_eligibility"] is True
     assert report["split_integrity"]["strict_global_chronology"] is True
