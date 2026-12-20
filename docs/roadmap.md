@@ -1,3 +1,10 @@
+## Verified evidence-source screen — synthetic procurement family excluded (2026-12-20)
+
+- Screened the Australian, US and UK Mindweave Purchasing & Procurement Dataset cards on Hugging Face. The publisher explicitly describes all three as simulated retail businesses / synthetic data; each card declares CC BY-NC 4.0 and offers a free sample with a paid full version.
+- The cards list purchase-order lines, goods receipts and supplier profiles, but do not establish independently observed retail on-hand snapshots or real physical supplier deliveries. These are not empirical retail outcomes or realized supplier lead-time evidence.
+- The three regional cards are recorded as one same-publisher synthetic family in [the candidate register](benchmarks/retail-dataset-candidate-register.md). Excluded from #75 independent outcome replication and #120 full-chain empirical acceptance. No files or raw rows were downloaded or inspected; no thresholds or evidence gates changed.
+- #75 remains OPEN / NO-GO; #120 remains OPEN / NO-GO. Synthetic fixtures may be considered only for separate engineering tests, never as observed evidence or calibration acceptance.
+
 ## Verified live reconciliation — FreshRetailNet-LT scan complete (2026-12-20)
 
 - Manual workflow [#50639909525](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50639909525) completed successfully on protected `main` SHA `9b8c999112c00bc9c18f5b2f72c07cb56da76b83`. Gateway GH-022 attestation #10273 granted the required `actions: write`; GH-001 request #10302 dispatched the workflow. Operator-permission/dispatch Issue [#541](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/541) is now closed as completed.
