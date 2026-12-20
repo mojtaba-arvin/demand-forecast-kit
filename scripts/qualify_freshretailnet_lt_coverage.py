@@ -283,14 +283,32 @@ def _summarize_normalized(
             "full_issue_75_eligibility_claimed": False,
         },
         "interpretation_limits": [
-            "The 614-day floor is a preliminary lower bound before any separate calibration allocation.",
+            (
+                "The 614-day floor is a preliminary lower bound before any separate "
+                "calibration allocation."
+            ),
             "A series meeting this floor is not thereby accepted for Issue #75.",
-            "FreshRetailNet-LT and FreshRetailNet-50K share the same publisher; independence is unproven.",
-            "The evaluation split contains exposed labels and is excluded from all cohort and eligibility calculations.",
-            "Sales are globally normalized and are not physical units; the exact coefficient is undocumented.",
+            (
+                "FreshRetailNet-LT and FreshRetailNet-50K share the same publisher; "
+                "independence is unproven."
+            ),
+            (
+                "The evaluation split contains exposed labels and is excluded from all "
+                "cohort and eligibility calculations."
+            ),
+            (
+                "Sales are globally normalized and are not physical units; the exact "
+                "coefficient is undocumented."
+            ),
             "The date-only dt field has no documented timezone semantics; none are inferred.",
-            "Column null counts are reported; nested vector nulls are rejected by the adapter; no imputation is performed.",
-            "The source has no numeric on-hand snapshots, purchase orders, physical receipts, supplier identities, or realized supplier lead times.",
+            (
+                "Column null counts are reported; nested vector nulls are rejected by "
+                "the adapter; no imputation is performed."
+            ),
+            (
+                "The source has no numeric on-hand snapshots, purchase orders, physical "
+                "receipts, supplier identities, or realized supplier lead times."
+            ),
             "No global calibration correction or inventory/service outcome claim is authorized.",
         ],
     }
