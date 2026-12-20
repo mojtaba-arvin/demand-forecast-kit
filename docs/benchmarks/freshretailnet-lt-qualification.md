@@ -34,6 +34,7 @@ The workflow is manual-only because the 315 MB train file is intentionally not d
 - Freeze dense/intermittent/sparse membership from the global first 180 training days only: dense >=90 active days; intermittent 9–89; sparse 8 active days. Series below eight active days are reported separately.
 - Count series whose longest uninterrupted training run reaches the 614-day preliminary floor: 180 training days + 14 purge days + 30 non-overlapping 14-day windows.
 - Report train/eval date overlap and shared series. Evaluation labels are excluded from cohort assignment and eligibility.
+- Report per-column null counts; nested vector nulls are rejected by the adapter. No imputation is performed. The source's date-only `dt` field has no documented timezone semantics, so no timezone is inferred.
 - Export the per-series table separately from the aggregate JSON report.
 
 ## Interpretation boundaries
