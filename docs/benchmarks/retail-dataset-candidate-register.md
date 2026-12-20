@@ -315,3 +315,16 @@ Observed population coverage:
 Train contains 7,869,549 rows across 22,939 series from 2023-06-05 through 2025-07-13. Eval contains 70,000 rows across 10,000 series from 2025-07-14 through 2025-07-20. Global chronology is strict with zero overlapping dates; all 10,000 eval series also occur in train. Eval labels were excluded from cohort and eligibility calculations. Both splits have zero top-level column nulls; no imputation was performed. The source Parquet SHA-256 values are train `e744c537ed16a8254c50f8456de7c5614866d4d8b6787e3cc3b67be02ea2f1e3` and eval `370ca7f995d2a059744e1659eb681e60db694bec2f80a84252426afdd2b6d626`.
 
 These counts are a **coverage screen only**. The 614-day floor is before a separate calibration allocation; none of these series is thereby accepted for #75. LT remains a same-publisher related variant, not independent #75 replication, and it lacks numeric on-hand snapshots, PO identities, physical receipt quantities/timestamps, suppliers and realized lead times; it is not #120 full-chain evidence. The technical report remains unavailable, and exact date timezone semantics and global sales normalization coefficient are undocumented. No global calibration correction is authorized.
+
+
+### Mindweave procure-to-pay retail dataset family — public-card screen (2026-12-20)
+
+A focused Hugging Face card search found three regional repositories from the same publisher, Mindweave Technologies:
+
+- [Australian Purchasing & Procurement Dataset](https://huggingface.co/datasets/mindweave/purchasing-procurement-au): 5,078 sample rows across seven tables, including 1,029 purchase-order lines, 1,011 goods receipts and 10 suppliers.
+- [US Purchasing & Procurement Dataset](https://huggingface.co/datasets/mindweave/purchasing-procurement-us): 4,554 sample rows, including 927 purchase-order lines, 902 goods receipts and 10 suppliers.
+- [UK Purchasing & Procurement Dataset](https://huggingface.co/datasets/mindweave/purchasing-procurement-uk): 3,967 sample rows, including 807 purchase-order lines, 791 goods receipts and eight suppliers.
+
+All three dataset cards explicitly describe a **simulated** retail business and identify the publisher's outputs as synthetic data. Their Hub metadata declares CC BY-NC 4.0; the card describes the public files as free samples and directs users to a paid full dataset. This is not independently observed retailer data, and the non-commercial licence is not a basis for a commercial evidence claim. The sample cards describe purchase orders, goods receipts and supplier profiles, but do not establish observed physical retail on-hand snapshots, actual supplier deliveries, or independently observed realized lead times.
+
+**Disposition:** exclude this same-publisher synthetic family from #75 independent outcome replication and #120 full-chain empirical acceptance. It may be useful only as explicitly synthetic fixture material if a separate engineering test requires it; do not use it to tune or accept calibration, validate real inventory economics, or close either evidence gate. This was a card/metadata screen only: no files were downloaded, no raw rows were inspected, and no dataset was promoted into the benchmark suite.
