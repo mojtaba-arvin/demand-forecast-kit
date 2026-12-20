@@ -235,8 +235,13 @@ def _summarize_normalized(
             "license": "CC BY 4.0",
             "publisher": "Dingdong-Inc",
             "technical_report": None,
-            "date_semantics": "dt is date-only; timezone semantics are not documented and are not inferred",
-            "sales_units": "globally normalized; exact coefficient is undocumented, so no physical units are inferred",
+            "date_semantics": (
+                "dt is date-only; timezone semantics are not documented and are not inferred"
+            ),
+            "sales_units": (
+                "globally normalized; exact coefficient is undocumented, so no physical units "
+                "are inferred"
+            ),
         },
         "train": {
             "rows": train.height,
