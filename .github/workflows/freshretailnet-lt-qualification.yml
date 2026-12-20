@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Mojtaba Arvin
 # SPDX-License-Identifier: MIT
 name: FreshRetailNet-LT coverage qualification
+run-name: FreshRetailNet-LT coverage qualification / ${{ inputs.gateway_request_id || github.run_id }}
 
 on:
   workflow_dispatch:
