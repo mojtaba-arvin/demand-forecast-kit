@@ -1,4 +1,19 @@
-## Verified live reconciliation — post PR #535 (2026-12-20)
+## Verified live reconciliation — post PR #540 (2026-12-20)
+
+- Protected default branch `main` is at `b7128a47ad12269b77913bf3c50da8b45a8f6f13`, the merge commit of [PR #540](https://github.com/mojtaba-arvin/demand-forecast-kit/pull/540). [PR #539](https://github.com/mojtaba-arvin/demand-forecast-kit/pull/539) previously merged at `92402d6916cf021e8c6a230e6643c62751e5a8b2`.
+- PR #540 exact-head CI [#50593090702](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50593090702) and reproducible benchmark image [#50593090737](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50593090737) succeeded. Post-merge main CI [#50593354696](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50593354696) and Release Candidate [#50593354695](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50593354695) also completed successfully on the exact current main SHA. Release Candidate success is workflow validation only; it is not evidence of a published GitHub Release or tag.
+- Complete live branch inventory: only protected `main`; page 2 is empty. Complete open-PR inventory: zero; page 2 is empty. Repository setting `delete_branch_on_merge=true`; the merged PR #539 and #540 task branches were automatically removed.
+- The two obsolete temporary branches from the post-PR-535 reconciliation were retired through guarded Gateway GH-005 requests [#10122](https://github.com/mojtaba-arvin/github-agent-gateway/issues/10122) and [#10123](https://github.com/mojtaba-arvin/github-agent-gateway/issues/10123). Both returned `status=ok`, GitHub delete-ref HTTP 204, Gateway exact read-back 404, and independent Connector read-back 404. Their old `docs/roadmap.md` blobs were explicitly discarded under owner authorization, not byte-identically merged or archived; their roadmap information had been superseded on main. No non-default branch remains.
+- PRs #537 and #538 were closed as superseded by PR #539; PR #539 and #540 merged through the protected PR path. No default-branch rewrite, force push, or protection bypass occurred.
+- PR #540 adds the pinned FreshRetailNet-LT coverage scanner, synthetic tests, candidate-register update, method note and manual-only workflow. This is a reproducible screening method, **not** empirical population coverage. The manual data workflow has not run; no raw Parquet was downloaded and no paid compute was launched. Issue [#529](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/529) remains open pending the actual pinned scan and source-lineage resolution.
+- Gateway GH-022 attestation currently grants Actions:read but not Actions:write. The manual workflow therefore cannot be dispatched through GH-001 until the operator updates the App installation permission and requalifies it; this dependency is tracked in [#541](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/541).
+- Current open evidence/optional lanes remain [#75](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/75) (independent retail outcome acceptance, NO-GO; global calibration correction disabled), [#120](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/120) (full observed PO/physical-receipt/supplier-realized-lead-time evidence, OPEN / NO-GO), [#523](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/523) (SourceX single-holder commercial route, not acquired), [#529](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/529) (FreshRetailNet-LT coverage/lineage, not independent evidence), and [#73](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/73) (optional owner-controlled live ERPNext validation, non-blocking). Issue #541 tracks the App permission dependency.
+- The synthetic Inventory & Supply Chain Dataset was screened and excluded from #120 because its publisher explicitly identifies it as fictional educational data; no synthetic source is promoted to observed evidence.
+- No dataset, licence, external authorization, or empirical acceptance was newly established. No thresholds, chronology, holdouts, cohort minima, rights requirements, model defaults, or production-readiness claims changed.
+
+[Issue #542](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/542) tracks this current-state reconciliation.
+
+### Historical checkpoint — immediately after PR #535 (2026-12-20)
 
 - Protected default branch `main` is at `4c595b3c28119599c8fd6082bc8aab61eb367a8c`, the merge commit of [PR #535](https://github.com/mojtaba-arvin/demand-forecast-kit/pull/535). The PR's consumed source ref `docs/issue-534-post-pr-533-roadmap` was independently checked and returned 404.
 - Complete live branch inventory: page 1 contains only protected `main`; page 2 is empty. The previously tracked unprotected ref `docs/reconcile-lemebase-set-a-disposition` at `95e96fa85ee9d2483ca778d9ed760c6d4cf86c3d` was independently resolved by exact ref lookup and returned 404. No non-default branch remains to transfer, merge, archive, or delete.
@@ -25,7 +40,7 @@
 
 # Project roadmap and evidence-gated execution plan
 
-**Status date:** 2026-12-19  
+**Status date:** 2026-12-20  
 
 ## Verified live reconciliation — post PR #520 (2026-12-19)
 
