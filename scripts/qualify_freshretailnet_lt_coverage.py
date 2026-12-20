@@ -68,11 +68,13 @@ def _read_split(path: Path, split: str) -> tuple[pl.DataFrame, dict[str, Any]]:
             f"FreshRetailNet-LT {split} row count mismatch: "
             f"expected {expected['rows']}, received {source.height}"
         )
+    null_counts = source.null_count().row(0, named=True)
     normalized = prepare_freshretailnet_daily(source)
     return normalized, {
         "file": expected["name"],
         "bytes": path.stat().st_size,
         "rows": normalized.height,
+        "column_null_counts": null_counts,
     }
 
 
@@ -107,10 +109,19 @@ def summarize_coverage(
     eval_source: pl.DataFrame,
 ) -> tuple[dict[str, Any], pl.DataFrame]:
     """Validate raw splits and summarize coverage without using eval labels."""
-    return _summarize_normalized(
+    train_nulls = train_source.null_count().row(0, named=True)
+    eval_nulls = eval_source.null_count().row(0, named=True)
+    report, coverage = _summarize_normalized(
         prepare_freshretailnet_daily(train_source),
         prepare_freshretailnet_daily(eval_source),
     )
+    report["source_missingness"] = {
+        "train_column_null_counts": train_nulls,
+        "evaluation_column_null_counts": eval_nulls,
+        "nested_vector_nulls_checked_by_adapter": True,
+        "imputation_performed": False,
+    }
+    return report, coverage
 
 
 def _summarize_normalized(
@@ -224,6 +235,8 @@ def _summarize_normalized(
             "license": "CC BY 4.0",
             "publisher": "Dingdong-Inc",
             "technical_report": None,
+            "date_semantics": "dt is date-only; timezone semantics are not documented and are not inferred",
+            "sales_units": "globally normalized; exact coefficient is undocumented, so no physical units are inferred",
         },
         "train": {
             "rows": train.height,
@@ -274,7 +287,9 @@ def _summarize_normalized(
             "A series meeting this floor is not thereby accepted for Issue #75.",
             "FreshRetailNet-LT and FreshRetailNet-50K share the same publisher; independence is unproven.",
             "The evaluation split contains exposed labels and is excluded from all cohort and eligibility calculations.",
-            "Sales are globally normalized and are not physical units.",
+            "Sales are globally normalized and are not physical units; the exact coefficient is undocumented.",
+            "The date-only dt field has no documented timezone semantics; none are inferred.",
+            "Column null counts are reported; nested vector nulls are rejected by the adapter; no imputation is performed.",
             "The source has no numeric on-hand snapshots, purchase orders, physical receipts, supplier identities, or realized supplier lead times.",
             "No global calibration correction or inventory/service outcome claim is authorized.",
         ],
@@ -306,6 +321,12 @@ def run(output: Path, coverage_output: Path) -> dict[str, Any]:
             normalized["train"],
             normalized["eval"],
         )
+        report["source_missingness"] = {
+            "train_column_null_counts": integrity["train"]["column_null_counts"],
+            "evaluation_column_null_counts": integrity["eval"]["column_null_counts"],
+            "nested_vector_nulls_checked_by_adapter": True,
+            "imputation_performed": False,
+        }
         report["file_integrity"] = integrity
     output.parent.mkdir(parents=True, exist_ok=True)
     coverage_output.parent.mkdir(parents=True, exist_ok=True)
