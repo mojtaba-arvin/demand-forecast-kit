@@ -9,7 +9,7 @@
 - Current open evidence/optional lanes remain [#75](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/75) (independent retail outcome acceptance, NO-GO; global calibration correction disabled), [#120](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/120) (full observed PO/physical-receipt/supplier-realized-lead-time evidence, OPEN / NO-GO), [#523](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/523) (SourceX single-holder commercial route, not acquired), [#529](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/529) (FreshRetailNet-LT lineage and per-series coverage qualification, not independent evidence), and [#73](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/73) (optional owner-controlled live ERPNext validation, non-blocking).
 - No new dataset, licence, external authorization, or empirical acceptance was established. No thresholds, chronology, holdouts, cohort minima, or rights requirements changed.
 
-[Issue #536](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/undefined) tracks this live-state reconciliation.
+[Issue #536](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/536) tracks this live-state reconciliation.
 
 
 
