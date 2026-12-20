@@ -4,6 +4,11 @@ name: FreshRetailNet-LT coverage qualification
 
 on:
   workflow_dispatch:
+    inputs:
+      gateway_request_id:
+        description: Gateway request identifier for traceable manual dispatches.
+        required: false
+        type: string
 
 permissions:
   contents: read
