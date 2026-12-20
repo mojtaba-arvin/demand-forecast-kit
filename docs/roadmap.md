@@ -12,7 +12,6 @@
 [Issue #536](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/536) tracks this live-state reconciliation.
 
 
-
 - Protected default branch `main` is at merge commit `9734659857a5fc3d7cd30e0ea1a9216bd945a810`, produced by [PR #533](https://github.com/mojtaba-arvin/demand-forecast-kit/pull/533). PR #533 reconciles the LemeBase Set A attribution with the VN2-family crosswalk and updates the FreshRetailNet-LT candidate screen. Its source branch head was `eaddbe37498c8ed8f579ccab10329b3c4f0ec2fa`; the merged changes are reconciled content, not a claim that the old branch blob was byte-identically copied.
 - Exact-main CI [#50516671625](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50516671625) and Release Candidate [#50516671662](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50516671662) both completed successfully on the exact main SHA above. This is Release Candidate workflow validation, **not** evidence that a GitHub Release or tag was published.
 - PR #532 was closed as superseded and Issue #527 was closed after its content was reconciled. The current open PR inventory is zero.
