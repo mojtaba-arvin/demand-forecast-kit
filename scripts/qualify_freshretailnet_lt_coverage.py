@@ -208,8 +208,8 @@ def _summarize_normalized(
         .unique()
         .join(evaluation.select("series_id").unique(), on="series_id", how="inner")
     )
-    shared_dates = train.select("day").unique().join(
-        evaluation.select("day").unique(), on="day", how="inner"
+    shared_dates = (
+        train.select("day").unique().join(evaluation.select("day").unique(), on="day", how="inner")
     )
     insufficient = coverage.filter(
         pl.col("cohort") == "insufficient_initial_window_activity"
