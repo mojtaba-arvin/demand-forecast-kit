@@ -83,13 +83,9 @@ def _longest_consecutive_days(train: pl.DataFrame) -> pl.DataFrame:
     dates = (
         train.select("series_id", "day")
         .sort(["series_id", "day"])
+        .with_columns(pl.col("day").diff().over("series_id").dt.total_days().alias("gap_days"))
         .with_columns(
-            pl.col("day").diff().over("series_id").dt.total_days().alias("gap_days")
-        )
-        .with_columns(
-            (
-                pl.col("gap_days").is_null() | (pl.col("gap_days") != 1)
-            )
+            (pl.col("gap_days").is_null() | (pl.col("gap_days") != 1))
             .cast(pl.Int64)
             .cum_sum()
             .over("series_id")
@@ -148,12 +144,8 @@ def _summarize_normalized(
             )
         )
         .with_columns(
-            (pl.col("calendar_span_days") - pl.col("observed_days")).alias(
-                "missing_calendar_days"
-            ),
-            (
-                pl.col("observed_days") / pl.col("calendar_span_days")
-            ).alias("observed_day_fraction"),
+            (pl.col("calendar_span_days") - pl.col("observed_days")).alias("missing_calendar_days"),
+            (pl.col("observed_days") / pl.col("calendar_span_days")).alias("observed_day_fraction"),
         )
         .join(_longest_consecutive_days(train), on="series_id", how="left")
     )
@@ -180,9 +172,9 @@ def _summarize_normalized(
             .then(pl.lit("sparse"))
             .otherwise(pl.lit("insufficient_initial_window_activity"))
             .alias("cohort"),
-            (
-                pl.col("longest_consecutive_days") >= MINIMUM_PRE_CALIBRATION_DAYS
-            ).alias("meets_pre_calibration_614_day_floor"),
+            (pl.col("longest_consecutive_days") >= MINIMUM_PRE_CALIBRATION_DAYS).alias(
+                "meets_pre_calibration_614_day_floor"
+            ),
         )
         .sort("series_id")
     )
@@ -208,9 +200,7 @@ def _summarize_normalized(
             "median_calendar_span_days": selected["calendar_span_days"].median(),
             "p90_calendar_span_days": selected["calendar_span_days"].quantile(0.9),
             "median_observed_days": selected["observed_days"].median(),
-            "median_longest_consecutive_days": selected[
-                "longest_consecutive_days"
-            ].median(),
+            "median_longest_consecutive_days": selected["longest_consecutive_days"].median(),
         }
 
     shared_series = (
@@ -218,10 +208,8 @@ def _summarize_normalized(
         .unique()
         .join(evaluation.select("series_id").unique(), on="series_id", how="inner")
     )
-    shared_dates = (
-        train.select("day")
-        .unique()
-        .join(evaluation.select("day").unique(), on="day", how="inner")
+    shared_dates = train.select("day").unique().join(
+        evaluation.select("day").unique(), on="day", how="inner"
     )
     insufficient = coverage.filter(
         pl.col("cohort") == "insufficient_initial_window_activity"
@@ -380,9 +368,7 @@ def main() -> None:
                 "revision": report["source"]["revision"],
                 "train_rows": report["train"]["rows"],
                 "train_series": report["train"]["series_count"],
-                "series_meeting_614_day_floor": report["chronology_floor"][
-                    "series_meeting_floor"
-                ],
+                "series_meeting_614_day_floor": report["chronology_floor"]["series_meeting_floor"],
                 "report": str(args.output),
                 "coverage": str(args.coverage_output),
             },
