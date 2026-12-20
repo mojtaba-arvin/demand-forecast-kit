@@ -15,7 +15,7 @@ from urllib.request import Request, urlopen
 
 import polars as pl
 
-from demand_forecast_kit.censored_demand import HIERARCHY_COLUMNS, prepare_freshretailnet_daily
+from demand_forecast_kit.censored_demand import prepare_freshretailnet_daily
 
 DATASET_ID = "Dingdong-Inc/FreshRetailNet-LT"
 DATASET_REVISION = "01c3bb306415e09d3ccd2fe762f33eb3aeb2affd"
