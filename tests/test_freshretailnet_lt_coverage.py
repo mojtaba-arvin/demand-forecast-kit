@@ -78,12 +78,7 @@ def test_freshretailnet_lt_reports_frozen_cohorts_and_614_day_floor() -> None:
 
 def test_freshretailnet_lt_detects_calendar_gaps_in_longest_run() -> None:
     train, evaluation = _splits()
-    train = train.filter(
-        ~(
-            (pl.col("store_id") == 10)
-            & (pl.col("dt") == "2024-10-27")
-        )
-    )
+    train = train.filter(~((pl.col("store_id") == 10) & (pl.col("dt") == "2024-10-27")))
 
     report, coverage = summarize_coverage(train, evaluation)
     dense = coverage.filter(pl.col("cohort") == "dense").row(0, named=True)
