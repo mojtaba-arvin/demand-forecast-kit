@@ -222,6 +222,8 @@ Commercial diligence is not complete: no sample, partner identity, price quote, 
 - [Mindweave US Purchasing & Procurement](https://huggingface.co/datasets/mindweave/purchasing-procurement-us) and [UK Purchasing & Procurement](https://huggingface.co/datasets/mindweave/purchasing-procurement-uk): explicitly simulated procurement datasets. Rejected.
 - [DatabaseSample procurement and PO/lead-time datasets](https://databasesample.com/datasets/procurement-purchase-orders-and-receipts-dataset): publisher descriptions state invented/synthetic suppliers and data; derived lead times or absent receipt dates do not establish observed physical delivery. Rejected.
 - [UiPath purchase-order schema](https://docs.uipath.com/industry-department-solutions/automation-cloud/latest/supply-chain-retail-user-guide/purchase-orders-dataset) and [Netstock completed-PO interface specification](https://help.netstock.com/en/articles/12496295-data-interface-requirements-completed-purchase-orders): useful field-contract references (PO, supplier, SKU/location, order date, received quantity/date), but schema documentation, not datasets or empirical observations.
+- [DatabaseSample Supermarket receipts and stock levels](https://databasesample.com/datasets/supermarket-receipts-and-stock-levels-dataset): despite receipt lines, eight suppliers and weekly stock counts, the publisher explicitly says suppliers, products and loyalty cards are synthetic; the four weeks of stock counts are independent of receipts and do not deplete stock. Rejected for empirical #75/#120 evidence; software/SQL fixture only.
+- [niil29 FMCG Inventory Analytics](https://github.com/niil29/fmcg-inventory-analytics): README explicitly describes a Python simulation generating the nine-table dataset (including synthetic supplier reliability/lead-time and goods receipts). Rejected for empirical #75/#120 evidence; simulation/dashboard example only.
 
 ### Commands repository cross-check
 
@@ -297,6 +299,19 @@ The Hub's visible history now separates the immutable data release from later ca
 
 A reproducible, ephemeral qualification path is being added in [`scripts/qualify_freshretailnet_lt_coverage.py`](../../scripts/qualify_freshretailnet_lt_coverage.py), with a manual-only [GitHub Actions workflow](../../.github/workflows/freshretailnet-lt-qualification.yml) and [method note](freshretailnet-lt-qualification.md). It pins the v1.0 data commit, checks exact file sizes and row counts, computes local SHA-256 values, preserves the seven-part series key, reports per-series date span/missing dates/longest uninterrupted run, freezes cohorts from the first 180 train days, and counts the 614-day pre-calibration floor. It also reports train/eval date overlap and shared series while explicitly excluding exposed eval labels from cohort and eligibility decisions.
 
-The Dataset Viewer statistics endpoint returned HTTP 500 in this pass. No Parquet file was downloaded and no paid compute was launched; the script and synthetic tests therefore establish a reproducible method, **not empirical coverage results**. The manual workflow is intentionally not run automatically on every PR because the train file is approximately 315 MB. A future successful run must publish its pinned revision, local file hashes, aggregate JSON and per-series CSV before any population coverage claim is made.
+The manual workflow completed successfully on 2026-12-20: [run #50639909525](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50639909525), on protected `main` SHA `9b8c999112c00bc9c18f5b2f72c07cb56da76b83`. It downloaded the two Parquet files from the pinned revision, verified exact sizes and row counts, computed local SHA-256 values, and uploaded the aggregate JSON plus complete per-series CSV as [artifact `freshretailnet-lt-coverage-qualification`](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50639909525#artifacts) (expires 2027-01-19; archive SHA-256 `fe9795330a91948c729c88387bf63514fcaaf0c5911001e555102adf92e9b9ae`). The artifact contains 6,389-byte JSON and 2,475,426-byte CSV (22,939 series rows).
 
-Disposition is unchanged: LT is a same-publisher related variant, not independent #75 replication; it is not #120 full-chain evidence. The 614-day count is only a lower-bound screen before a separate calibration allocation and cannot authorize global correction.
+Observed population coverage:
+
+| Cohort | Series | Meeting preliminary 614-day consecutive-history floor |
+| --- | ---: | ---: |
+| Dense | 9,787 | 3,907 |
+| Intermittent | 5,440 | 710 |
+| Sparse | 21 | 0 |
+| Below sparse activity minimum | 7,691 | 20* |
+
+*Twenty series below the initial-window activity minimum meet the raw history floor but fail the cohort activity requirement. The raw floor count is 4,637; only **4,617** series meet both a defined cohort and that preliminary floor.
+
+Train contains 7,869,549 rows across 22,939 series from 2023-06-05 through 2025-07-13. Eval contains 70,000 rows across 10,000 series from 2025-07-14 through 2025-07-20. Global chronology is strict with zero overlapping dates; all 10,000 eval series also occur in train. Eval labels were excluded from cohort and eligibility calculations. Both splits have zero top-level column nulls; no imputation was performed. The source Parquet SHA-256 values are train `e744c537ed16a8254c50f8456de7c5614866d4d8b6787e3cc3b67be02ea2f1e3` and eval `370ca7f995d2a059744e1659eb681e60db694bec2f80a84252426afdd2b6d626`.
+
+These counts are a **coverage screen only**. The 614-day floor is before a separate calibration allocation; none of these series is thereby accepted for #75. LT remains a same-publisher related variant, not independent #75 replication, and it lacks numeric on-hand snapshots, PO identities, physical receipt quantities/timestamps, suppliers and realized lead times; it is not #120 full-chain evidence. The technical report remains unavailable, and exact date timezone semantics and global sales normalization coefficient are undocumented. No global calibration correction is authorized.
