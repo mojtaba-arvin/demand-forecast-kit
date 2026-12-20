@@ -289,3 +289,14 @@ The Dataset Viewer exposes complete split/schema metadata, but not a population-
 
 No raw Parquet file was downloaded, no paid compute job was launched, and no population coverage, cohort count, chronology pass, independent replication, or calibration acceptance is claimed. #75 remains NO-GO; #120 remains OPEN / NO-GO.
 
+
+
+### FreshRetailNet-LT reproducible coverage qualification — 2026-12-20
+
+The Hub's visible history now separates the immutable data release from later card edits: v1.0 data commit `01c3bb306415e09d3ccd2fe762f33eb3aeb2affd` (2026-02-02), followed by README-only updates through current HEAD `dcf724623c45d4b0029521297618eff1a95668ec`. The pinned v1.0 Parquet inventory is `train.parquet` (7,869,549 rows; 315,398,578 bytes) and `eval.parquet` (70,000 rows; 2,009,424 bytes). The Hub metadata and Viewer confirm the same 19-column schema and split counts.
+
+A reproducible, ephemeral qualification path is being added in [`scripts/qualify_freshretailnet_lt_coverage.py`](../../scripts/qualify_freshretailnet_lt_coverage.py), with a manual-only [GitHub Actions workflow](../../.github/workflows/freshretailnet-lt-qualification.yml) and [method note](freshretailnet-lt-qualification.md). It pins the v1.0 data commit, checks exact file sizes and row counts, computes local SHA-256 values, preserves the seven-part series key, reports per-series date span/missing dates/longest uninterrupted run, freezes cohorts from the first 180 train days, and counts the 614-day pre-calibration floor. It also reports train/eval date overlap and shared series while explicitly excluding exposed eval labels from cohort and eligibility decisions.
+
+The Dataset Viewer statistics endpoint returned HTTP 500 in this pass. No Parquet file was downloaded and no paid compute was launched; the script and synthetic tests therefore establish a reproducible method, **not empirical coverage results**. The manual workflow is intentionally not run automatically on every PR because the train file is approximately 315 MB. A future successful run must publish its pinned revision, local file hashes, aggregate JSON and per-series CSV before any population coverage claim is made.
+
+Disposition is unchanged: LT is a same-publisher related variant, not independent #75 replication; it is not #120 full-chain evidence. The 614-day count is only a lower-bound screen before a separate calibration allocation and cannot authorize global correction.
