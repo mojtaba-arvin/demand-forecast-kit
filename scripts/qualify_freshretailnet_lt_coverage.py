@@ -15,12 +15,9 @@ from urllib.request import Request, urlopen
 
 import polars as pl
 
-from demand_forecast_kit.censored_demand import (
-    FRESHRETAILNET_DATASET_ID,
-    HIERARCHY_COLUMNS,
-    prepare_freshretailnet_daily,
-)
+from demand_forecast_kit.censored_demand import HIERARCHY_COLUMNS, prepare_freshretailnet_daily
 
+DATASET_ID = "Dingdong-Inc/FreshRetailNet-LT"
 DATASET_REVISION = "01c3bb306415e09d3ccd2fe762f33eb3aeb2affd"
 DATASET_BASE_URL = (
     "https://huggingface.co/datasets/Dingdong-Inc/FreshRetailNet-LT/"
@@ -76,7 +73,6 @@ def _read_split(path: Path, split: str) -> tuple[pl.DataFrame, dict[str, Any]]:
         "file": expected["name"],
         "bytes": path.stat().st_size,
         "rows": normalized.height,
-        "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
     }
 
 
@@ -110,9 +106,18 @@ def summarize_coverage(
     train_source: pl.DataFrame,
     eval_source: pl.DataFrame,
 ) -> tuple[dict[str, Any], pl.DataFrame]:
-    """Summarize source coverage; eval labels never determine cohorts or eligibility."""
-    train = prepare_freshretailnet_daily(train_source)
-    evaluation = prepare_freshretailnet_daily(eval_source)
+    """Validate raw splits and summarize coverage without using eval labels."""
+    return _summarize_normalized(
+        prepare_freshretailnet_daily(train_source),
+        prepare_freshretailnet_daily(eval_source),
+    )
+
+
+def _summarize_normalized(
+    train: pl.DataFrame,
+    evaluation: pl.DataFrame,
+) -> tuple[dict[str, Any], pl.DataFrame]:
+    """Summarize normalized splits; evaluation labels never determine eligibility."""
     train_start = train["day"].min()
     train_end = train["day"].max()
     eval_start = evaluation["day"].min()
@@ -214,9 +219,7 @@ def summarize_coverage(
         "schema_version": 1,
         "qualification_status": "coverage_screen_only_not_independent_evidence",
         "source": {
-            "dataset_id": FRESHRETAILNET_DATASET_ID.replace(
-                "FreshRetailNet-50K", "FreshRetailNet-LT"
-            ),
+            "dataset_id": DATASET_ID,
             "revision": DATASET_REVISION,
             "license": "CC BY 4.0",
             "publisher": "Dingdong-Inc",
@@ -299,37 +302,9 @@ def run(output: Path, coverage_output: Path) -> dict[str, Any]:
                 "sha256": sha256,
                 "sha256_matches_pinned_revision": True,
             }
-        report, coverage = summarize_coverage(
-            normalized["train"].select(
-                *HIERARCHY_COLUMNS,
-                pl.col("day").cast(pl.String).alias("dt"),
-                pl.col("observed_sales_normalized").alias("sale_amount"),
-                pl.col("hours_sale"),
-                pl.col("stockout_hours_6_22").alias("stock_hour6_22_cnt"),
-                pl.col("hours_stock_status"),
-                "discount",
-                "holiday_flag",
-                "activity_flag",
-                "precpt",
-                "avg_temperature",
-                "avg_humidity",
-                "avg_wind_level",
-            ),
-            normalized["eval"].select(
-                *HIERARCHY_COLUMNS,
-                pl.col("day").cast(pl.String).alias("dt"),
-                pl.col("observed_sales_normalized").alias("sale_amount"),
-                pl.col("hours_sale"),
-                pl.col("stockout_hours_6_22").alias("stock_hour6_22_cnt"),
-                pl.col("hours_stock_status"),
-                "discount",
-                "holiday_flag",
-                "activity_flag",
-                "precpt",
-                "avg_temperature",
-                "avg_humidity",
-                "avg_wind_level",
-            ),
+        report, coverage = _summarize_normalized(
+            normalized["train"],
+            normalized["eval"],
         )
         report["file_integrity"] = integrity
     output.parent.mkdir(parents=True, exist_ok=True)
