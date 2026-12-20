@@ -300,7 +300,7 @@ def run(output: Path, coverage_output: Path) -> dict[str, Any]:
             integrity[split] = {
                 **file_report,
                 "sha256": sha256,
-                "sha256_matches_pinned_revision": True,
+                "fetched_from_pinned_revision": True,\n                "sha256_recorded": True,
             }
         report, coverage = _summarize_normalized(
             normalized["train"],
