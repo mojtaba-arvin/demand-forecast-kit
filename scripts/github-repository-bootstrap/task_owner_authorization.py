@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Build an ephemeral Task-v1 policy overlay for a verified personal repository owner."""
+
 from __future__ import annotations
 
 import argparse
@@ -30,9 +31,7 @@ def authenticated_actor_id(
     else:
         actor_id = None
     if actor_id is None:
-        raise ValueError(
-            "authenticated task actor ID is missing or invalid for this event"
-        )
+        raise ValueError("authenticated task actor ID is missing or invalid for this event")
     return actor_id
 
 
