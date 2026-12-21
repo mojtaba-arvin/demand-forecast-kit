@@ -562,17 +562,17 @@
       },
       "scripts/github-repository-bootstrap/configure_auto_merge.py": {
         "owner": "bootstrap-managed",
-        "sha256": "0c46a95753ea5c3ccc91a3f8bd0e9fb2686d64bfe70ef07b830b11688bf6f895",
+        "sha256": "16b38ef577b7df593d39e74958a1e76ee071531b64015cdbda198da4a87705cf",
         "source_path": "scripts/github-repository-bootstrap/configure_auto_merge.py"
       },
       "scripts/github-repository-bootstrap/pending_actions.py": {
         "owner": "bootstrap-managed",
-        "sha256": "997ad00faa2a8406fdd74196bbaf27c91371681171d69514c03aa5f02c6ed226",
+        "sha256": "90736397b32563daef5d14d079fa0870b74fc02aacaa74bb9ecadb983d1c92ba",
         "source_path": "scripts/github-repository-bootstrap/pending_actions.py"
       },
       "scripts/github-repository-bootstrap/task_owner_authorization.py": {
         "owner": "bootstrap-managed",
-        "sha256": "fcec9a2e2fead21b786d585a5503792dbe80a7f756bc385e05e56e2fcdd419c4",
+        "sha256": "ae89de2abca2e38b8ff58cee9e35036e4a84818341b472ca8b70389e6d8396ce",
         "source_path": "scripts/github-repository-bootstrap/task_owner_authorization.py"
       }
     }
