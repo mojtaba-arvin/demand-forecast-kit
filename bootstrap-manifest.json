@@ -567,7 +567,7 @@
       },
       "scripts/github-repository-bootstrap/pending_actions.py": {
         "owner": "bootstrap-managed",
-        "sha256": "e87151cf7343948cd899c537f3114d0f59dadbe2a9455734f971ddb179f09261",
+        "sha256": "6445f2a5051ad394421a80e8db11cf775b12a6fae1c17c3d6ed970fe61e440a4",
         "source_path": "scripts/github-repository-bootstrap/pending_actions.py"
       },
       "scripts/github-repository-bootstrap/task_owner_authorization.py": {
