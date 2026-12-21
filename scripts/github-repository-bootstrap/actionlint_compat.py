@@ -44,7 +44,8 @@ def main() -> int:
         return 2
 
     if completed.stderr:
-        print(completed.stderr, file=sys.stderr, end="" if completed.stderr.endswith("\n") else "\n")
+        end = "" if completed.stderr.endswith("\n") else "\n"
+        print(completed.stderr, file=sys.stderr, end=end)
         return completed.returncode or 2
     if completed.returncode not in (0, 1):
         print(f"actionlint exited with status {completed.returncode}", file=sys.stderr)
@@ -68,7 +69,8 @@ def main() -> int:
         return 1
     if ignored:
         print(
-            f"actionlint: ignored {len(ignored)} verified concurrency.queue compatibility diagnostic(s); all other checks passed",
+            f"actionlint: ignored {len(ignored)} verified concurrency.queue "
+            "compatibility diagnostic(s); all other checks passed",
             file=sys.stderr,
         )
     return 0
