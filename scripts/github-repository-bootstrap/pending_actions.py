@@ -393,7 +393,10 @@ def ensure_state_label(repository: str, token: str) -> None:
             {
                 "name": STATE_LABEL,
                 "color": "6f42c1",
-                "description": "Machine-maintained Bootstrap pending-work index; not a project task.",
+                "description": (
+                    "Machine-maintained Bootstrap pending-work index; "
+                    "not a project task."
+                ),
             },
         )
     except GitHubHTTPError as exc:
