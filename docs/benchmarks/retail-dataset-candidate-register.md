@@ -315,32 +315,3 @@ Observed population coverage:
 Train contains 7,869,549 rows across 22,939 series from 2023-06-05 through 2025-07-13. Eval contains 70,000 rows across 10,000 series from 2025-07-14 through 2025-07-20. Global chronology is strict with zero overlapping dates; all 10,000 eval series also occur in train. Eval labels were excluded from cohort and eligibility calculations. Both splits have zero top-level column nulls; no imputation was performed. The source Parquet SHA-256 values are train `e744c537ed16a8254c50f8456de7c5614866d4d8b6787e3cc3b67be02ea2f1e3` and eval `370ca7f995d2a059744e1659eb681e60db694bec2f80a84252426afdd2b6d626`.
 
 These counts are a **coverage screen only**. The 614-day floor is before a separate calibration allocation; none of these series is thereby accepted for #75. LT remains a same-publisher related variant, not independent #75 replication, and it lacks numeric on-hand snapshots, PO identities, physical receipt quantities/timestamps, suppliers and realized lead times; it is not #120 full-chain evidence. The technical report remains unavailable, and exact date timezone semantics and global sales normalization coefficient are undocumented. No global calibration correction is authorized.
-
-
-### Mindweave procure-to-pay retail dataset family — public-card screen (2026-12-20)
-
-A focused Hugging Face card search found three regional repositories from the same publisher, Mindweave Technologies:
-
-- [Australian Purchasing & Procurement Dataset](https://huggingface.co/datasets/mindweave/purchasing-procurement-au): 5,078 sample rows across seven tables, including 1,029 purchase-order lines, 1,011 goods receipts and 10 suppliers.
-- [US Purchasing & Procurement Dataset](https://huggingface.co/datasets/mindweave/purchasing-procurement-us): 4,554 sample rows, including 927 purchase-order lines, 902 goods receipts and 10 suppliers.
-- [UK Purchasing & Procurement Dataset](https://huggingface.co/datasets/mindweave/purchasing-procurement-uk): 3,967 sample rows, including 807 purchase-order lines, 791 goods receipts and eight suppliers.
-
-All three dataset cards explicitly describe a **simulated** retail business and identify the publisher's outputs as synthetic data. Their Hub metadata declares CC BY-NC 4.0; the card describes the public files as free samples and directs users to a paid full dataset. This is not independently observed retailer data, and the non-commercial licence is not a basis for a commercial evidence claim. The sample cards describe purchase orders, goods receipts and supplier profiles, but do not establish observed physical retail on-hand snapshots, actual supplier deliveries, or independently observed realized lead times.
-
-**Disposition:** exclude this same-publisher synthetic family from #75 independent outcome replication and #120 full-chain empirical acceptance. It may be useful only as explicitly synthetic fixture material if a separate engineering test requires it; do not use it to tune or accept calibration, validate real inventory economics, or close either evidence gate. This was a card/metadata screen only: no files were downloaded, no raw rows were inspected, and no dataset was promoted into the benchmark suite.
-
-### SourceX Lightspeed Retail R-Series single-merchant route — public schema screen (2026-12-21)
-
-A new SourceX catalog route was screened: [Lightspeed POS sales and inventory datasets](https://sourcex.si/datasets/lightspeed). The public specification describes a merchant export from one named Lightspeed product, with sales and sale lines, item/vendor masters, shop-level current on-hand, purchase orders and order lines, inventory counts with reconciliations, and inter-shop transfers. The R-Series example exposes a vendor token, PO ordered/expected/received dates, ordered and received quantities, and item-level sale costs. The catalog says the records are de-identified and licensed per merchant for an agreed permitted use; supply is not guaranteed, and files are not delivered before a signed licence.
-
-**Potential fit:** stronger same-account join architecture than combining separate POS, inventory-ledger and PO holders. It could support a scoped observed-stock / procurement-process replication if one real merchant can supply the relevant tables with stable item, shop, vendor and PO-line keys.
-
-**Unresolved acceptance blockers:**
-- The public sample is explicitly illustrative, not a real merchant record or evidence that a matching holder is available.
-- stock_by_shop is a current quantity-on-hand snapshot, not historical daily on-hand. Historical balances would need reconstruction from complete stock movements and validation against dated reconciled inventory counts.
-- PO received dates and quantities are system fields; the catalog does not establish that the date is independently recorded physical dock arrival rather than ERP receipt posting. Require source-system field semantics and supporting receipt evidence.
-- Purchase orders and sale records must be shown to belong to the same merchant, same named Lightspeed series and same underlying source estate. R-Series, X-Series and K-Series are separate schemas and must not be mixed.
-- Merchant authority, Lightspeed API/export terms, supplier-cost disclosure rights, exact permitted commercial use, retention/deletion terms, date range and per-series chronology remain unverified. No quote, licence, sample or security pack is available in this public screen.
-- The catalog does not establish a >=614-day qualifying per-series history plus the separate calibration allocation required by #75, nor the 30 non-overlapping 14-day holdout windows after all frozen chronology requirements.
-
-**Disposition:** add as a promising single-merchant sourcing candidate for #120 and a possible limited stock/procurement supplement for #75, but **not qualified evidence**. It does not change either gate. No request was submitted, no contact was sent, no data was acquired, and no purchase or commitment was made. Compare it with the already registered Cin7 Core/Omni route under #523; preserve the requirement to verify physical arrival independently. Source: https://sourcex.si/datasets/lightspeed (catalog updated 2026-11-26).
