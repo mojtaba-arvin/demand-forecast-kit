@@ -16,6 +16,7 @@ from typing import Any
 
 API = "https://api.github.com"
 STATE_LABEL = "bootstrap:state"
+STATE_LABEL_DESCRIPTION = "Machine-maintained Bootstrap pending-work index; not a project task."
 STATE_ISSUE_TITLE = "chore: bootstrap pending-work state"
 STATE_MARKER = "<!-- bootstrap-pending-work-state:v2 -->"
 STALE_AFTER_DAYS = 14
@@ -394,7 +395,7 @@ def ensure_state_label(repository: str, token: str) -> None:
             {
                 "name": STATE_LABEL,
                 "color": "6f42c1",
-                "description": "Machine-maintained Bootstrap pending-work index; not a project task.",
+                "description": STATE_LABEL_DESCRIPTION,
             },
         )
     except GitHubHTTPError as exc:
