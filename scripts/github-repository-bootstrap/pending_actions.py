@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Build and publish a compact pending-work index in one labeled GitHub Issue."""
+
 from __future__ import annotations
 
 import argparse
@@ -393,10 +394,7 @@ def ensure_state_label(repository: str, token: str) -> None:
             {
                 "name": STATE_LABEL,
                 "color": "6f42c1",
-                "description": (
-                    "Machine-maintained Bootstrap pending-work index; "
-                    "not a project task."
-                ),
+                "description": "Machine-maintained Bootstrap pending-work index; not a project task.",
             },
         )
     except GitHubHTTPError as exc:
@@ -476,13 +474,9 @@ def publish_snapshot(
 
     if not isinstance(issue_number, int):
         raise SnapshotError("GitHub did not return the pending-work state Issue number")
-    read_back = request_json(
-        "GET", f"{API}/repos/{repository}/issues/{issue_number}", token
-    )
+    read_back = request_json("GET", f"{API}/repos/{repository}/issues/{issue_number}", token)
     labels = {
-        item.get("name")
-        for item in (read_back.get("labels") or [])
-        if isinstance(item, dict)
+        item.get("name") for item in (read_back.get("labels") or []) if isinstance(item, dict)
     }
     if read_back.get("state") != "open" or read_back.get("title") != STATE_ISSUE_TITLE:
         raise SnapshotError("Pending-work state Issue identity or open state failed read-back")
