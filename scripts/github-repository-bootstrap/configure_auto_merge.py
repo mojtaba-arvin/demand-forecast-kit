@@ -22,7 +22,9 @@ def gh(args: list[str], payload: dict[str, Any] | None = None) -> Any:
         check=False,
     )
     if result.returncode:
-        raise RuntimeError(f"gh api {' '.join(args[:3])} failed: {result.stderr.strip()}")
+        raise RuntimeError(
+            f"gh api {' '.join(args[:3])} failed: {result.stderr.strip()}"
+        )
     return json.loads(result.stdout) if result.stdout.strip() else None
 
 
@@ -39,7 +41,10 @@ def configure(repository: str, apply: bool = False) -> str:
         return "ALREADY_CONFIGURED"
     if not apply:
         return "NEEDS_UPDATE"
-    gh(["--method", "PATCH", "repos/" + repository, "--input", "-"], {"allow_auto_merge": True})
+    gh(
+        ["--method", "PATCH", "repos/" + repository, "--input", "-"],
+        {"allow_auto_merge": True},
+    )
     verified = gh(["repos/" + repository])
     if verified.get("allow_auto_merge") is not True:
         raise RuntimeError("Auto-merge setting read-back failed")
@@ -50,14 +55,18 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repository", help="OWNER/REPOSITORY")
     parser.add_argument(
-        "--apply", action="store_true", help="enable Auto-merge; default is read-only audit"
+        "--apply",
+        action="store_true",
+        help="enable Auto-merge; default is read-only audit",
     )
     args = parser.parse_args()
     try:
         result = configure(args.repository, args.apply)
         print(result)
         if result == "NEEDS_UPDATE":
-            print("Run again with --apply using an authenticated repository administrator.")
+            print(
+                "Run again with --apply using an authenticated repository administrator."
+            )
         return 0
     except (ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
         print(str(exc), file=sys.stderr)
