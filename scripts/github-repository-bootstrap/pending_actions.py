@@ -226,18 +226,20 @@ def build_snapshot(
             raise SnapshotError("An open PR is missing its updatedAt timestamp")
         for issue_number in linked:
             linked_by_issue.setdefault(issue_number, []).append(number)
-        normalized_prs.append({
-            "number": number,
-            "branch": branch,
-            "head_sha": head_sha,
-            "updated_at": updated_at,
-            "linked_issues": linked,
-            "link_conflict": (
-                branch_issue is not None
-                and bool(closing_links)
-                and branch_issue not in closing_links
-            ),
-        })
+        normalized_prs.append(
+            {
+                "number": number,
+                "branch": branch,
+                "head_sha": head_sha,
+                "updated_at": updated_at,
+                "linked_issues": linked,
+                "link_conflict": (
+                    branch_issue is not None
+                    and bool(closing_links)
+                    and branch_issue not in closing_links
+                ),
+            }
+        )
 
     active_issues = []
     for issue in issues:
