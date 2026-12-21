@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Audit or enable the repository-level GitHub Auto-merge capability."""
+
 from __future__ import annotations
 
 import argparse
@@ -22,9 +23,7 @@ def gh(args: list[str], payload: dict[str, Any] | None = None) -> Any:
         check=False,
     )
     if result.returncode:
-        raise RuntimeError(
-            f"gh api {' '.join(args[:3])} failed: {result.stderr.strip()}"
-        )
+        raise RuntimeError(f"gh api {' '.join(args[:3])} failed: {result.stderr.strip()}")
     return json.loads(result.stdout) if result.stdout.strip() else None
 
 
@@ -64,9 +63,7 @@ def main() -> int:
         result = configure(args.repository, args.apply)
         print(result)
         if result == "NEEDS_UPDATE":
-            print(
-                "Run again with --apply using an authenticated repository administrator."
-            )
+            print("Run again with --apply using an authenticated repository administrator.")
         return 0
     except (ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
         print(str(exc), file=sys.stderr)
