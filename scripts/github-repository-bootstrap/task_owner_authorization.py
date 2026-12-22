@@ -62,7 +62,7 @@ def runtime_policy(
             verified_owner_id is not None
             and actor_id == verified_owner_id
             and actor_id not in normalized
-        )
+        ):
             result["trusted_actor_ids"].append(actor_id)
     return result
 
