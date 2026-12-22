@@ -12,7 +12,7 @@
 
 ## Evidence stated by the paper
 
-- The study uses anonymized internal ERP data from a commercial retailer.
+- The study uses anonymized internal ERP data from a commercial retailer; the paper does not name the operator, so independence from the other candidate source families is not established.
 - The network has 26 stores and approximately 35,786 unique SKUs.
 - The paper describes three relational tables: SKU metadata, location metadata, and historical daily sales.
 - Historical daily records include store/SKU/date, realized sales and remaining stock; the paper says the history spans 2022-01-01 through 2024-09-01.
@@ -29,7 +29,7 @@ No sample file was downloaded, cached, committed, or used. No external contact, 
 
 ### Issue #75 — independent retail outcome evidence
 
-Potentially useful as a supplementary observed-stock and assortment-replay research lead because the paper describes real ERP-derived daily sales and remaining-stock observations from a separate commercial retailer. It is **not accepted** because:
+Potentially useful as a supplementary observed-stock and assortment-replay research lead because the paper describes real ERP-derived daily sales and remaining-stock observations. The operator is anonymized, so source independence from other registered candidate families cannot be asserted. It is **not accepted** because:
 
 1. The full commercial dataset is confidential and unavailable publicly; the sample is restricted to non-commercial/research use and may not be representative.
 2. The paper does not provide per-series coverage, uninterrupted-day counts, or dense/intermittent/sparse cohort minima. The network-level date span does not prove that any eligible SKU-location series meets the frozen chronology.
