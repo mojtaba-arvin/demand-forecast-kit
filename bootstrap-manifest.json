@@ -556,22 +556,16 @@
         "source_path": "schemas/pending-actions-v2.schema.json"
       },
       "scripts/github-repository-bootstrap/actionlint_compat.py": {
-        "owner": "bootstrap-managed",
-        "sha256": "bd91203c5dd5b502725495cdd6b014fac99099c9d3f511bae2e1e10e09399193",
-        "source_path": "scripts/github-repository-bootstrap/actionlint_compat.py"
+        "owner": "repository-owned"
       },
       "scripts/github-repository-bootstrap/configure_auto_merge.py": {
-        "owner": "bootstrap-managed",
-        "sha256": "2bf9ed9199b872368054cda6e5a9ef77bb3a275cdf0e5c8cf8bf1d2042603010",
-        "source_path": "scripts/github-repository-bootstrap/configure_auto_merge.py"
+        "owner": "repository-owned"
       },
       "scripts/github-repository-bootstrap/pending_actions.py": {
         "owner": "repository-owned"
       },
       "scripts/github-repository-bootstrap/task_owner_authorization.py": {
-        "owner": "bootstrap-managed",
-        "sha256": "0ab1f296d4556d77609117f499efcddb9cbe8f6869a75c343fb76722420bc6b0",
-        "source_path": "scripts/github-repository-bootstrap/task_owner_authorization.py"
+        "owner": "repository-owned"
       }
     }
   },
