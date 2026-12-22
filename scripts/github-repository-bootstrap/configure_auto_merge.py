@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Audit or enable the repository-level GitHub Auto-merge capability."""
-
 from __future__ import annotations
 
 import argparse
@@ -40,10 +39,7 @@ def configure(repository: str, apply: bool = False) -> str:
         return "ALREADY_CONFIGURED"
     if not apply:
         return "NEEDS_UPDATE"
-    gh(
-        ["--method", "PATCH", "repos/" + repository, "--input", "-"],
-        {"allow_auto_merge": True},
-    )
+    gh(["--method", "PATCH", "repos/" + repository, "--input", "-"], {"allow_auto_merge": True})
     verified = gh(["repos/" + repository])
     if verified.get("allow_auto_merge") is not True:
         raise RuntimeError("Auto-merge setting read-back failed")
@@ -53,11 +49,7 @@ def configure(repository: str, apply: bool = False) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repository", help="OWNER/REPOSITORY")
-    parser.add_argument(
-        "--apply",
-        action="store_true",
-        help="enable Auto-merge; default is read-only audit",
-    )
+    parser.add_argument("--apply", action="store_true", help="enable Auto-merge; default is read-only audit")
     args = parser.parse_args()
     try:
         result = configure(args.repository, args.apply)
