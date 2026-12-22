@@ -1,5 +1,6 @@
 ## Verified live reconciliation — 2026-12-22 multi-level retail ERP study screen
 
+- **BYOD / local Self-Data workflow (#253/#255/#256): COMPLETE.** #255 and #256 record the architecture/adoption decision; #253 was implemented in PR #257 and merged at `8062afcf924b28fdf78baccc745c0f4274dca9e3`. ADR 0020, `docs/data-capability-matrix.md`, and `docs/quickstart.md` document the capability-scoped local CSV/Parquet workflow. This completion does not change the separate #75/#120 empirical gates.
 - Added candidate #28, the 2026 IEEE Access multi-level retail assortment study, to the [candidate register](benchmarks/retail-dataset-candidate-register.md) and its [source-screen report](data-sources/retail-assortment-erp-2026-screen.md).
 - The paper describes anonymized ERP data from 26 stores / approximately 35,786 SKUs with daily sales and remaining-stock fields from 2022-01-01 to 2024-09-01. The full commercial dataset is confidential and not released; the public repository provides representative sample tables under a CC BY-NC 4.0 / research-use-only restriction.
 - Disposition: supplementary observed-stock research lead only. Per-series chronology/cohort eligibility and stockout/lost-demand semantics are not proven; the paper's four-week 2024 test segment is not the frozen #75 protocol. No PO/physical-receipt/supplier-realized-lead-time chain is evidenced, so the source does not satisfy #120.
@@ -212,10 +213,11 @@
    - PR #295 recorded the exact audit evidence in `bootstrap-manifest.json` and merged at `963ad536f742ed50fc29049bea907b11d2e20697`. The unmanaged paths are ownership boundaries, not drift; do not overwrite them or relabel them as managed.
    - Issues #274, #277, and #281 are closed. No Preview, Apply, or replacement adoption PR remains pending.
 
-2. **Keep the local Self-Data workflow usable (#253/#255/#256).**
-   - Preserve the existing readers and capability-specific qualification; do not introduce a second importer or mandatory central catalog.
-   - Verify onboarding with synthetic fixtures and documentation only. Raw user data and credentials stay local.
-   - Do not make independent retail data availability a prerequisite for ordinary user-owned forecasting/backtesting.
+2. **Local Self-Data / BYOD workflow (#253/#255/#256) — COMPLETE.**
+   - #255 and #256 record the architecture and adoption roadmap; #253 capability qualification was implemented in PR #257 and merged at `8062afcf924b28fdf78baccc745c0f4274dca9e3`.
+   - `docs/data-capability-matrix.md`, `docs/quickstart.md`, ADR 0020, the existing Polars CSV/Parquet readers, DataColumns mapping, validation, dataset fingerprints and run registry define the supported local workflow.
+   - No second importer, generic ETL platform or mandatory central catalog was introduced. User data remains local/private by default.
+   - Independent retail outcome and full supply-chain evidence remain separate gates (#75/#120); they do not block ordinary BYOD forecasting/backtesting.
 
 3. **Maintain branch lifecycle evidence.**
    - Reconcile complete branch and PR inventories, direct-ref SHAs and active workflow state before each merge/cleanup decision.
