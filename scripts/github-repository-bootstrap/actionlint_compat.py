@@ -72,7 +72,10 @@ def main() -> int:
         return 1
     if ignored:
         print(
-            f"actionlint: ignored {len(ignored)} verified concurrency.queue compatibility diagnostic(s); all other checks passed",
+            (
+                f"actionlint: ignored {len(ignored)} verified concurrency.queue "
+                "compatibility diagnostic(s); all other checks passed"
+            ),
             file=sys.stderr,
         )
     return 0
