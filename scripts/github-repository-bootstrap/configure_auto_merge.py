@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Audit or enable the repository-level GitHub Auto-merge capability."""
+
 from __future__ import annotations
 
 import argparse
