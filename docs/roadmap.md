@@ -1,3 +1,10 @@
+## Verified live reconciliation — 2026-12-22 multi-level retail ERP study screen
+
+- Added candidate #28, the 2026 IEEE Access multi-level retail assortment study, to the [candidate register](benchmarks/retail-dataset-candidate-register.md) and its [source-screen report](data-sources/retail-assortment-erp-2026-screen.md).
+- The paper describes anonymized ERP data from 26 stores / approximately 35,786 SKUs with daily sales and remaining-stock fields from 2022-01-01 to 2024-09-01. The full commercial dataset is confidential and not released; the public repository provides representative sample tables under a CC BY-NC 4.0 / research-use-only restriction.
+- Disposition: supplementary observed-stock research lead only. Per-series chronology/cohort eligibility and stockout/lost-demand semantics are not proven; the paper's four-week 2024 test segment is not the frozen #75 protocol. No PO/physical-receipt/supplier-realized-lead-time chain is evidenced, so the source does not satisfy #120.
+- No sample data were downloaded or used; no contact, request, licence negotiation, purchase or budget commitment was made. No evidence threshold, holdout, model default or acceptance status changed. #75 remains NO-GO and #120 remains OPEN / NO-GO.
+
 ## Verified live reconciliation — FreshRetailNet-LT scan complete (2026-12-20)
 
 - Manual workflow [#50639909525](https://github.com/mojtaba-arvin/demand-forecast-kit/actions/runs/50639909525) completed successfully on protected `main` SHA `9b8c999112c00bc9c18f5b2f72c07cb56da76b83`. Gateway GH-022 attestation #10273 granted the required `actions: write`; GH-001 request #10302 dispatched the workflow. Operator-permission/dispatch Issue [#541](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/541) is now closed as completed.
