@@ -44,7 +44,11 @@ def main() -> int:
         return 2
 
     if completed.stderr:
-        print(completed.stderr, file=sys.stderr, end="" if completed.stderr.endswith("\n") else "\n")
+        print(
+            completed.stderr,
+            file=sys.stderr,
+            end="" if completed.stderr.endswith("\n") else "\n",
+        )
         return completed.returncode or 2
     if completed.returncode not in (0, 1):
         print(f"actionlint exited with status {completed.returncode}", file=sys.stderr)
