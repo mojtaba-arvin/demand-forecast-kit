@@ -58,7 +58,11 @@ def runtime_policy(
     result = copy.deepcopy(policy)
     if owner_type == "User":
         verified_owner_id = positive_id(owner_id)
-        if verified_owner_id is not None and actor_id == verified_owner_id and actor_id not in normalized:
+        if (
+            verified_owner_id is not None
+            and actor_id == verified_owner_id
+            and actor_id not in normalized
+        )
             result["trusted_actor_ids"].append(actor_id)
     return result
 
