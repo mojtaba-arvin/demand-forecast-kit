@@ -49,7 +49,11 @@ def configure(repository: str, apply: bool = False) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repository", help="OWNER/REPOSITORY")
-    parser.add_argument("--apply", action="store_true", help="enable Auto-merge; default is read-only audit")
+    parser.add_argument(
+        "--apply",
+        action="store_true",
+        help="enable Auto-merge; default is read-only audit",
+    )
     args = parser.parse_args()
     try:
         result = configure(args.repository, args.apply)
