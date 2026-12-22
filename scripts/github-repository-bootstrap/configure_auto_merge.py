@@ -40,10 +40,7 @@ def configure(repository: str, apply: bool = False) -> str:
         return "ALREADY_CONFIGURED"
     if not apply:
         return "NEEDS_UPDATE"
-    gh(
-        ["--method", "PATCH", "repos/" + repository, "--input", "-"],
-        {"allow_auto_merge": True},
-    )
+    gh(["--method", "PATCH", "repos/" + repository, "--input", "-"], {"allow_auto_merge": True})
     verified = gh(["repos/" + repository])
     if verified.get("allow_auto_merge") is not True:
         raise RuntimeError("Auto-merge setting read-back failed")
