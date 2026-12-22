@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Build an ephemeral Task-v1 policy overlay for a verified personal repository owner."""
+
 from __future__ import annotations
 
 import argparse
