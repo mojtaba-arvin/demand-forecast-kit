@@ -1,5 +1,11 @@
 > **Capability execution specification:** The canonical architecture, capability inventory, phased delivery plan, and acceptance contract for new forecasting/planning work are maintained in [docs/EXECUTION-SPECIFICATION.md](EXECUTION-SPECIFICATION.md). Derive new milestones and Issues from that specification; preserve the independent NO-GO evidence gates #75 and #120.
 
+# Verified live reconciliation — 2026-12-24
+
+- **FND-05 / Issue #578 — COMPLETE.** PR [#589](https://github.com/mojtaba-arvin/demand-forecast-kit/pull/589) merged at `7b9b07007fac747acb7d18d87ca7f51c9ea5d2a4`. The point-in-time feature snapshot contract, deterministic serialization, leakage checks, and public exports are on `main`. Exact-head CI, strict type checking, coverage tests, packaging, security audit, Restic integration, reproducible benchmark, and external acceptance image passed before merge. The issue is closed as completed and the PR branch was automatically deleted and independently confirmed absent.
+- **FND-04 / Issue #577 — IN PROGRESS.** PR [#590](https://github.com/mojtaba-arvin/demand-forecast-kit/pull/590) adds versioned cold-start cohort qualification, explicit seasonal-naive and Croston/TSB fallback selection, uncertainty limitations, abstention for unsupported zero-history/out-of-domain series, and point-in-time peer-eligibility gating. It is not complete until exact-head CI and post-merge validation pass.
+- Independent evidence gates [#75](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/75) and [#120](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/120) remain OPEN / NO-GO. Synthetic software tests do not satisfy either gate, and no global calibration correction or production policy activation is authorized.
+
 # Current execution state — 2026-12-23
 
 ## Capability roadmap reconciliation — 2026-12-23
