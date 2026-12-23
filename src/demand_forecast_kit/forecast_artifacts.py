@@ -81,7 +81,7 @@ def validate_forecast_artifact(
 
     status = data["status"]
     if not isinstance(status, str) or status not in {
-        "complete", "partial", "fallback", "abstained"
+        "complete", "partial", "fallback"
     }:
         raise ValueError("status must be complete, partial, or fallback")
     limitations = data["limitations"]
