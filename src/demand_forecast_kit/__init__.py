@@ -25,6 +25,14 @@ from demand_forecast_kit.forecast_artifacts import (
     serialize_forecast_artifact,
     validate_forecast_artifact,
 )
+from demand_forecast_kit.feature_snapshots import (
+    CONTRACT_VERSION as FEATURE_SNAPSHOT_CONTRACT_VERSION,
+    FeatureObservation,
+    FeatureSnapshot,
+    build_feature_snapshot,
+    deserialize_feature_snapshot,
+    serialize_feature_snapshot,
+)
 from demand_forecast_kit.inventory import (
     InventoryEvaluationReport,
     InventoryScenario,
