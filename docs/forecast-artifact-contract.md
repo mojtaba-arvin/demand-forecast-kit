@@ -1,0 +1,94 @@
+# Forecast artifact contract v1
+
+The portable interchange envelope is defined by
+[`schemas/forecast-artifact-v1.schema.json`](../schemas/forecast-artifact-v1.schema.json)
+and implemented by the standard-library-only public module
+`demand_forecast_kit.forecast_artifacts`.
+
+## Contract guarantees
+
+- Contract version and forecast-run identity are explicit; unknown major/minor versions fail closed.
+- Series identity/grain, target, unit, model ID/version, feature snapshot identity,
+  and a SHA-256 dataset fingerprint are mandatory.
+- Forecast origin, training cutoff, and generation time are separate timezone-aware
+  ISO-8601 timestamps. Training cutoff cannot follow the forecast origin.
+- Horizon, frequency, timezone, and one non-overlapping start/end period per step
+  are explicit. Periods cannot begin before the forecast origin.
+- Quantile levels are strictly between zero and one; values are finite, non-negative,
+  have the declared horizon, and cannot cross at any step. A point-only forecast
+  uses the median level (0.5).
+- Evaluation reference is optional and limitations are always explicit, including
+  an empty list when there are none.
+- Canonical JSON sorts object keys, uses compact separators, preserves Unicode,
+  and rejects NaN/Infinity and duplicate object keys when decoding.
+
+The validator also rejects missing/unknown fields and can compare the artifact's
+model version with an expected consumer-side version. The JSON Schema describes
+the structural contract; cross-field invariants are enforced by the Python
+validator so consumers should use both when they have a JSON Schema engine.
+
+## Producer
+
+```python
+from demand_forecast_kit.forecast_artifacts import serialize_forecast_artifact
+
+payload = serialize_forecast_artifact({
+    "contract_version": "1.0",
+    "forecast_run_id": "run-2026-12-23-001",
+    "series_id": "sku-17:warehouse-2",
+    "series_grain": "item-location",
+    "target": "demand",
+    "unit": "each",
+    "forecast_origin": "2026-12-01T00:00:00Z",
+    "training_cutoff": "2026-11-30T23:59:59Z",
+    "generated_at": "2026-12-01T00:00:02Z",
+    "horizon": 2,
+    "frequency": "P1D",
+    "timezone": "UTC",
+    "periods": [
+        {"start": "2026-12-01T00:00:00Z", "end": "2026-12-02T00:00:00Z"},
+        {"start": "2026-12-02T00:00:00Z", "end": "2026-12-03T00:00:00Z"},
+    ],
+    "quantiles": {"0.1": [2, 3], "0.5": [4, 5], "0.9": [7, 9]},
+    "model_id": "seasonal-naive",
+    "model_version": "2.1.0",
+    "feature_snapshot_id": "no-exogenous-features",
+    "dataset_fingerprint": "sha256:" + "a" * 64,
+    "evaluation_reference": None,
+    "limitations": [],
+})
+```
+
+Use a stable caller-owned `forecast_run_id`; do not derive it from a mutable
+file path or timestamp alone. Use a documented sentinel such as
+`no-exogenous-features` when no feature snapshot was used. Fingerprints bind
+the exact source dataset, not a human-readable dataset name.
+
+## Independent consumer
+
+A consumer needs only the public module (or an equivalent implementation of
+the JSON Schema plus cross-field rules); it does not need to import model
+adapters, training code, data readers, or any DFK runtime service:
+
+```python
+from demand_forecast_kit.forecast_artifacts import deserialize_forecast_artifact
+
+artifact = deserialize_forecast_artifact(
+    payload,
+    expected_model_version="2.1.0",
+)
+```
+
+The expected-version argument is optional. When supplied, it rejects artifacts
+produced by a stale or unexpected model version. A consumer may persist the
+canonical JSON bytes and independently verify the dataset fingerprint and
+forecast-run identity according to its own retention policy.
+
+## Compatibility policy
+
+Version 1.x is additive only when the schema and validator are deliberately
+updated together. This initial implementation accepts exactly 1.0 and rejects
+unknown minor versions rather than silently accepting fields it does not
+understand. Any incompatible field meaning or removal requires a new major
+version and a separate compatibility implementation. No transport, API,
+database, or Data-to-Decision runtime dependency is introduced.
