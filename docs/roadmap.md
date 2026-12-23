@@ -1,3 +1,5 @@
+> **Capability execution specification:** The canonical architecture, capability inventory, phased delivery plan, and acceptance contract for new forecasting/planning work are maintained in [docs/EXECUTION-SPECIFICATION.md](EXECUTION-SPECIFICATION.md). Derive new milestones and Issues from that specification; preserve the independent NO-GO evidence gates #75 and #120.
+
 # Current execution state — 2026-12-23
 
 - [PR #570](https://github.com/mojtaba-arvin/demand-forecast-kit/pull/570) merged the public dataset screen into `main` at `3ffd8b941a53b119fb846ae86a532e0c8efac0b1`. Exact-head CI / PR gate and the reproducible performance benchmark workflow passed; the post-merge CI and Release Candidate workflows also passed on that merge SHA.
