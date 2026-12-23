@@ -25,8 +25,7 @@ and implemented by the standard-library-only public module
 - An optional evaluation reference binds the report artifact SHA-256, report
   schema version, dataset fingerprint, model ID, and model version. The
   validator rejects a report produced for another dataset or model version.
-- `status` distinguishes `complete`, `partial`, `fallback`, and
-  `abstained`. Partial/fallback/abstained outputs require explicit
+- `status` distinguishes `complete`, `partial`, `fallback`. Partial/fallback/abstained outputs require explicit
   limitations; fallback outputs also require a reason.
 - Canonical JSON sorts object keys, uses compact separators, preserves Unicode,
   and rejects NaN/Infinity and duplicate object keys when decoding.
