@@ -80,7 +80,9 @@ def validate_forecast_artifact(
         raise ValueError("stale model version does not match expected_model_version")
 
     status = data["status"]
-    if status not in {"complete", "partial", "fallback", "abstained"}:
+    if not isinstance(status, str) or status not in {
+        "complete", "partial", "fallback", "abstained"
+    }:
         raise ValueError("status must be complete, partial, fallback, or abstained")
     limitations = data["limitations"]
     if not isinstance(limitations, list) or any(
@@ -171,6 +173,8 @@ def validate_forecast_artifact(
         _fingerprint(reference["dataset_fingerprint"], "evaluation_reference.dataset_fingerprint")
         if type(reference["schema_version"]) is not int or reference["schema_version"] < 1:
             raise ValueError("evaluation_reference.schema_version must be a positive integer")
+        _nonblank(reference["model_id"], "evaluation_reference.model_id")
+        _nonblank(reference["model_version"], "evaluation_reference.model_version")
         if reference["dataset_fingerprint"] != dataset_fingerprint:
             raise ValueError("evaluation reference must use the same dataset fingerprint")
         if reference["model_id"] != data["model_id"]:
@@ -220,6 +224,6 @@ def deserialize_forecast_artifact(
                 ValueError(f"non-finite JSON number is not allowed: {value}")
             ),
         )
-    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+    except (json.JSONDecodeError, UnicodeDecodeError, TypeError) as exc:
         raise ValueError("artifact payload must be valid JSON") from exc
     return validate_forecast_artifact(parsed, expected_model_version=expected_model_version)
