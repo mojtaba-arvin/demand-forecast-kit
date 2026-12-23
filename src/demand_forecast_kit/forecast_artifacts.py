@@ -17,9 +17,10 @@ _UNIT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._*/^()%-]*$")
 def _as_mapping(value: object, field: str) -> Mapping[str, object]:
     if not isinstance(value, Mapping):
         raise ValueError(f"{field} must be an object")
-    if any(not isinstance(key, str) for key in value):
+    mapping = cast(Mapping[object, object], value)
+    if any(not isinstance(key, str) for key in mapping):
         raise ValueError(f"{field} object keys must be strings")
-    return cast(Mapping[str, object], value)
+    return cast(Mapping[str, object], mapping)
 
 
 def _timestamp(value: object, field: str) -> datetime:
