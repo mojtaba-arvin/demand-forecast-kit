@@ -17,6 +17,16 @@ from demand_forecast_kit.backtesting import (
 )
 from demand_forecast_kit.contracts import QuantileForecast
 from demand_forecast_kit.decisions import OrderRecommendation, newsvendor_order
+from demand_forecast_kit.feature_snapshots import (
+    CONTRACT_VERSION as FEATURE_SNAPSHOT_CONTRACT_VERSION,
+)
+from demand_forecast_kit.feature_snapshots import (
+    FeatureObservation,
+    FeatureSnapshot,
+    build_feature_snapshot,
+    deserialize_feature_snapshot,
+    serialize_feature_snapshot,
+)
 from demand_forecast_kit.forecast_artifacts import (
     CONTRACT_VERSION as FORECAST_ARTIFACT_CONTRACT_VERSION,
 )
@@ -77,6 +87,9 @@ __all__ = [
     "CandidateScore",
     "CrostonAdapter",
     "ForecastAdapter",
+    "FeatureObservation",
+    "FeatureSnapshot",
+    "FEATURE_SNAPSHOT_CONTRACT_VERSION",
     "FoldEvaluation",
     "InventoryEvaluationReport",
     "InventoryScenario",
@@ -90,7 +103,10 @@ __all__ = [
     "OrderRecommendation",
     "QuantileForecast",
     "FORECAST_ARTIFACT_CONTRACT_VERSION",
+    "build_feature_snapshot",
+    "deserialize_feature_snapshot",
     "deserialize_forecast_artifact",
+    "serialize_feature_snapshot",
     "serialize_forecast_artifact",
     "validate_forecast_artifact",
     "RollingOriginSplit",

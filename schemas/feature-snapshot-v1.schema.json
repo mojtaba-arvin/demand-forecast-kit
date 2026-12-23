@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mojtaba-arvin/demand-forecast-kit/blob/main/schemas/feature-snapshot-v1.schema.json",
+  "title": "Demand Forecast Kit point-in-time feature snapshot v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract_version", "snapshot_id", "forecast_origin", "observations"],
+  "properties": {
+    "contract_version": {"const": "1.0"},
+    "snapshot_id": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "forecast_origin": {"type": "string", "format": "date-time"},
+    "observations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "feature_id", "series_id", "event_time", "available_at", "value",
+          "value_status", "unit", "source_id", "source_fingerprint",
+          "transform_id", "transform_version", "missing_reason",
+          "forecast_model_id", "forecast_model_version"
+        ],
+        "properties": {
+          "feature_id": {"type": "string", "minLength": 1},
+          "series_id": {"type": "string", "minLength": 1},
+          "event_time": {"type": "string", "format": "date-time"},
+          "available_at": {"type": "string", "format": "date-time"},
+          "value": {"type": ["string", "number", "boolean", "null"]},
+          "value_status": {"enum": ["observed", "known_future", "forecasted", "missing"]},
+          "unit": {"type": "string", "minLength": 1},
+          "source_id": {"type": "string", "minLength": 1},
+          "source_fingerprint": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+          "transform_id": {"type": "string", "minLength": 1},
+          "transform_version": {"type": "string", "minLength": 1},
+          "missing_reason": {"type": ["string", "null"]},
+          "forecast_model_id": {"type": ["string", "null"]},
+          "forecast_model_version": {"type": ["string", "null"]}
+        },
+        "allOf": [
+          {
+            "if": {"properties": {"value_status": {"const": "missing"}}, "required": ["value_status"]},
+            "then": {
+              "properties": {
+                "value": {"type": "null"},
+                "missing_reason": {"type": "string", "minLength": 1},
+                "forecast_model_id": {"type": "null"},
+                "forecast_model_version": {"type": "null"}
+              }
+            },
+            "else": {
+              "properties": {
+                "value": {"not": {"type": "null"}},
+                "missing_reason": {"type": "null"}
+              }
+            }
+          },
+          {
+            "if": {"properties": {"value_status": {"const": "forecasted"}}, "required": ["value_status"]},
+            "then": {
+              "properties": {
+                "forecast_model_id": {"type": "string", "minLength": 1},
+                "forecast_model_version": {"type": "string", "minLength": 1}
+              }
+            },
+            "else": {
+              "properties": {
+                "forecast_model_id": {"type": "null"},
+                "forecast_model_version": {"type": "null"}
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}
