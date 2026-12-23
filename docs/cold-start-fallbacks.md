@@ -18,7 +18,7 @@ The policy version and actual thresholds are included in each decision record. T
 
 ## Cohort outcomes
 
-- **Zero history:** abstain. A peer-transfer candidate is eligible only when the policy explicitly lists required feature IDs, the target-series feature snapshot has the exact forecast origin, every required value is observed or known-future and available at that origin, and the compatible peer count meets the minimum. The current package does not implement a peer-transfer model, so it still abstains rather than inventing a forecast.
+- **Zero history:** abstain. A peer-transfer candidate is eligible only when the policy explicitly lists required feature IDs, the target-series feature snapshot has the exact forecast origin, every required value is observed or known-future and available at that origin, and the compatible peer count is accompanied by its own availability timestamp no later than the forecast origin. The current package does not implement a peer-transfer model, so it still abstains rather than inventing a forecast.
 - **Out of domain:** abstain when a peer search was requested but the compatible peer population is below the configured minimum.
 - **Short history:** use `seasonal-naive` only if registered; identify its marginal uncertainty as uncalibrated. Otherwise abstain.
 - **Sparse:** when the history minimum is met but fewer than the configured number of periods contain non-zero demand, use the same explicit baseline or abstain.
@@ -68,7 +68,7 @@ else:
     print(decision.to_dict())
 ```
 
-The returned decision is JSON-compatible and includes cohort, selected model/version, fallback reason, history counts, minimum history, peer population, feature snapshot identity, uncertainty method, and limitations.
+The returned decision is JSON-compatible and includes cohort, selected model/version, fallback reason, history counts, minimum history, peer population and its availability timestamp, feature snapshot identity, uncertainty method, and limitations.
 
 ## Evidence boundary
 
