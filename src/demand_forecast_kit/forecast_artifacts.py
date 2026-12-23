@@ -83,13 +83,13 @@ def validate_forecast_artifact(
     if not isinstance(status, str) or status not in {
         "complete", "partial", "fallback", "abstained"
     }:
-        raise ValueError("status must be complete, partial, fallback, or abstained")
+        raise ValueError("status must be complete, partial, or fallback")
     limitations = data["limitations"]
     if not isinstance(limitations, list) or any(
         not isinstance(item, str) or not item.strip() for item in limitations
     ):
         raise ValueError("limitations must be a list of non-empty strings")
-    if status in {"partial", "fallback", "abstained"} and not limitations:
+    if status in {"partial", "fallback"} and not limitations:
         raise ValueError(f"{status} artifacts must declare at least one limitation")
     if status == "fallback":
         _nonblank(data.get("fallback_reason"), "fallback_reason")
