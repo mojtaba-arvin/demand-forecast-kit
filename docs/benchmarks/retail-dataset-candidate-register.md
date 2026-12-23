@@ -347,3 +347,10 @@ This screen uses public repositories and research deposits only. Generated/synth
 3. Use BPI 2019 and Prozorro only as optional procurement-event supplements, clearly separated from retail replenishment outcomes. A future adapter may measure document/event-cycle timing, not physical supplier lead time.
 4. Use synthetic procurement datasets only for parser, schema, integration and failure-path tests. Label them synthetic in all artifacts; never use them for benchmark acceptance or empirical claims.
 5. Do not repeat SourceX outreach or any paid/private acquisition. Continue public-source discovery and inspect candidate files/metadata before promoting any source beyond a research lead.
+
+
+### Follow-up public retail screen — Kaufland Datathon case (2026-12-23)
+
+[Data Science Society — Kaufland retail supply-chain case](https://www.datasciencesociety.net/kaufland-case-2020/) describes two datasets supplied by Kaufland: one year of daily sales for approximately 100 items and a master-data file with order-unit/transport-unit quantities, minimum/maximum display stock, storage cost, expiry period and transport parameters. The published field description includes `sold_qty`, `stock_qty` (end-of-day store stock) and `the_date`.
+
+**Disposition:** promising real-retailer demand + end-of-day stock supplement, subject to obtaining the actual files and confirming their source terms/licence and exact date coverage. It does not document PO identifiers, PO creation timestamps, physical goods-receipt events/quantities, supplier identity or realized supplier lead times. A one-year series also cannot meet the frozen #75 requirement of 30 non-overlapping holdout windows at both 7- and 14-day horizons after training/purge. Therefore it is not accepted for #75 global correction or #120 full-chain evidence. It may be useful for limited demand/stockout or inventory-policy smoke tests only after raw-file audit and rights review; do not claim empirical replenishment economics from transport parameters.
