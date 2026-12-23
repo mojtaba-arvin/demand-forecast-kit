@@ -83,6 +83,7 @@ from demand_forecast_kit.forecast_artifacts import deserialize_forecast_artifact
 artifact = deserialize_forecast_artifact(
     payload,
     expected_model_version="2.1.0",
+    expected_unit="each",
 )
 ```
 
@@ -93,7 +94,7 @@ example against the published schema:
 python -m pip install "jsonschema>=4.25,<5"
 python examples/forecast-artifact-consumer/validate.py \
   tests/fixtures/forecast-artifact-v1-probabilistic.json \
-  --expected-model-version 2.1.0
+  --expected-model-version 2.1.0 --expected-unit each
 ```
 
 The example checks the JSON Schema and the cross-field chronology, period,
