@@ -275,7 +275,7 @@ def test_missing_intermittent_adapters_use_baseline_or_abstain() -> None:
     assert decision.selected_model_id == "seasonal-naive"
     assert decision.used_fallback
 
-    no_baseline = make_router(model_ids=("croston-optimized",)).select(
+    no_baseline = make_router(model_ids=("unrelated",)).select(
         "sku-intermittent",
         [0.0] * 27 + [2.0, 0.0, 3.0, 0.0, 4.0],
         forecast_origin=_ORIGIN,
