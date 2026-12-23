@@ -96,9 +96,10 @@ def test_evaluation_reference_binds_dataset_and_model(artifact: dict) -> None:
         "model_id": artifact["model_id"],
         "model_version": artifact["model_version"],
     }
-    assert validate_forecast_artifact(artifact)["evaluation_reference"] == artifact[
-        "evaluation_reference"
-    ]
+    assert (
+        validate_forecast_artifact(artifact)["evaluation_reference"]
+        == artifact["evaluation_reference"]
+    )
 
     artifact["evaluation_reference"]["dataset_fingerprint"] = "sha256:" + "c" * 64
     with pytest.raises(ValueError, match="same dataset fingerprint"):
