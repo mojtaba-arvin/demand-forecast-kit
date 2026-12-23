@@ -1,3 +1,16 @@
+# Current execution state — 2026-12-23
+
+- [PR #570](https://github.com/mojtaba-arvin/demand-forecast-kit/pull/570) merged the public dataset screen into `main` at `3ffd8b941a53b119fb846ae86a532e0c8efac0b1`. Exact-head CI / PR gate and the reproducible performance benchmark workflow passed; the post-merge CI and Release Candidate workflows also passed on that merge SHA.
+- Guarded Gateway GH-005 request [#13169](https://github.com/mojtaba-arvin/github-agent-gateway/issues/13169) deleted the superseded `research/public-dataset-screen-20261223` branch. Gateway returned `status=ok`, GitHub accepted the delete with HTTP 204, and the exact ref read-back returned 404. The unique content is preserved in merged PR #570.
+- Live repository inventory after that work: protected `main` only, zero open PRs, and no active non-default branches. The pending-work index records no active implementation work.
+- [Issue #523](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/523) is closed as `not_planned` because the owner directed that no SourceX route be pursued. No request, contact, quote, purchase, or data transfer occurred. Historical SourceX research below is retained only as an audit record; it is not an active path.
+- [Issue #529](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/529) is closed as completed: pinned per-series FreshRetailNet-LT coverage was quantified and its same-publisher lineage / missing methodology limits were documented. It is not independent #75 evidence and does not satisfy #120.
+- [Issue #73](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/73) remains optional and non-blocking. Live Railway validation still requires a disposable synthetic-only target, a dedicated read-only identity, independently generated five-resource counts, and owner/operator confirmation; no live validation is claimed.
+- [Issue #75](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/75) remains OPEN / NO-GO. [Issue #120](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/120) remains OPEN / NO-GO. No independently rights-cleared public source currently satisfies the required evidence gates. Global calibration correction remains disabled; chronology, holdouts, cohort minima, and acceptance thresholds are unchanged.
+- Continue only public, rights-aware candidate discovery. Do not use synthetic datasets as empirical evidence, do not repeat completed dead-end lookups without new source metadata, and do not weaken either acceptance gate.
+
+---
+
 ## Verified live reconciliation — 2026-12-22 multi-level retail ERP study screen
 
 - **BYOD / local Self-Data workflow (#253/#255/#256): COMPLETE.** #255 and #256 record the architecture/adoption decision; #253 was implemented in PR #257 and merged at `8062afcf924b28fdf78baccc745c0f4274dca9e3`. ADR 0020, `docs/data-capability-matrix.md`, and `docs/quickstart.md` document the capability-scoped local CSV/Parquet workflow. This completion does not change the separate #75/#120 empirical gates.
