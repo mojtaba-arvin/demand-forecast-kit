@@ -52,6 +52,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Validate a DFK forecast artifact independently.")
     parser.add_argument("artifact", type=Path)
     parser.add_argument("--expected-model-version")
+    parser.add_argument("--expected-unit")
     args = parser.parse_args()
 
     root = Path(__file__).resolve().parents[2]
@@ -63,6 +64,8 @@ def main() -> int:
     validate_semantics(artifact)
     if args.expected_model_version and artifact["model_version"] != args.expected_model_version:
         raise ValueError("artifact model version is stale for this consumer")
+    if args.expected_unit and artifact["unit"] != args.expected_unit:
+        raise ValueError("artifact unit does not match this consumer")
     print(f"valid forecast artifact v1: {artifact['forecast_run_id']}")
     return 0
 
