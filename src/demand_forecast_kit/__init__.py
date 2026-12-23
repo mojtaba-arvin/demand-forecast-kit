@@ -15,6 +15,11 @@ from demand_forecast_kit.backtesting import (
     run_backtest,
     write_evaluation_artifact,
 )
+from demand_forecast_kit.cold_start import (
+    ColdStartDecision,
+    ColdStartPolicy,
+    ColdStartRouter,
+)
 from demand_forecast_kit.contracts import QuantileForecast
 from demand_forecast_kit.decisions import OrderRecommendation, newsvendor_order
 from demand_forecast_kit.feature_snapshots import (
@@ -85,6 +90,9 @@ __all__ = [
     "BacktestQualification",
     "BacktestReport",
     "CandidateScore",
+    "ColdStartDecision",
+    "ColdStartPolicy",
+    "ColdStartRouter",
     "CrostonAdapter",
     "ForecastAdapter",
     "FeatureObservation",
