@@ -6,8 +6,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from demand_forecast_kit.contracts import QuantileForecast
 from demand_forecast_kit.cold_start import ColdStartPolicy, ColdStartRouter
+from demand_forecast_kit.contracts import QuantileForecast
 from demand_forecast_kit.feature_snapshots import FeatureObservation, build_feature_snapshot
 
 
