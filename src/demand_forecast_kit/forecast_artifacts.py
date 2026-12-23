@@ -243,7 +243,7 @@ def deserialize_forecast_artifact(
     *,
     expected_model_version: str | None = None,
     expected_unit: str | None = None,
-) -> dict[str, Any>:
+) -> dict[str, Any]:
     """Parse strict JSON, reject duplicate keys/non-finite constants, and validate v1."""
 
     def unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
