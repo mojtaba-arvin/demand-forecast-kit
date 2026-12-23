@@ -3,7 +3,7 @@
 """Synthetic tests for point-in-time feature snapshots."""
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 from jsonschema import Draft202012Validator
@@ -15,7 +15,7 @@ from demand_forecast_kit.feature_snapshots import (
     serialize_feature_snapshot,
 )
 
-_ORIGIN = datetime(2026, 1, 1, tzinfo=timezone.utc)
+_ORIGIN = datetime(2026, 1, 1, tzinfo=UTC)
 _FINGERPRINT = "sha256:" + "a" * 64
 
 
