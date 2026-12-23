@@ -170,6 +170,8 @@ def _normalize_observation(
         if item.missing_reason is not None:
             raise ValueError("missing_reason is only valid for missing feature values")
 
+    forecast_model_id: str | None = None
+    forecast_model_version: str | None = None
     if value_status == "forecasted":
         forecast_model_id = _nonblank(item.forecast_model_id, "forecast_model_id")
         forecast_model_version = _nonblank(
