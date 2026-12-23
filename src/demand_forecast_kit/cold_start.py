@@ -53,9 +53,8 @@ class ColdStartPolicy:
             or not 0.0 < self.max_intermittent_nonzero_rate < 1.0
         ):
             raise ValueError("max_intermittent_nonzero_rate must be between zero and one")
-        if (
-            len(set(self.required_peer_feature_ids)) != len(self.required_peer_feature_ids)
-            or any(not item.strip() for item in self.required_peer_feature_ids)
+        if len(set(self.required_peer_feature_ids)) != len(self.required_peer_feature_ids) or any(
+            not item.strip() for item in self.required_peer_feature_ids
         ):
             raise ValueError("required_peer_feature_ids must be unique non-blank feature IDs")
 
@@ -206,8 +205,7 @@ class ColdStartRouter:
                 )
             snapshot_id = feature_snapshot.snapshot_id
             if any(
-                observation.series_id != series_id
-                for observation in feature_snapshot.observations
+                observation.series_id != series_id for observation in feature_snapshot.observations
             ):
                 raise ValueError("peer feature snapshot must describe the target series")
             usable_feature_ids = {
@@ -275,9 +273,7 @@ class ColdStartRouter:
             selected = self._adapters.get("seasonal-naive")
             used_fallback = selected is not None
             abstained = selected is None
-            uncertainty_method = (
-                "uncalibrated_baseline" if selected is not None else "unavailable"
-            )
+            uncertainty_method = "uncalibrated_baseline" if selected is not None else "unavailable"
             reason = (
                 "history or non-zero activity is below the configured minimum; "
                 "use the seasonal-naive baseline only as an explicitly uncalibrated fallback"
@@ -336,9 +332,7 @@ class ColdStartRouter:
             minimum_history_observations=minimum_history,
             peer_population_count=peer_population_count,
             peer_population_available_at=(
-                peer_population_origin.isoformat()
-                if peer_population_origin is not None
-                else None
+                peer_population_origin.isoformat() if peer_population_origin is not None else None
             ),
             peer_transfer_eligible=peer_transfer_eligible,
             feature_snapshot_id=snapshot_id,
