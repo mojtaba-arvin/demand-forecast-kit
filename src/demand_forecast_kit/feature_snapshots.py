@@ -10,7 +10,7 @@ import math
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 from typing import cast
 
 CONTRACT_VERSION = "1.0"
@@ -80,7 +80,7 @@ def _timestamp(value: object, field: str) -> datetime:
         raise ValueError(f"{field} must be a timezone-aware datetime")
     if value.tzinfo is None or value.utcoffset() is None:
         raise ValueError(f"{field} must include an explicit timezone")
-    return value.astimezone(timezone.utc)
+    return value.astimezone(UTC)
 
 
 def _parse_timestamp(value: object, field: str) -> datetime:
@@ -94,7 +94,7 @@ def _parse_timestamp(value: object, field: str) -> datetime:
 
 
 def _format_timestamp(value: datetime) -> str:
-    return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+    return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
 def _nonblank(value: object, field: str) -> str:
