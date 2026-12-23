@@ -11,7 +11,7 @@ from typing import Any
 
 CONTRACT_VERSION = "1.0"
 _FINGERPRINT_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
-_TIMESTAMP_FIELDS = ("forecast_origin", "training_cutoff", "generated_at")
+_UNIT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._*/^()%-]*$")
 
 
 def _timestamp(value: Any, field: str) -> datetime:
@@ -32,6 +32,12 @@ def _nonblank(value: Any, field: str) -> str:
     return value
 
 
+def _fingerprint(value: Any, field: str) -> str:
+    if not isinstance(value, str) or not _FINGERPRINT_RE.fullmatch(value):
+        raise ValueError(f"{field} must use sha256:<64 lowercase hex characters>")
+    return value
+
+
 def validate_forecast_artifact(
     artifact: Mapping[str, Any], *, expected_model_version: str | None = None
 ) -> dict[str, Any]:
@@ -48,10 +54,10 @@ def validate_forecast_artifact(
         "target", "unit", "forecast_origin", "training_cutoff", "generated_at",
         "horizon", "frequency", "timezone", "periods", "quantiles", "model_id",
         "model_version", "feature_snapshot_id", "dataset_fingerprint",
-        "evaluation_reference", "limitations",
+        "evaluation_reference", "limitations", "status",
     }
     missing = required - data.keys()
-    extra = data.keys() - required
+    extra = data.keys() - required - {"fallback_reason"}
     if missing:
         raise ValueError(f"missing required artifact fields: {', '.join(sorted(missing))}")
     if extra:
@@ -63,11 +69,30 @@ def validate_forecast_artifact(
     if version != CONTRACT_VERSION:
         raise ValueError(f"unsupported contract version: {version}")
 
-    for field in ("forecast_run_id", "series_id", "series_grain", "target", "unit",
-                  "frequency", "timezone", "model_id", "model_version", "feature_snapshot_id"):
+    for field in (
+        "forecast_run_id", "series_id", "series_grain", "target", "unit",
+        "frequency", "timezone", "model_id", "model_version", "feature_snapshot_id",
+    ):
         _nonblank(data[field], field)
+    if not _UNIT_RE.fullmatch(data["unit"]):
+        raise ValueError("unit must be a compact UCUM-style or domain-specific unit code")
     if expected_model_version is not None and data["model_version"] != expected_model_version:
         raise ValueError("stale model version does not match expected_model_version")
+
+    status = data["status"]
+    if status not in {"complete", "partial", "fallback", "abstained"}:
+        raise ValueError("status must be complete, partial, fallback, or abstained")
+    limitations = data["limitations"]
+    if not isinstance(limitations, list) or any(
+        not isinstance(item, str) or not item.strip() for item in limitations
+    ):
+        raise ValueError("limitations must be a list of non-empty strings")
+    if status in {"partial", "fallback", "abstained"} and not limitations:
+        raise ValueError(f"{status} artifacts must declare at least one limitation")
+    if status == "fallback":
+        _nonblank(data.get("fallback_reason"), "fallback_reason")
+    elif "fallback_reason" in data:
+        raise ValueError("fallback_reason is only valid when status is fallback")
 
     origin = _timestamp(data["forecast_origin"], "forecast_origin")
     cutoff = _timestamp(data["training_cutoff"], "training_cutoff")
@@ -122,26 +147,37 @@ def validate_forecast_artifact(
                 raise ValueError("forecast values must be finite and non-negative")
             values.append(numeric)
         normalized[level] = values
+    if 0.5 not in normalized:
+        raise ValueError("quantiles must include the 0.5 median; point forecasts use median-only output")
     levels = sorted(normalized)
     for step in range(horizon):
-        if any(normalized[left][step] > normalized[right][step]
-               for left, right in zip(levels, levels[1:])):
+        if any(
+            normalized[left][step] > normalized[right][step]
+            for left, right in zip(levels, levels[1:])
+        ):
             raise ValueError("quantile values must be non-decreasing at every horizon step")
 
-    if not isinstance(data["dataset_fingerprint"], str) or not _FINGERPRINT_RE.fullmatch(
-        data["dataset_fingerprint"]
-    ):
-        raise ValueError("dataset_fingerprint must use sha256:<64 lowercase hex characters>")
+    dataset_fingerprint = _fingerprint(data["dataset_fingerprint"], "dataset_fingerprint")
     reference = data["evaluation_reference"]
     if reference is not None:
-        _nonblank(reference, "evaluation_reference")
-    limitations = data["limitations"]
-    if not isinstance(limitations, list) or any(
-        not isinstance(item, str) or not item.strip() for item in limitations
-    ):
-        raise ValueError("limitations must be a list of non-empty strings")
+        if not isinstance(reference, Mapping):
+            raise ValueError("evaluation_reference must be an object or null")
+        expected_fields = {
+            "artifact_sha256", "schema_version", "dataset_fingerprint", "model_id", "model_version"
+        }
+        if set(reference) != expected_fields:
+            raise ValueError("evaluation_reference must contain the complete immutable report identity")
+        _fingerprint(reference["artifact_sha256"], "evaluation_reference.artifact_sha256")
+        _fingerprint(reference["dataset_fingerprint"], "evaluation_reference.dataset_fingerprint")
+        if type(reference["schema_version"]) is not int or reference["schema_version"] < 1:
+            raise ValueError("evaluation_reference.schema_version must be a positive integer")
+        if reference["dataset_fingerprint"] != dataset_fingerprint:
+            raise ValueError("evaluation reference must use the same dataset fingerprint")
+        if reference["model_id"] != data["model_id"]:
+            raise ValueError("evaluation reference must use the same model_id")
+        if reference["model_version"] != data["model_version"]:
+            raise ValueError("evaluation reference must use the same model_version")
 
-    # Normalize numeric keys and values so serialization is stable across callers.
     data["quantiles"] = {
         format(level, ".15g"): normalized[level] for level in levels
     }
