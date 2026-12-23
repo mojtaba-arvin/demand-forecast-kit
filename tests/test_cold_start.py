@@ -294,7 +294,9 @@ def test_decision_is_json_compatible_and_deterministic() -> None:
     second = router.select("sku-short", [1.0, 0.0], forecast_origin=_ORIGIN, horizon=3)
 
     assert first.to_dict() == second.to_dict()
-    assert json.dumps(first.to_dict(), sort_keys=True) == json.dumps(second.to_dict(), sort_keys=True)
+    assert json.dumps(first.to_dict(), sort_keys=True) == json.dumps(
+        second.to_dict(), sort_keys=True
+    )
 
 
 @pytest.mark.parametrize(
