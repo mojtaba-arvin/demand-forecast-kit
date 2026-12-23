@@ -78,6 +78,7 @@ class ColdStartDecision:
     nonzero_rate: float
     minimum_history_observations: int
     peer_population_count: int | None
+    peer_population_available_at: str | None
     peer_transfer_eligible: bool
     feature_snapshot_id: str | None
     uncertainty_method: UncertaintyMethod
@@ -100,6 +101,7 @@ class ColdStartDecision:
             "nonzero_rate": self.nonzero_rate,
             "minimum_history_observations": self.minimum_history_observations,
             "peer_population_count": self.peer_population_count,
+            "peer_population_available_at": self.peer_population_available_at,
             "peer_transfer_eligible": self.peer_transfer_eligible,
             "feature_snapshot_id": self.feature_snapshot_id,
             "uncertainty_method": self.uncertainty_method,
@@ -159,6 +161,7 @@ class ColdStartRouter:
         horizon: int,
         feature_snapshot: FeatureSnapshot | None = None,
         peer_population_count: int | None = None,
+        peer_population_available_at: datetime | str | None = None,
     ) -> ColdStartDecision:
         """Return a deterministic fallback decision without changing model policy."""
         if not series_id.strip():
@@ -169,8 +172,19 @@ class ColdStartRouter:
             type(peer_population_count) is not int or peer_population_count < 0
         ):
             raise ValueError("peer_population_count must be a non-negative integer")
+        if (peer_population_count is None) != (peer_population_available_at is None):
+            raise ValueError(
+                "peer_population_count and its availability timestamp must be supplied together"
+            )
 
         origin = _parse_origin(forecast_origin)
+        peer_population_origin = (
+            _parse_origin(peer_population_available_at)
+            if peer_population_available_at is not None
+            else None
+        )
+        if peer_population_origin is not None and peer_population_origin > origin:
+            raise ValueError("peer population was not available at forecast_origin")
         values = tuple(float(value) for value in history)
         if any(not isfinite(value) or value < 0.0 for value in values):
             raise ValueError("history values must be finite and non-negative")
@@ -210,6 +224,7 @@ class ColdStartRouter:
             peer_features_available
             and peer_population_count is not None
             and peer_population_count >= self.policy.min_peer_population
+            and peer_population_origin is not None
         )
 
         if not values:
@@ -320,6 +335,11 @@ class ColdStartRouter:
             nonzero_rate=nonzero_rate,
             minimum_history_observations=minimum_history,
             peer_population_count=peer_population_count,
+            peer_population_available_at=(
+                peer_population_origin.isoformat()
+                if peer_population_origin is not None
+                else None
+            ),
             peer_transfer_eligible=peer_transfer_eligible,
             feature_snapshot_id=snapshot_id,
             uncertainty_method=uncertainty_method,
