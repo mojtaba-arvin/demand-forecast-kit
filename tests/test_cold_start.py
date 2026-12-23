@@ -10,7 +10,6 @@ from demand_forecast_kit.cold_start import ColdStartPolicy, ColdStartRouter
 from demand_forecast_kit.contracts import QuantileForecast
 from demand_forecast_kit.feature_snapshots import FeatureObservation, build_feature_snapshot
 
-
 _ORIGIN = datetime(2026, 1, 1, tzinfo=UTC)
 _FINGERPRINT = "sha256:" + "a" * 64
 
