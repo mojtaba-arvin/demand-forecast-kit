@@ -104,6 +104,11 @@ def test_evaluation_reference_binds_dataset_and_model(artifact: dict) -> None:
     with pytest.raises(ValueError, match="same dataset fingerprint"):
         validate_forecast_artifact(artifact)
 
+    artifact["evaluation_reference"]["dataset_fingerprint"] = artifact["dataset_fingerprint"]
+    artifact["model_version"] = "2.2.0"
+    with pytest.raises(ValueError, match="same model_version"):
+        validate_forecast_artifact(artifact)
+
 
 def test_fallback_and_partial_states_require_explanations(artifact: dict) -> None:
     artifact["status"] = "fallback"
@@ -143,6 +148,11 @@ def test_invalid_artifact_metadata_is_rejected(
         validate_forecast_artifact(artifact, expected_model_version=expected)
 
 
+def test_consumer_expected_unit_mismatch_is_rejected(artifact: dict) -> None:
+    with pytest.raises(ValueError, match="unit mismatch"):
+        validate_forecast_artifact(artifact, expected_unit="kg")
+
+
 def test_missing_lineage_is_rejected(artifact: dict) -> None:
     del artifact["feature_snapshot_id"]
 
@@ -161,6 +171,13 @@ def test_training_cutoff_cannot_follow_forecast_origin(artifact: dict) -> None:
     artifact["training_cutoff"] = "2026-12-02T00:00:00Z"
 
     with pytest.raises(ValueError, match="training_cutoff"):
+        validate_forecast_artifact(artifact)
+
+
+def test_period_boundaries_must_have_positive_duration(artifact: dict) -> None:
+    artifact["periods"][0]["end"] = artifact["periods"][0]["start"]
+
+    with pytest.raises(ValueError, match="earlier than end"):
         validate_forecast_artifact(artifact)
 
 
@@ -199,7 +216,7 @@ def test_consumer_example_validates_without_importing_demand_forecast_kit() -> N
     script = ROOT / "examples" / "forecast-artifact-consumer" / "validate.py"
     fixture = FIXTURES / "forecast-artifact-v1-probabilistic.json"
     result = subprocess.run(
-        [sys.executable, str(script), str(fixture), "--expected-model-version", "2.1.0"],
+        [sys.executable, str(script), str(fixture), "--expected-model-version", "2.1.0", "--expected-unit", "each"],
         check=False,
         capture_output=True,
         text=True,
