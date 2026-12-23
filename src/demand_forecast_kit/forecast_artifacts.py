@@ -39,7 +39,8 @@ def _fingerprint(value: Any, field: str) -> str:
 
 
 def validate_forecast_artifact(
-    artifact: Mapping[str, Any], *, expected_model_version: str | None = None
+    artifact: Mapping[str, Any], *, expected_model_version: str | None = None,
+    expected_unit: str | None = None,
 ) -> dict[str, Any]:
     """Validate a v1 artifact and return a detached JSON-compatible dictionary.
 
@@ -76,6 +77,8 @@ def validate_forecast_artifact(
         _nonblank(data[field], field)
     if not _UNIT_RE.fullmatch(data["unit"]):
         raise ValueError("unit must be a compact UCUM-style or domain-specific unit code")
+    if expected_unit is not None and data["unit"] != expected_unit:
+        raise ValueError("unit mismatch: artifact unit does not match expected_unit")
     if expected_model_version is not None and data["model_version"] != expected_model_version:
         raise ValueError("stale model version does not match expected_model_version")
 
@@ -193,11 +196,12 @@ def validate_forecast_artifact(
 
 
 def serialize_forecast_artifact(
-    artifact: Mapping[str, Any], *, expected_model_version: str | None = None
+    artifact: Mapping[str, Any], *, expected_model_version: str | None = None,
+    expected_unit: str | None = None,
 ) -> str:
     """Validate and serialize an artifact using canonical UTF-8 JSON semantics."""
     validated = validate_forecast_artifact(
-        artifact, expected_model_version=expected_model_version
+        artifact, expected_model_version=expected_model_version, expected_unit=expected_unit
     )
     return json.dumps(
         validated, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
@@ -205,7 +209,8 @@ def serialize_forecast_artifact(
 
 
 def deserialize_forecast_artifact(
-    payload: str | bytes, *, expected_model_version: str | None = None
+    payload: str | bytes, *, expected_model_version: str | None = None,
+    expected_unit: str | None = None,
 ) -> dict[str, Any]:
     """Parse strict JSON, reject duplicate keys/non-finite constants, and validate v1."""
     def unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -226,4 +231,6 @@ def deserialize_forecast_artifact(
         )
     except (json.JSONDecodeError, UnicodeDecodeError, TypeError) as exc:
         raise ValueError("artifact payload must be valid JSON") from exc
-    return validate_forecast_artifact(parsed, expected_model_version=expected_model_version)
+    return validate_forecast_artifact(
+        parsed, expected_model_version=expected_model_version, expected_unit=expected_unit
+    )
