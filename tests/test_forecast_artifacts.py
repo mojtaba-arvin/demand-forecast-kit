@@ -130,8 +130,7 @@ def test_duplicate_json_keys_and_non_finite_constants_are_rejected(artifact: dic
 
 def test_consumer_can_validate_without_importing_package_internals(artifact: dict) -> None:
     # The public interchange surface is one module and standard-library-only.
-    from demand_forecast_kit.forecast_artifacts import validate_forecast_artifact as consumer_validate
+    consumer_payload = json.loads(serialize_forecast_artifact(artifact))
+    validated = validate_forecast_artifact(consumer_payload)
 
-    assert consumer_validate(json.loads(serialize_forecast_artifact(artifact)))["forecast_run_id"] == (
-        "run-2026-12-23-001"
-    )
+    assert validated["forecast_run_id"] == "run-2026-12-23-001"
