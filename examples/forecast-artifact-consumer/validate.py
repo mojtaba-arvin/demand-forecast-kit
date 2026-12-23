@@ -44,7 +44,7 @@ def validate_semantics(artifact: dict[str, Any]) -> None:
         if any(not math.isfinite(value) or value < 0 for value in values):
             raise ValueError("quantile values must be finite and non-negative")
     for step in range(horizon):
-        if any(left[1][step] > right[1][step] for left, right in zip(levels, levels[1:])):
+        if any(left[1][step] > right[1][step] for left, right in zip(levels, levels[1:], strict=True)):
             raise ValueError("quantile values cross at a forecast step")
 
 
