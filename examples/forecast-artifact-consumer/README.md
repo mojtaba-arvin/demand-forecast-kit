@@ -10,7 +10,7 @@ From the repository root:
 python -m pip install "jsonschema>=4.25,<5"
 python examples/forecast-artifact-consumer/validate.py \
   tests/fixtures/forecast-artifact-v1-probabilistic.json \
-  --expected-model-version 2.1.0
+  --expected-model-version 2.1.0 --expected-unit each
 ```
 
 The example checks the structural JSON Schema and the cross-field chronology,
