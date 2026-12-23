@@ -51,7 +51,7 @@ def make_router(
 ) -> ColdStartRouter:
     return ColdStartRouter(
         [StubAdapter(model_id) for model_id in model_ids],
-        policy=policy,
+        policy=policy or ColdStartPolicy(required_peer_feature_ids=("category",)),
     )
 
 
@@ -63,7 +63,7 @@ def make_snapshot(*, value_status: str = "observed"):
         kwargs = {"forecast_model_id": "metadata-forecast", "forecast_model_version": "1.0"}
     observation = FeatureObservation(
         feature_id="category",
-        series_id="sku-peer",
+        series_id="new-sku",
         event_time=event_time,
         available_at=_ORIGIN,
         value="beverage",
@@ -111,6 +111,44 @@ def test_zero_history_peer_transfer_is_only_eligible_with_origin_safe_features_a
     assert decision.abstained
     assert decision.selected_model_id is None
     assert "no peer-transfer implementation is available" in decision.reason
+
+
+def test_peer_transfer_requires_explicit_feature_policy() -> None:
+    router = ColdStartRouter([StubAdapter("seasonal-naive")])
+    decision = router.select(
+        "new-sku",
+        [],
+        forecast_origin=_ORIGIN,
+        horizon=7,
+        feature_snapshot=make_snapshot(),
+        peer_population_count=10,
+    )
+    assert not decision.peer_transfer_eligible
+    assert decision.abstained
+
+
+def test_peer_snapshot_must_describe_the_target_series() -> None:
+    observation = FeatureObservation(
+        feature_id="category",
+        series_id="different-sku",
+        event_time=_ORIGIN - timedelta(days=1),
+        available_at=_ORIGIN,
+        value="beverage",
+        value_status="observed",
+        unit="category",
+        source_id="catalog",
+        source_fingerprint=_FINGERPRINT,
+    )
+    snapshot = build_feature_snapshot([observation], forecast_origin=_ORIGIN)
+    with pytest.raises(ValueError, match="must describe the target series"):
+        make_router().select(
+            "new-sku",
+            [],
+            forecast_origin=_ORIGIN,
+            horizon=7,
+            feature_snapshot=snapshot,
+            peer_population_count=10,
+        )
 
 
 def test_empty_peer_population_is_out_of_domain_and_abstains() -> None:
@@ -266,6 +304,8 @@ def test_decision_is_json_compatible_and_deterministic() -> None:
         ({"min_nonzero_observations": 0}, "positive integer"),
         ({"min_peer_population": 0}, "positive integer"),
         ({"max_intermittent_nonzero_rate": 1.0}, "between zero and one"),
+        ({"required_peer_feature_ids": ("",)}, "unique non-blank"),
+        ({"required_peer_feature_ids": ("category", "category")}, "unique non-blank"),
     ],
 )
 def test_policy_rejects_invalid_thresholds(kwargs: dict[str, object], message: str) -> None:
