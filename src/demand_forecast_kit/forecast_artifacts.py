@@ -153,12 +153,12 @@ def validate_forecast_artifact(
             values.append(numeric)
         normalized[level] = values
     if 0.5 not in normalized:
-        raise ValueError("quantiles must include the 0.5 median; point forecasts use median-only output")
+        raise ValueError(\n            "quantiles must include the 0.5 median; point forecasts use median-only output"\n        )
     levels = sorted(normalized)
     for step in range(horizon):
         if any(
             normalized[left][step] > normalized[right][step]
-            for left, right in zip(levels, levels[1:])
+            for left, right in zip(levels, levels[1:], strict=True)
         ):
             raise ValueError("quantile values must be non-decreasing at every horizon step")
 
@@ -171,7 +171,7 @@ def validate_forecast_artifact(
             "artifact_sha256", "schema_version", "dataset_fingerprint", "model_id", "model_version"
         }
         if set(reference) != expected_fields:
-            raise ValueError("evaluation_reference must contain the complete immutable report identity")
+            raise ValueError(\n                "evaluation_reference must contain the complete immutable report identity"\n            )
         _fingerprint(reference["artifact_sha256"], "evaluation_reference.artifact_sha256")
         _fingerprint(reference["dataset_fingerprint"], "evaluation_reference.dataset_fingerprint")
         if type(reference["schema_version"]) is not int or reference["schema_version"] < 1:
