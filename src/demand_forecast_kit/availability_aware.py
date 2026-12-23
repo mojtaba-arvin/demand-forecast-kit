@@ -69,7 +69,9 @@ def estimate_availability_aware_demand(
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"{name} must be a non-empty string")
     if history_window < 1 or min_history < 2 or min_history > history_window:
-        raise ValueError("history_window must be positive and min_history must be 2..history_window")
+        raise ValueError(
+            "history_window must be positive and min_history must be 2..history_window"
+        )
 
     has_fraction = "availability_fraction" in frame.columns
     rows = frame.sort(["series_id", "timestamp"]).iter_rows(named=True)
@@ -143,7 +145,11 @@ def estimate_availability_aware_demand(
                 "lower_bound": lower,
                 "upper_bound": upper,
                 "inferred_lost_demand": lost,
-                "estimate_status": "abstained" if estimate is None else ("observed" if status == "in_stock" else "estimated"),
+                "estimate_status": (
+                    "abstained"
+                    if estimate is None
+                    else ("observed" if status == "in_stock" else "estimated")
+                ),
                 "abstention_reason": reason,
                 "history_count": len(prior),
                 "confidence": confidence,
@@ -201,7 +207,9 @@ def evaluate_availability_aware_demand(frame: pl.DataFrame) -> pl.DataFrame:
             upper = row["upper_bound"]
             values = (actual, estimate, lower, upper)
             if any(value is None or not isinstance(value, (int, float)) for value in values):
-                raise ValueError("evaluated rows require numeric actual, estimate, and interval bounds")
+                raise ValueError(
+                    "evaluated rows require numeric actual, estimate, and interval bounds"
+                )
             numeric = tuple(float(value) for value in values)
             if any(not math.isfinite(value) for value in numeric):
                 raise ValueError("evaluation values must be finite")
