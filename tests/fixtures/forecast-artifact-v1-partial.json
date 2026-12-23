@@ -1,0 +1,39 @@
+{
+  "contract_version": "1.0",
+  "forecast_run_id": "run-golden-partial-001",
+  "series_id": "sku-17:warehouse-2",
+  "series_grain": "item-location",
+  "target": "demand",
+  "unit": "each",
+  "forecast_origin": "2026-12-01T00:00:00Z",
+  "training_cutoff": "2026-11-30T23:59:59Z",
+  "generated_at": "2026-12-01T00:00:02Z",
+  "horizon": 2,
+  "frequency": "P1D",
+  "timezone": "UTC",
+  "periods": [
+    {
+      "start": "2026-12-01T00:00:00Z",
+      "end": "2026-12-02T00:00:00Z"
+    },
+    {
+      "start": "2026-12-02T00:00:00Z",
+      "end": "2026-12-03T00:00:00Z"
+    }
+  ],
+  "quantiles": {
+    "0.5": [
+      4,
+      5
+    ]
+  },
+  "model_id": "seasonal-naive",
+  "model_version": "2.1.0",
+  "feature_snapshot_id": "no-exogenous-features",
+  "dataset_fingerprint": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "evaluation_reference": null,
+  "limitations": [
+    "one of three requested series was omitted because it lacked the configured training window"
+  ],
+  "status": "partial"
+}
