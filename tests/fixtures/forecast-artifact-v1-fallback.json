@@ -1,0 +1,40 @@
+{
+  "contract_version": "1.0",
+  "forecast_run_id": "run-golden-fallback-001",
+  "series_id": "sku-17:warehouse-2",
+  "series_grain": "item-location",
+  "target": "demand",
+  "unit": "each",
+  "forecast_origin": "2026-12-01T00:00:00Z",
+  "training_cutoff": "2026-11-30T23:59:59Z",
+  "generated_at": "2026-12-01T00:00:02Z",
+  "horizon": 2,
+  "frequency": "P1D",
+  "timezone": "UTC",
+  "periods": [
+    {
+      "start": "2026-12-01T00:00:00Z",
+      "end": "2026-12-02T00:00:00Z"
+    },
+    {
+      "start": "2026-12-02T00:00:00Z",
+      "end": "2026-12-03T00:00:00Z"
+    }
+  ],
+  "quantiles": {
+    "0.5": [
+      4,
+      5
+    ]
+  },
+  "model_id": "seasonal-naive-fallback",
+  "model_version": "1.0.0",
+  "feature_snapshot_id": "no-exogenous-features",
+  "dataset_fingerprint": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "evaluation_reference": null,
+  "limitations": [
+    "fallback adapter used; no model-specific evaluation reference is available"
+  ],
+  "status": "fallback",
+  "fallback_reason": "primary adapter did not qualify for the requested series"
+}
