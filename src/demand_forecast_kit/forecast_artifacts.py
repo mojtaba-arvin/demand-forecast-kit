@@ -39,7 +39,9 @@ def _fingerprint(value: Any, field: str) -> str:
 
 
 def validate_forecast_artifact(
-    artifact: Mapping[str, Any], *, expected_model_version: str | None = None,
+    artifact: Mapping[str, Any],
+    *,
+    expected_model_version: str | None = None,
     expected_unit: str | None = None,
 ) -> dict[str, Any]:
     """Validate a v1 artifact and return a detached JSON-compatible dictionary.
@@ -51,11 +53,27 @@ def validate_forecast_artifact(
         raise ValueError("artifact must be a mapping")
     data = dict(artifact)
     required = {
-        "contract_version", "forecast_run_id", "series_id", "series_grain",
-        "target", "unit", "forecast_origin", "training_cutoff", "generated_at",
-        "horizon", "frequency", "timezone", "periods", "quantiles", "model_id",
-        "model_version", "feature_snapshot_id", "dataset_fingerprint",
-        "evaluation_reference", "limitations", "status",
+        "contract_version",
+        "forecast_run_id",
+        "series_id",
+        "series_grain",
+        "target",
+        "unit",
+        "forecast_origin",
+        "training_cutoff",
+        "generated_at",
+        "horizon",
+        "frequency",
+        "timezone",
+        "periods",
+        "quantiles",
+        "model_id",
+        "model_version",
+        "feature_snapshot_id",
+        "dataset_fingerprint",
+        "evaluation_reference",
+        "limitations",
+        "status",
     }
     missing = required - data.keys()
     extra = data.keys() - required - {"fallback_reason"}
@@ -71,8 +89,16 @@ def validate_forecast_artifact(
         raise ValueError(f"unsupported contract version: {version}")
 
     for field in (
-        "forecast_run_id", "series_id", "series_grain", "target", "unit",
-        "frequency", "timezone", "model_id", "model_version", "feature_snapshot_id",
+        "forecast_run_id",
+        "series_id",
+        "series_grain",
+        "target",
+        "unit",
+        "frequency",
+        "timezone",
+        "model_id",
+        "model_version",
+        "feature_snapshot_id",
     ):
         _nonblank(data[field], field)
     if not _UNIT_RE.fullmatch(data["unit"]):
@@ -83,9 +109,7 @@ def validate_forecast_artifact(
         raise ValueError("stale model version does not match expected_model_version")
 
     status = data["status"]
-    if not isinstance(status, str) or status not in {
-        "complete", "partial", "fallback"
-    }:
+    if not isinstance(status, str) or status not in {"complete", "partial", "fallback"}:
         raise ValueError("status must be complete, partial, or fallback")
     limitations = data["limitations"]
     if not isinstance(limitations, list) or any(
@@ -170,7 +194,11 @@ def validate_forecast_artifact(
         if not isinstance(reference, Mapping):
             raise ValueError("evaluation_reference must be an object or null")
         expected_fields = {
-            "artifact_sha256", "schema_version", "dataset_fingerprint", "model_id", "model_version"
+            "artifact_sha256",
+            "schema_version",
+            "dataset_fingerprint",
+            "model_id",
+            "model_version",
         }
         if set(reference) != expected_fields:
             raise ValueError(
@@ -189,18 +217,16 @@ def validate_forecast_artifact(
         if reference["model_version"] != data["model_version"]:
             raise ValueError("evaluation reference must use the same model_version")
 
-    data["quantiles"] = {
-        format(level, ".15g"): normalized[level] for level in levels
-    }
-    data["periods"] = [
-        {"start": period["start"], "end": period["end"]} for period in periods
-    ]
+    data["quantiles"] = {format(level, ".15g"): normalized[level] for level in levels}
+    data["periods"] = [{"start": period["start"], "end": period["end"]} for period in periods]
     data["limitations"] = list(limitations)
     return data
 
 
 def serialize_forecast_artifact(
-    artifact: Mapping[str, Any], *, expected_model_version: str | None = None,
+    artifact: Mapping[str, Any],
+    *,
+    expected_model_version: str | None = None,
     expected_unit: str | None = None,
 ) -> str:
     """Validate and serialize an artifact using canonical UTF-8 JSON semantics."""
@@ -213,10 +239,13 @@ def serialize_forecast_artifact(
 
 
 def deserialize_forecast_artifact(
-    payload: str | bytes, *, expected_model_version: str | None = None,
+    payload: str | bytes,
+    *,
+    expected_model_version: str | None = None,
     expected_unit: str | None = None,
-) -> dict[str, Any]:
+) -> dict[str, Any>:
     """Parse strict JSON, reject duplicate keys/non-finite constants, and validate v1."""
+
     def unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
         result: dict[str, Any] = {}
         for key, value in pairs:
