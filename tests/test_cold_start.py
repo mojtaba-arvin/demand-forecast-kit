@@ -225,13 +225,13 @@ def test_sparse_series_uses_baseline_without_claiming_calibration() -> None:
 def test_intermittent_series_prefers_croston_when_conformal_history_is_sufficient() -> None:
     decision = make_router().select(
         "sku-intermittent",
-        [0.0] * 27 + [2.0, 0.0, 3.0],
+        [0.0] * 27 + [2.0, 0.0, 3.0, 0.0, 4.0],
         forecast_origin=_ORIGIN,
         horizon=7,
     )
 
     assert decision.cohort == "intermittent"
-    assert decision.nonzero_rate == pytest.approx(0.1)
+    assert decision.nonzero_rate == pytest.approx(3 / 32)
     assert decision.selected_model_id == "croston-optimized"
     assert decision.minimum_history_observations == 28
     assert decision.uncertainty_method == "conformal_intervals"
@@ -240,7 +240,7 @@ def test_intermittent_series_prefers_croston_when_conformal_history_is_sufficien
 def test_intermittent_series_uses_tsb_when_croston_is_unavailable() -> None:
     decision = make_router(model_ids=("tsb",)).select(
         "sku-intermittent",
-        [0.0] * 27 + [2.0, 0.0, 3.0],
+        [0.0] * 27 + [2.0, 0.0, 3.0, 0.0, 4.0],
         forecast_origin=_ORIGIN,
         horizon=7,
     )
@@ -254,7 +254,7 @@ def test_intermittent_series_falls_back_when_conformal_window_is_too_short() -> 
     policy = ColdStartPolicy(min_history_observations=5)
     decision = make_router(policy=policy).select(
         "sku-intermittent",
-        [0.0] * 7 + [2.0, 0.0, 3.0],
+        [0.0] * 7 + [2.0, 0.0, 3.0, 0.0, 4.0],
         forecast_origin=_ORIGIN,
         horizon=6,
     )
@@ -268,7 +268,7 @@ def test_intermittent_series_falls_back_when_conformal_window_is_too_short() -> 
 def test_missing_intermittent_adapters_use_baseline_or_abstain() -> None:
     decision = make_router(model_ids=("seasonal-naive",)).select(
         "sku-intermittent",
-        [0.0] * 27 + [2.0, 0.0, 3.0],
+        [0.0] * 27 + [2.0, 0.0, 3.0, 0.0, 4.0],
         forecast_origin=_ORIGIN,
         horizon=7,
     )
@@ -277,7 +277,7 @@ def test_missing_intermittent_adapters_use_baseline_or_abstain() -> None:
 
     no_baseline = make_router(model_ids=("croston-optimized",)).select(
         "sku-intermittent",
-        [0.0] * 27 + [2.0, 0.0, 3.0],
+        [0.0] * 27 + [2.0, 0.0, 3.0, 0.0, 4.0],
         forecast_origin=_ORIGIN,
         horizon=7,
     )
