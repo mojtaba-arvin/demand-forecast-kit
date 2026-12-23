@@ -111,13 +111,13 @@ class ColdStartDecision:
 def _parse_origin(value: datetime | str) -> datetime:
     if isinstance(value, datetime):
         parsed = value
-    elif isinstance(value, str) and value.strip():
+    else:
+        if not value.strip():
+            raise ValueError("forecast_origin must be a timezone-aware ISO-8601 timestamp")
         try:
             parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
         except ValueError as exc:
             raise ValueError("forecast_origin must be a timezone-aware ISO-8601 timestamp") from exc
-    else:
-        raise ValueError("forecast_origin must be a timezone-aware ISO-8601 timestamp")
     if parsed.tzinfo is None or parsed.utcoffset() is None:
         raise ValueError("forecast_origin must include an explicit timezone")
     return parsed.astimezone(UTC)
