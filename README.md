@@ -230,6 +230,7 @@ python -m pip install ".[dev]"
 ## Further documentation
 
 - [Quick start: local BYOD forecasting and backtesting](docs/quickstart.md)
+- [Versioned forecast artifact contract and independent consumer validation](docs/forecast-artifact-contract.md)
 - [Data capability and evidence matrix](docs/data-capability-matrix.md)
 - [Forecast and evaluation CLI](docs/cli.md)
 - [FastAPI and persisted runs](docs/api.md)
