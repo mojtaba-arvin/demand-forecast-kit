@@ -237,6 +237,19 @@ def test_intermittent_series_prefers_croston_when_conformal_history_is_sufficien
     assert decision.uncertainty_method == "conformal_intervals"
 
 
+def test_intermittent_series_uses_tsb_when_croston_is_unavailable() -> None:
+    decision = make_router(model_ids=("tsb",)).select(
+        "sku-intermittent",
+        [0.0] * 27 + [2.0, 0.0, 3.0],
+        forecast_origin=_ORIGIN,
+        horizon=7,
+    )
+
+    assert decision.cohort == "intermittent"
+    assert decision.selected_model_id == "tsb"
+    assert decision.uncertainty_method == "conformal_intervals"
+
+
 def test_intermittent_series_falls_back_when_conformal_window_is_too_short() -> None:
     policy = ColdStartPolicy(min_history_observations=5)
     decision = make_router(policy=policy).select(
