@@ -69,9 +69,7 @@ class FeatureSnapshot:
             "contract_version": CONTRACT_VERSION,
             "snapshot_id": self.snapshot_id,
             "forecast_origin": _format_timestamp(self.forecast_origin),
-            "observations": [
-                _observation_to_dict(item) for item in self.observations
-            ],
+            "observations": [_observation_to_dict(item) for item in self.observations],
         }
 
 
@@ -174,9 +172,7 @@ def _normalize_observation(
     forecast_model_version: str | None = None
     if value_status == "forecasted":
         forecast_model_id = _nonblank(item.forecast_model_id, "forecast_model_id")
-        forecast_model_version = _nonblank(
-            item.forecast_model_version, "forecast_model_version"
-        )
+        forecast_model_version = _nonblank(item.forecast_model_version, "forecast_model_version")
     elif item.forecast_model_id is not None or item.forecast_model_version is not None:
         raise ValueError("forecast model identity is only valid for forecasted values")
 
@@ -193,12 +189,8 @@ def _normalize_observation(
         transform_id=transform_id,
         transform_version=transform_version,
         missing_reason=item.missing_reason,
-        forecast_model_id=(
-            forecast_model_id if value_status == "forecasted" else None
-        ),
-        forecast_model_version=(
-            forecast_model_version if value_status == "forecasted" else None
-        ),
+        forecast_model_id=(forecast_model_id if value_status == "forecasted" else None),
+        forecast_model_version=(forecast_model_version if value_status == "forecasted" else None),
     )
 
 
@@ -221,10 +213,7 @@ def build_feature_snapshot(
     normalized = tuple(
         _normalize_observation(item, forecast_origin=origin) for item in observations
     )
-    keys = [
-        (item.series_id, item.feature_id, item.event_time)
-        for item in normalized
-    ]
+    keys = [(item.series_id, item.feature_id, item.event_time) for item in normalized]
     if len(set(keys)) != len(keys):
         raise ValueError("feature snapshot contains duplicate series/feature/event-time keys")
 
