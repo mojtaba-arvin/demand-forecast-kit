@@ -52,6 +52,7 @@ dev = [
   "uvicorn>=0.38,<1",
   "opentelemetry-api>=1.44,<1.46",
   "hypothesis>=6.140,<7",
+  "jsonschema>=4.25,<5",
   "pip-audit>=2.9,<3",
   "pyright>=1.1.400,<2",
   "pytest>=9.0.3,<10",
