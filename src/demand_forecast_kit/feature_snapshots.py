@@ -282,10 +282,12 @@ def deserialize_feature_snapshot(payload: str | Mapping[str, object]) -> Feature
     if not isinstance(raw_observations, list):
         raise ValueError("observations must be a list")
     observations: list[FeatureObservation] = []
-    for index, raw in enumerate(raw_observations):
-        if not isinstance(raw, Mapping) or set(raw) != _OBSERVATION_FIELDS:
+    for index, raw in enumerate(cast(list[object], raw_observations)):
+        if not isinstance(raw, Mapping):
             raise ValueError(f"observations[{index}] must contain exactly the v1 feature fields")
         row = cast(Mapping[str, object], raw)
+        if set(row) != _OBSERVATION_FIELDS:
+            raise ValueError(f"observations[{index}] must contain exactly the v1 feature fields")
         observations.append(
             FeatureObservation(
                 feature_id=cast(str, row["feature_id"]),
