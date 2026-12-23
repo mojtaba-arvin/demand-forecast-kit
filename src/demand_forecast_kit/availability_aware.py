@@ -66,7 +66,7 @@ def estimate_availability_aware_demand(
         ("source_id", source_id),
         ("source_fingerprint", source_fingerprint),
     ):
-        if not isinstance(value, str) or not value.strip():
+        if not value.strip():
             raise ValueError(f"{name} must be a non-empty string")
     if history_window < 1 or min_history < 2 or min_history > history_window:
         raise ValueError(
