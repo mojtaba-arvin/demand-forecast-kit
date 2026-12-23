@@ -40,32 +40,34 @@ validator and independently demonstrated by the consumer example.
 ```python
 from demand_forecast_kit.forecast_artifacts import serialize_forecast_artifact
 
-payload = serialize_forecast_artifact({
-    "contract_version": "1.0",
-    "forecast_run_id": "run-2026-12-23-001",
-    "series_id": "sku-17:warehouse-2",
-    "series_grain": "item-location",
-    "target": "demand",
-    "unit": "each",
-    "forecast_origin": "2026-12-01T00:00:00Z",
-    "training_cutoff": "2026-11-30T23:59:59Z",
-    "generated_at": "2026-12-01T00:00:02Z",
-    "horizon": 2,
-    "frequency": "P1D",
-    "timezone": "UTC",
-    "periods": [
-        {"start": "2026-12-01T00:00:00Z", "end": "2026-12-02T00:00:00Z"},
-        {"start": "2026-12-02T00:00:00Z", "end": "2026-12-03T00:00:00Z"},
-    ],
-    "quantiles": {"0.1": [2, 3], "0.5": [4, 5], "0.9": [7, 9]},
-    "model_id": "seasonal-naive",
-    "model_version": "2.1.0",
-    "feature_snapshot_id": "no-exogenous-features",
-    "dataset_fingerprint": "sha256:" + "a" * 64,
-    "evaluation_reference": None,
-    "limitations": [],
-    "status": "complete",
-})
+payload = serialize_forecast_artifact(
+    {
+        "contract_version": "1.0",
+        "forecast_run_id": "run-2026-12-23-001",
+        "series_id": "sku-17:warehouse-2",
+        "series_grain": "item-location",
+        "target": "demand",
+        "unit": "each",
+        "forecast_origin": "2026-12-01T00:00:00Z",
+        "training_cutoff": "2026-11-30T23:59:59Z",
+        "generated_at": "2026-12-01T00:00:02Z",
+        "horizon": 2,
+        "frequency": "P1D",
+        "timezone": "UTC",
+        "periods": [
+            {"start": "2026-12-01T00:00:00Z", "end": "2026-12-02T00:00:00Z"},
+            {"start": "2026-12-02T00:00:00Z", "end": "2026-12-03T00:00:00Z"},
+        ],
+        "quantiles": {"0.1": [2, 3], "0.5": [4, 5], "0.9": [7, 9]},
+        "model_id": "seasonal-naive",
+        "model_version": "2.1.0",
+        "feature_snapshot_id": "no-exogenous-features",
+        "dataset_fingerprint": "sha256:" + "a" * 64,
+        "evaluation_reference": None,
+        "limitations": [],
+        "status": "complete",
+    }
+)
 ```
 
 Use a stable caller-owned `forecast_run_id`; do not derive it from a mutable
