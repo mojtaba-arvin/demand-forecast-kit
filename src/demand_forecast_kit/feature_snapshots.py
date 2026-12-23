@@ -75,7 +75,7 @@ class FeatureSnapshot:
         }
 
 
-def _timestamp(value: datetime, field: str) -> datetime:
+def _timestamp(value: object, field: str) -> datetime:
     if not isinstance(value, datetime):
         raise ValueError(f"{field} must be a timezone-aware datetime")
     if value.tzinfo is None or value.utcoffset() is None:
@@ -97,8 +97,8 @@ def _format_timestamp(value: datetime) -> str:
     return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
-def _nonblank(value: str, field: str) -> str:
-    if not value.strip():
+def _nonblank(value: object, field: str) -> str:
+    if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{field} must be a non-empty string")
     return value
 
@@ -131,12 +131,14 @@ def _normalize_observation(
     series_id = _nonblank(item.series_id, "series_id")
     unit = _nonblank(item.unit, "unit")
     source_id = _nonblank(item.source_id, "source_id")
+    source_fingerprint = _nonblank(item.source_fingerprint, "source_fingerprint")
     transform_id = _nonblank(item.transform_id, "transform_id")
     transform_version = _nonblank(item.transform_version, "transform_version")
-    if not _FINGERPRINT.fullmatch(item.source_fingerprint):
+    if not _FINGERPRINT.fullmatch(source_fingerprint):
         raise ValueError("source_fingerprint must use sha256:<64 lowercase hex characters>")
-    if item.value_status not in _STATUSES:
-        raise ValueError(f"unsupported value_status: {item.value_status!r}")
+    value_status = _nonblank(item.value_status, "value_status")
+    if value_status not in _STATUSES:
+        raise ValueError(f"unsupported value_status: {value_status!r}")
 
     event_time = _timestamp(item.event_time, "event_time")
     available_at = _timestamp(item.available_at, "available_at")
@@ -144,17 +146,17 @@ def _normalize_observation(
         raise ValueError("feature available_at is later than forecast_origin")
     is_future = event_time > forecast_origin
 
-    if item.value_status == "observed" and is_future:
+    if value_status == "observed" and is_future:
         raise ValueError("future-event values cannot be labelled observed")
-    if item.value_status in {"known_future", "forecasted"} and not is_future:
+    if value_status in {"known_future", "forecasted"} and not is_future:
         raise ValueError(f"{item.value_status} values require event_time after forecast_origin")
-    if item.value_status == "observed" and available_at < event_time:
+    if value_status == "observed" and available_at < event_time:
         raise ValueError("observed feature available_at cannot precede event_time")
 
-    if item.value_status == "missing":
+    if value_status == "missing":
         if item.value is not None:
             raise ValueError("missing feature values must use value=null")
-        if item.missing_reason is None or not item.missing_reason.strip():
+        if not isinstance(item.missing_reason, str) or not item.missing_reason.strip():
             raise ValueError("missing feature values require an explicit missing_reason")
     else:
         if item.value is None:
@@ -168,11 +170,11 @@ def _normalize_observation(
         if item.missing_reason is not None:
             raise ValueError("missing_reason is only valid for missing feature values")
 
-    if item.value_status == "forecasted":
-        if item.forecast_model_id is None or not item.forecast_model_id.strip():
-            raise ValueError("forecasted future values require forecast_model_id")
-        if item.forecast_model_version is None or not item.forecast_model_version.strip():
-            raise ValueError("forecasted future values require forecast_model_version")
+    if value_status == "forecasted":
+        forecast_model_id = _nonblank(item.forecast_model_id, "forecast_model_id")
+        forecast_model_version = _nonblank(
+            item.forecast_model_version, "forecast_model_version"
+        )
     elif item.forecast_model_id is not None or item.forecast_model_version is not None:
         raise ValueError("forecast model identity is only valid for forecasted values")
 
@@ -182,15 +184,19 @@ def _normalize_observation(
         event_time=event_time,
         available_at=available_at,
         value=item.value,
-        value_status=item.value_status,
+        value_status=value_status,
         unit=unit,
         source_id=source_id,
-        source_fingerprint=item.source_fingerprint,
+        source_fingerprint=source_fingerprint,
         transform_id=transform_id,
         transform_version=transform_version,
         missing_reason=item.missing_reason,
-        forecast_model_id=item.forecast_model_id,
-        forecast_model_version=item.forecast_model_version,
+        forecast_model_id=(
+            forecast_model_id if value_status == "forecasted" else None
+        ),
+        forecast_model_version=(
+            forecast_model_version if value_status == "forecasted" else None
+        ),
     )
 
 
