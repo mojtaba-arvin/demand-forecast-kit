@@ -103,6 +103,7 @@ def test_zero_history_peer_transfer_is_only_eligible_with_origin_safe_features_a
         horizon=7,
         feature_snapshot=snapshot,
         peer_population_count=10,
+        peer_population_available_at=_ORIGIN,
     )
 
     assert decision.cohort == "zero_history"
@@ -111,6 +112,28 @@ def test_zero_history_peer_transfer_is_only_eligible_with_origin_safe_features_a
     assert decision.abstained
     assert decision.selected_model_id is None
     assert "no peer-transfer implementation is available" in decision.reason
+
+
+def test_peer_population_requires_an_origin_availability_timestamp() -> None:
+    with pytest.raises(ValueError, match="must be supplied together"):
+        make_router().select(
+            "new-sku",
+            [],
+            forecast_origin=_ORIGIN,
+            horizon=7,
+            feature_snapshot=make_snapshot(),
+            peer_population_count=10,
+        )
+    with pytest.raises(ValueError, match="not available at forecast_origin"):
+        make_router().select(
+            "new-sku",
+            [],
+            forecast_origin=_ORIGIN,
+            horizon=7,
+            feature_snapshot=make_snapshot(),
+            peer_population_count=10,
+            peer_population_available_at=_ORIGIN + timedelta(seconds=1),
+        )
 
 
 def test_peer_transfer_requires_explicit_feature_policy() -> None:
@@ -122,6 +145,7 @@ def test_peer_transfer_requires_explicit_feature_policy() -> None:
         horizon=7,
         feature_snapshot=make_snapshot(),
         peer_population_count=10,
+        peer_population_available_at=_ORIGIN,
     )
     assert not decision.peer_transfer_eligible
     assert decision.abstained
@@ -148,6 +172,7 @@ def test_peer_snapshot_must_describe_the_target_series() -> None:
             horizon=7,
             feature_snapshot=snapshot,
             peer_population_count=10,
+        peer_population_available_at=_ORIGIN,
         )
 
 
@@ -159,6 +184,7 @@ def test_empty_peer_population_is_out_of_domain_and_abstains() -> None:
         horizon=7,
         feature_snapshot=make_snapshot(),
         peer_population_count=0,
+        peer_population_available_at=_ORIGIN,
     )
 
     assert decision.cohort == "out_of_domain"
@@ -271,6 +297,7 @@ def test_peer_transfer_rejects_mismatched_snapshot_origin() -> None:
             horizon=7,
             feature_snapshot=make_snapshot(),
             peer_population_count=10,
+        peer_population_available_at=_ORIGIN,
         )
 
 
@@ -282,6 +309,7 @@ def test_forecasted_metadata_is_not_eligible_for_peer_transfer() -> None:
         horizon=7,
         feature_snapshot=make_snapshot(value_status="forecasted"),
         peer_population_count=10,
+        peer_population_available_at=_ORIGIN,
     )
 
     assert not decision.peer_transfer_eligible
