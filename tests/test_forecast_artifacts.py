@@ -216,7 +216,15 @@ def test_consumer_example_validates_without_importing_demand_forecast_kit() -> N
     script = ROOT / "examples" / "forecast-artifact-consumer" / "validate.py"
     fixture = FIXTURES / "forecast-artifact-v1-probabilistic.json"
     result = subprocess.run(
-        [\n            sys.executable,\n            str(script),\n            str(fixture),\n            "--expected-model-version",\n            "2.1.0",\n            "--expected-unit",\n            "each",\n        ],
+        [
+            sys.executable,
+            str(script),
+            str(fixture),
+            "--expected-model-version",
+            "2.1.0",
+            "--expected-unit",
+            "each",
+        ],
         check=False,
         capture_output=True,
         text=True,
