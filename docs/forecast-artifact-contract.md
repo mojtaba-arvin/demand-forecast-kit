@@ -11,8 +11,9 @@ and implemented by the standard-library-only public module
 - `forecast_run_id` is a stable caller-owned identity. Series ID and grain,
   target, compact unit code, model ID/version, feature snapshot identity, and
   a SHA-256 dataset fingerprint are mandatory.
-- `feature_snapshot_id` uses an explicit sentinel such as
-  `no-exogenous-features` when no exogenous feature snapshot was used.
+- `feature_snapshot_id` binds the content-derived identity from the
+  [point-in-time feature snapshot contract](feature-snapshots.md); use
+  `no-exogenous-features` only when no exogenous features were used.
 - Forecast origin, training cutoff, and generation time are separate
   timezone-aware ISO-8601 timestamps. Training cutoff cannot follow the
   forecast origin; generation time cannot precede it.
