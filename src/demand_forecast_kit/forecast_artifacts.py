@@ -108,7 +108,9 @@ def validate_forecast_artifact(
         except (TypeError, ValueError) as exc:
             raise ValueError("quantile keys must be numeric levels") from exc
         if not math.isfinite(level) or not 0.0 < level < 1.0 or level in normalized:
-            raise ValueError("quantile levels must be unique finite values strictly between 0 and 1")
+            raise ValueError(
+                "quantile levels must be unique finite values strictly between 0 and 1"
+            )
         if not isinstance(raw_values, (list, tuple)) or len(raw_values) != horizon:
             raise ValueError("each quantile must contain exactly horizon values")
         values: list[float] = []
