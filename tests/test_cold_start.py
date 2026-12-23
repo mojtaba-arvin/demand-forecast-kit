@@ -251,7 +251,10 @@ def test_intermittent_series_uses_tsb_when_croston_is_unavailable() -> None:
 
 
 def test_intermittent_series_falls_back_when_conformal_window_is_too_short() -> None:
-    policy = ColdStartPolicy(min_history_observations=5)
+    policy = ColdStartPolicy(
+        min_history_observations=5,
+        max_intermittent_nonzero_rate=0.25,
+    )
     decision = make_router(policy=policy).select(
         "sku-intermittent",
         [0.0] * 7 + [2.0, 0.0, 3.0, 0.0, 4.0],
