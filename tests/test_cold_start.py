@@ -110,7 +110,7 @@ def test_zero_history_peer_transfer_is_only_eligible_with_origin_safe_features_a
     assert decision.feature_snapshot_id == snapshot.snapshot_id
     assert decision.abstained
     assert decision.selected_model_id is None
-    assert "no peer-transfer adapter is registered" in decision.reason
+    assert "no peer-transfer implementation is available" in decision.reason
 
 
 def test_empty_peer_population_is_out_of_domain_and_abstains() -> None:
@@ -189,7 +189,7 @@ def test_intermittent_series_falls_back_when_conformal_window_is_too_short() -> 
     assert decision.uncertainty_method == "uncalibrated_baseline"
 
 
-def test_missing_intermitent_adapters_use_baseline_or_abstain() -> None:
+def test_missing_intermittent_adapters_use_baseline_or_abstain() -> None:
     decision = make_router(model_ids=("seasonal-naive",)).select(
         "sku-intermittent",
         [0.0] * 27 + [2.0, 0.0, 3.0],
