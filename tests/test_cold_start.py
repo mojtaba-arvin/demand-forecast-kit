@@ -296,7 +296,7 @@ def test_peer_transfer_rejects_mismatched_snapshot_origin() -> None:
             horizon=7,
             feature_snapshot=make_snapshot(),
             peer_population_count=10,
-        peer_population_available_at=_ORIGIN,
+            peer_population_available_at=_ORIGIN,
         )
 
 
