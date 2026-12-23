@@ -12,12 +12,13 @@ The defaults are configurable software guardrails, not empirically fitted thresh
 | `min_nonzero_observations` | 3 | Minimum non-zero demand periods |
 | `max_intermittent_nonzero_rate` | 0.20 | At or below this non-zero share, classify as intermittent |
 | `min_peer_population` | 5 | Minimum compatible peers before peer-transfer eligibility |
+| `required_peer_feature_ids` | empty | Explicit target-series metadata fields required for peer eligibility; empty disables it |
 
 The policy version and actual thresholds are included in each decision record. Tune thresholds only with chronological, cohort-specific evaluation; do not treat these defaults as validated across retailers or demand domains.
 
 ## Cohort outcomes
 
-- **Zero history:** abstain. A peer-transfer candidate is eligible only when a feature snapshot has the exact forecast origin, all feature values are observed or known-future and available at that origin, and the compatible peer count meets the minimum. The current package does not implement a peer-transfer model, so it still abstains rather than inventing a forecast.
+- **Zero history:** abstain. A peer-transfer candidate is eligible only when the policy explicitly lists required feature IDs, the target-series feature snapshot has the exact forecast origin, every required value is observed or known-future and available at that origin, and the compatible peer count meets the minimum. The current package does not implement a peer-transfer model, so it still abstains rather than inventing a forecast.
 - **Out of domain:** abstain when a peer search was requested but the compatible peer population is below the configured minimum.
 - **Short history:** use `seasonal-naive` only if registered; identify its marginal uncertainty as uncalibrated. Otherwise abstain.
 - **Sparse:** when the history minimum is met but fewer than the configured number of periods contain non-zero demand, use the same explicit baseline or abstain.
@@ -46,6 +47,7 @@ router = ColdStartRouter(
         min_nonzero_observations=3,
         max_intermittent_nonzero_rate=0.20,
         min_peer_population=5,
+        required_peer_feature_ids=("category", "brand"),
     ),
 )
 
