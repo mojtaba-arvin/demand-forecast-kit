@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from math import isfinite
 from typing import Literal
 
@@ -113,7 +113,7 @@ def _parse_origin(value: datetime | str) -> datetime:
         raise ValueError("forecast_origin must be a timezone-aware ISO-8601 timestamp")
     if parsed.tzinfo is None or parsed.utcoffset() is None:
         raise ValueError("forecast_origin must include an explicit timezone")
-    return parsed.astimezone(timezone.utc)
+    return parsed.astimezone(UTC)
 
 
 class ColdStartRouter:
@@ -181,7 +181,9 @@ class ColdStartRouter:
                 _parse_origin(observation.available_at) > origin
                 for observation in feature_snapshot.observations
             ):
-                raise ValueError("feature snapshot contains information unavailable at forecast_origin")
+                raise ValueError(
+                    "feature snapshot contains information unavailable at forecast_origin"
+                )
             snapshot_id = feature_snapshot.snapshot_id
             peer_features_available = bool(feature_snapshot.observations) and all(
                 observation.value_status in {"observed", "known_future"}
@@ -219,30 +221,41 @@ class ColdStartRouter:
         limitations: list[str] = []
 
         if cohort == "eligible":
-            reason = "series meets configured history and activity thresholds; delegate to standard model routing"
+            reason = (
+                "series meets configured history and activity thresholds; "
+                "delegate to standard model routing"
+            )
         elif cohort in {"zero_history", "out_of_domain"}:
             abstained = True
             uncertainty_method = "unavailable"
             if peer_transfer_eligible:
                 reason = (
                     "origin-safe peer features and a sufficient peer population are available, "
-                    "but no peer-transfer implementation is available; abstain rather than fabricate a forecast"
+                    "but no peer-transfer implementation is available; abstain rather than "
+                    "fabricate a forecast"
                 )
             elif cohort == "out_of_domain":
                 reason = "no compatible peer population meets the configured minimum; abstain"
             else:
-                reason = "no observed history is available and peer transfer is not qualified; abstain"
+                reason = (
+                    "no observed history is available and peer transfer is not qualified; abstain"
+                )
             limitations.append("no forecast is produced for this cohort")
         elif cohort in {"short_history", "sparse"}:
             selected = self._adapters.get("seasonal-naive")
             used_fallback = selected is not None
             abstained = selected is None
-            uncertainty_method = "uncalibrated_baseline" if selected is not None else "unavailable"
+            uncertainty_method = (
+                "uncalibrated_baseline" if selected is not None else "unavailable"
+            )
             reason = (
                 "history or non-zero activity is below the configured minimum; "
                 "use the seasonal-naive baseline only as an explicitly uncalibrated fallback"
                 if selected is not None
-                else "history or non-zero activity is below the configured minimum and no baseline adapter is registered; abstain"
+                else (
+                    "history or non-zero activity is below the configured minimum and "
+                    "no baseline adapter is registered; abstain"
+                )
             )
             limitations.append("seasonal-naive marginal intervals are not calibrated")
         else:
@@ -251,13 +264,19 @@ class ColdStartRouter:
                 selected = self._adapters.get("croston-optimized") or self._adapters.get("tsb")
             if selected is not None:
                 uncertainty_method = "conformal_intervals"
-                reason = "intermittent history meets the configured and conformal-window minimum; use a Croston/TSB adapter"
+                reason = (
+                    "intermittent history meets the configured and conformal-window minimum; "
+                    "use a Croston/TSB adapter"
+                )
             else:
                 selected = self._adapters.get("seasonal-naive")
-                uncertainty_method = "uncalibrated_baseline" if selected is not None else "unavailable"
+                uncertainty_method = (
+                "uncalibrated_baseline" if selected is not None else "unavailable"
+            )
                 reason = (
                     "intermittent history is insufficient for conformal Croston/TSB intervals "
-                    "or no intermittent adapter is registered; use an uncalibrated seasonal-naive fallback"
+                    "or no intermittent adapter is registered; use an uncalibrated "
+                    "seasonal-naive fallback"
                     if selected is not None
                     else "intermittent history lacks a suitable registered adapter; abstain"
                 )
@@ -267,7 +286,9 @@ class ColdStartRouter:
             abstained = selected is None
 
         if selected is not None:
-            limitations.append("selection is a deterministic fallback rule, not evidence of model superiority")
+            limitations.append(
+                "selection is a deterministic fallback rule, not evidence of model superiority"
+            )
 
         return ColdStartDecision(
             series_id=series_id,
