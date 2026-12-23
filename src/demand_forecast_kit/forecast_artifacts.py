@@ -7,14 +7,22 @@ import math
 import re
 from collections.abc import Mapping
 from datetime import datetime
-from typing import Any
+from typing import cast
 
 CONTRACT_VERSION = "1.0"
 _FINGERPRINT_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 _UNIT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._*/^()%-]*$")
 
 
-def _timestamp(value: Any, field: str) -> datetime:
+def _as_mapping(value: object, field: str) -> Mapping[str, object]:
+    if not isinstance(value, Mapping):
+        raise ValueError(f"{field} must be an object")
+    if any(not isinstance(key, str) for key in value):
+        raise ValueError(f"{field} object keys must be strings")
+    return cast(Mapping[str, object], value)
+
+
+def _timestamp(value: object, field: str) -> datetime:
     if not isinstance(value, str) or not value:
         raise ValueError(f"{field} must be an ISO-8601 timestamp with an explicit timezone")
     try:
@@ -26,32 +34,30 @@ def _timestamp(value: Any, field: str) -> datetime:
     return parsed
 
 
-def _nonblank(value: Any, field: str) -> str:
+def _nonblank(value: object, field: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{field} must be a non-empty string")
     return value
 
 
-def _fingerprint(value: Any, field: str) -> str:
+def _fingerprint(value: object, field: str) -> str:
     if not isinstance(value, str) or not _FINGERPRINT_RE.fullmatch(value):
         raise ValueError(f"{field} must use sha256:<64 lowercase hex characters>")
     return value
 
 
 def validate_forecast_artifact(
-    artifact: Mapping[str, Any],
+    artifact: object,
     *,
     expected_model_version: str | None = None,
     expected_unit: str | None = None,
-) -> dict[str, Any]:
+) -> dict[str, object]:
     """Validate a v1 artifact and return a detached JSON-compatible dictionary.
 
     The payload is deliberately transport-neutral. A consumer can call this
     function without loading model adapters, data readers, or DFK internals.
     """
-    if not isinstance(artifact, Mapping):
-        raise ValueError("artifact must be a mapping")
-    data = dict(artifact)
+    data = dict(_as_mapping(artifact, "artifact"))
     required = {
         "contract_version",
         "forecast_run_id",
@@ -101,22 +107,26 @@ def validate_forecast_artifact(
         "feature_snapshot_id",
     ):
         _nonblank(data[field], field)
-    if not _UNIT_RE.fullmatch(data["unit"]):
+    unit = _nonblank(data["unit"], "unit")
+    model_version = _nonblank(data["model_version"], "model_version")
+    if not _UNIT_RE.fullmatch(unit):
         raise ValueError("unit must be a compact UCUM-style or domain-specific unit code")
-    if expected_unit is not None and data["unit"] != expected_unit:
+    if expected_unit is not None and unit != expected_unit:
         raise ValueError("unit mismatch: artifact unit does not match expected_unit")
-    if expected_model_version is not None and data["model_version"] != expected_model_version:
+    if expected_model_version is not None and model_version != expected_model_version:
         raise ValueError("stale model version does not match expected_model_version")
 
-    status = data["status"]
-    if not isinstance(status, str) or status not in {"complete", "partial", "fallback"}:
+    status = _nonblank(data["status"], "status")
+    if status not in {"complete", "partial", "fallback"}:
         raise ValueError("status must be complete, partial, or fallback")
-    limitations = data["limitations"]
-    if not isinstance(limitations, list) or any(
-        not isinstance(item, str) or not item.strip() for item in limitations
-    ):
+    limitations_value = data["limitations"]
+    if not isinstance(limitations_value, list):
         raise ValueError("limitations must be a list of non-empty strings")
-    if status in {"partial", "fallback"} and not limitations:
+    limitations = cast(list[object], limitations_value)
+    if any(not isinstance(item, str) or not item.strip() for item in limitations):
+        raise ValueError("limitations must be a list of non-empty strings")
+    limitation_strings = [cast(str, item) for item in limitations]
+    if status in {"partial", "fallback"} and not limitation_strings:
         raise ValueError(f"{status} artifacts must declare at least one limitation")
     if status == "fallback":
         _nonblank(data.get("fallback_reason"), "fallback_reason")
@@ -131,19 +141,27 @@ def validate_forecast_artifact(
     if generated < origin:
         raise ValueError("generated_at must not be earlier than forecast_origin")
 
-    horizon = data["horizon"]
-    if type(horizon) is not int or horizon < 1:
+    horizon_value = data["horizon"]
+    if type(horizon_value) is not int or horizon_value < 1:
         raise ValueError("horizon must be a positive integer")
+    horizon = horizon_value
 
-    periods = data["periods"]
-    if not isinstance(periods, list) or len(periods) != horizon:
+    periods_value = data["periods"]
+    if not isinstance(periods_value, list):
+        raise ValueError("periods must contain exactly one boundary pair per horizon step")
+    period_items = cast(list[object], periods_value)
+    if len(period_items) != horizon:
         raise ValueError("periods must contain exactly one boundary pair per horizon step")
     previous_end: datetime | None = None
-    for index, period in enumerate(periods):
-        if not isinstance(period, Mapping) or set(period) != {"start", "end"}:
+    normalized_periods: list[dict[str, str]] = []
+    for index, period_value in enumerate(period_items):
+        period = _as_mapping(period_value, f"periods[{index}]")
+        if set(period) != {"start", "end"}:
             raise ValueError(f"periods[{index}] must contain only start and end")
-        start = _timestamp(period["start"], f"periods[{index}].start")
-        end = _timestamp(period["end"], f"periods[{index}].end")
+        start_text = _nonblank(period["start"], f"periods[{index}].start")
+        end_text = _nonblank(period["end"], f"periods[{index}].end")
+        start = _timestamp(start_text, f"periods[{index}].start")
+        end = _timestamp(end_text, f"periods[{index}].end")
         if start >= end:
             raise ValueError(f"periods[{index}] start must be earlier than end")
         if start < origin:
@@ -151,9 +169,10 @@ def validate_forecast_artifact(
         if previous_end is not None and start < previous_end:
             raise ValueError("forecast periods must be ordered and non-overlapping")
         previous_end = end
+        normalized_periods.append({"start": start_text, "end": end_text})
 
-    quantiles = data["quantiles"]
-    if not isinstance(quantiles, Mapping) or not quantiles:
+    quantiles = _as_mapping(data["quantiles"], "quantiles")
+    if not quantiles:
         raise ValueError("quantiles must be a non-empty mapping")
     normalized: dict[float, list[float]] = {}
     for raw_level, raw_values in quantiles.items():
@@ -165,10 +184,13 @@ def validate_forecast_artifact(
             raise ValueError(
                 "quantile levels must be unique finite values strictly between 0 and 1"
             )
-        if not isinstance(raw_values, (list, tuple)) or len(raw_values) != horizon:
+        if not isinstance(raw_values, (list, tuple)):
+            raise ValueError("each quantile must contain exactly horizon values")
+        values_input = cast(list[object] | tuple[object, ...], raw_values)
+        if len(values_input) != horizon:
             raise ValueError("each quantile must contain exactly horizon values")
         values: list[float] = []
-        for value in raw_values:
+        for value in values_input:
             if isinstance(value, bool) or not isinstance(value, (int, float)):
                 raise ValueError("forecast values must be finite non-negative numbers")
             numeric = float(value)
@@ -189,10 +211,9 @@ def validate_forecast_artifact(
             raise ValueError("quantile values must be non-decreasing at every horizon step")
 
     dataset_fingerprint = _fingerprint(data["dataset_fingerprint"], "dataset_fingerprint")
-    reference = data["evaluation_reference"]
-    if reference is not None:
-        if not isinstance(reference, Mapping):
-            raise ValueError("evaluation_reference must be an object or null")
+    reference_value = data["evaluation_reference"]
+    if reference_value is not None:
+        reference = _as_mapping(reference_value, "evaluation_reference")
         expected_fields = {
             "artifact_sha256",
             "schema_version",
@@ -206,25 +227,29 @@ def validate_forecast_artifact(
             )
         _fingerprint(reference["artifact_sha256"], "evaluation_reference.artifact_sha256")
         _fingerprint(reference["dataset_fingerprint"], "evaluation_reference.dataset_fingerprint")
-        if type(reference["schema_version"]) is not int or reference["schema_version"] < 1:
+        schema_version = reference["schema_version"]
+        if type(schema_version) is not int or schema_version < 1:
             raise ValueError("evaluation_reference.schema_version must be a positive integer")
-        _nonblank(reference["model_id"], "evaluation_reference.model_id")
-        _nonblank(reference["model_version"], "evaluation_reference.model_version")
+        reference_model_id = _nonblank(reference["model_id"], "evaluation_reference.model_id")
+        reference_model_version = _nonblank(
+            reference["model_version"], "evaluation_reference.model_version"
+        )
+        artifact_model_id = _nonblank(data["model_id"], "model_id")
         if reference["dataset_fingerprint"] != dataset_fingerprint:
             raise ValueError("evaluation reference must use the same dataset fingerprint")
-        if reference["model_id"] != data["model_id"]:
+        if reference_model_id != artifact_model_id:
             raise ValueError("evaluation reference must use the same model_id")
-        if reference["model_version"] != data["model_version"]:
+        if reference_model_version != model_version:
             raise ValueError("evaluation reference must use the same model_version")
 
     data["quantiles"] = {format(level, ".15g"): normalized[level] for level in levels}
-    data["periods"] = [{"start": period["start"], "end": period["end"]} for period in periods]
-    data["limitations"] = list(limitations)
+    data["periods"] = normalized_periods
+    data["limitations"] = limitation_strings
     return data
 
 
 def serialize_forecast_artifact(
-    artifact: Mapping[str, Any],
+    artifact: object,
     *,
     expected_model_version: str | None = None,
     expected_unit: str | None = None,
@@ -243,11 +268,11 @@ def deserialize_forecast_artifact(
     *,
     expected_model_version: str | None = None,
     expected_unit: str | None = None,
-) -> dict[str, Any]:
+) -> dict[str, object]:
     """Parse strict JSON, reject duplicate keys/non-finite constants, and validate v1."""
 
-    def unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-        result: dict[str, Any] = {}
+    def unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+        result: dict[str, object] = {}
         for key, value in pairs:
             if key in result:
                 raise ValueError(f"duplicate JSON object key: {key}")
@@ -255,7 +280,7 @@ def deserialize_forecast_artifact(
         return result
 
     try:
-        parsed = json.loads(
+        parsed: object = json.loads(
             payload,
             object_pairs_hook=unique_object,
             parse_constant=lambda value: (_ for _ in ()).throw(
