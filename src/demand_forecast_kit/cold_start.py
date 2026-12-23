@@ -271,8 +271,8 @@ class ColdStartRouter:
             else:
                 selected = self._adapters.get("seasonal-naive")
                 uncertainty_method = (
-                "uncalibrated_baseline" if selected is not None else "unavailable"
-            )
+                    "uncalibrated_baseline" if selected is not None else "unavailable"
+                )
                 reason = (
                     "intermittent history is insufficient for conformal Croston/TSB intervals "
                     "or no intermittent adapter is registered; use an uncalibrated "
