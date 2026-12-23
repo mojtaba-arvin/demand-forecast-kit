@@ -28,6 +28,8 @@ Croston/TSB decisions report conformal intervals only when their minimum history
 
 ## Example
 
+Install the optional StatsForecast adapters before registering Croston/TSB: `pip install "demand-forecast-kit[stats]"`.
+
 ```python
 from demand_forecast_kit import ColdStartPolicy, ColdStartRouter
 from demand_forecast_kit.models import CrostonAdapter, SeasonalNaiveAdapter, TSBAdapter
