@@ -7,25 +7,34 @@ and implemented by the standard-library-only public module
 
 ## Contract guarantees
 
-- Contract version and forecast-run identity are explicit; unknown major/minor versions fail closed.
-- Series identity/grain, target, unit, model ID/version, feature snapshot identity,
-  and a SHA-256 dataset fingerprint are mandatory.
-- Forecast origin, training cutoff, and generation time are separate timezone-aware
-  ISO-8601 timestamps. Training cutoff cannot follow the forecast origin.
-- Horizon, frequency, timezone, and one non-overlapping start/end period per step
-  are explicit. Periods cannot begin before the forecast origin.
-- Quantile levels are strictly between zero and one; values are finite, non-negative,
-  have the declared horizon, and cannot cross at any step. A point-only forecast
-  uses the median level (0.5).
-- Evaluation reference is optional and limitations are always explicit, including
-  an empty list when there are none.
+- `contract_version` is exactly `1.0`; unknown major and minor versions fail closed.
+- `forecast_run_id` is a stable caller-owned identity. Series ID and grain,
+  target, compact unit code, model ID/version, feature snapshot identity, and
+  a SHA-256 dataset fingerprint are mandatory.
+- `feature_snapshot_id` uses an explicit sentinel such as
+  `no-exogenous-features` when no exogenous feature snapshot was used.
+- Forecast origin, training cutoff, and generation time are separate
+  timezone-aware ISO-8601 timestamps. Training cutoff cannot follow the
+  forecast origin; generation time cannot precede it.
+- Horizon, frequency, timezone, and one non-overlapping start/end period per
+  step are explicit. Periods cannot begin before the forecast origin.
+- Quantile levels are finite and strictly between zero and one; every series
+  has one value per horizon step, values are finite/non-negative and cannot
+  cross at any step. The 0.5 median is mandatory. A point-only forecast is
+  represented by the median-only quantile map.
+- An optional evaluation reference binds the report artifact SHA-256, report
+  schema version, dataset fingerprint, model ID, and model version. The
+  validator rejects a report produced for another dataset or model version.
+- `status` distinguishes `complete`, `partial`, `fallback`, and
+  `abstained`. Partial/fallback/abstained outputs require explicit
+  limitations; fallback outputs also require a reason.
 - Canonical JSON sorts object keys, uses compact separators, preserves Unicode,
   and rejects NaN/Infinity and duplicate object keys when decoding.
 
-The validator also rejects missing/unknown fields and can compare the artifact's
+The validator rejects missing/unknown fields and can compare the artifact's
 model version with an expected consumer-side version. The JSON Schema describes
 the structural contract; cross-field invariants are enforced by the Python
-validator so consumers should use both when they have a JSON Schema engine.
+validator and independently demonstrated by the consumer example.
 
 ## Producer
 
@@ -56,19 +65,18 @@ payload = serialize_forecast_artifact({
     "dataset_fingerprint": "sha256:" + "a" * 64,
     "evaluation_reference": None,
     "limitations": [],
+    "status": "complete",
 })
 ```
 
 Use a stable caller-owned `forecast_run_id`; do not derive it from a mutable
-file path or timestamp alone. Use a documented sentinel such as
-`no-exogenous-features` when no feature snapshot was used. Fingerprints bind
-the exact source dataset, not a human-readable dataset name.
+file path or timestamp alone. Fingerprints bind the exact source dataset, not
+a human-readable dataset name.
 
 ## Independent consumer
 
-A consumer needs only the public module (or an equivalent implementation of
-the JSON Schema plus cross-field rules); it does not need to import model
-adapters, training code, data readers, or any DFK runtime service:
+A consumer can use the public codec without importing model adapters, training
+code, data readers, or any DFK runtime service:
 
 ```python
 from demand_forecast_kit.forecast_artifacts import deserialize_forecast_artifact
@@ -79,10 +87,19 @@ artifact = deserialize_forecast_artifact(
 )
 ```
 
-The expected-version argument is optional. When supplied, it rejects artifacts
-produced by a stale or unexpected model version. A consumer may persist the
-canonical JSON bytes and independently verify the dataset fingerprint and
-forecast-run identity according to its own retention policy.
+For a fully independent consumer with no DFK import at all, run the conformance
+example against the published schema:
+
+```bash
+python -m pip install "jsonschema>=4.25,<5"
+python examples/forecast-artifact-consumer/validate.py \
+  tests/fixtures/forecast-artifact-v1-probabilistic.json \
+  --expected-model-version 2.1.0
+```
+
+The example checks the JSON Schema and the cross-field chronology, period,
+horizon, and quantile-order invariants. Golden fixtures cover point-only,
+probabilistic, fallback, partial, and evaluation-reference cases.
 
 ## Compatibility policy
 
