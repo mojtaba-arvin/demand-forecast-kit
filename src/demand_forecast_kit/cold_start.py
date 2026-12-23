@@ -119,10 +119,9 @@ def _parse_origin(value: datetime | str) -> datetime:
 class ColdStartRouter:
     """Classify sparse cohorts and select an explicit, evidence-bounded fallback.
 
-    Normal-history series are left to the existing ModelRouter. Zero-history and
-    out-of-domain series abstain unless a future peer-transfer implementation is
-    explicitly supplied by a caller; this module only gates peer eligibility and
-    never fabricates a peer forecast.
+    Normal-history series are left to the existing ModelRouter. Peer transfer is
+    not implemented here: the module only gates point-in-time eligibility and
+    abstains rather than fabricating a forecast for zero-history series.
     """
 
     def __init__(
@@ -179,7 +178,7 @@ class ColdStartRouter:
             if _parse_origin(snapshot_origin) != origin:
                 raise ValueError("feature snapshot forecast_origin must match the requested origin")
             if any(
-                observation.available_at.astimezone(timezone.utc) > origin
+                _parse_origin(observation.available_at) > origin
                 for observation in feature_snapshot.observations
             ):
                 raise ValueError("feature snapshot contains information unavailable at forecast_origin")
@@ -227,7 +226,7 @@ class ColdStartRouter:
             if peer_transfer_eligible:
                 reason = (
                     "origin-safe peer features and a sufficient peer population are available, "
-                    "but no peer-transfer adapter is registered; abstain rather than fabricate a forecast"
+                    "but no peer-transfer implementation is available; abstain rather than fabricate a forecast"
                 )
             elif cohort == "out_of_domain":
                 reason = "no compatible peer population meets the configured minimum; abstain"
