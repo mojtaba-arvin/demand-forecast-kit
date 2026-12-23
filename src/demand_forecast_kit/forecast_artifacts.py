@@ -160,7 +160,7 @@ def validate_forecast_artifact(
     for step in range(horizon):
         if any(
             normalized[left][step] > normalized[right][step]
-            for left, right in zip(levels, levels[1:])
+            for left, right in zip(levels, levels[1:], strict=False)
         ):
             raise ValueError("quantile values must be non-decreasing at every horizon step")
 
