@@ -17,7 +17,9 @@ from demand_forecast_kit.backtesting import (
 )
 from demand_forecast_kit.contracts import QuantileForecast
 from demand_forecast_kit.decisions import OrderRecommendation, newsvendor_order
-from demand_forecast_kit.forecast_artifacts import CONTRACT_VERSION as FORECAST_ARTIFACT_CONTRACT_VERSION
+from demand_forecast_kit.forecast_artifacts import (
+    CONTRACT_VERSION as FORECAST_ARTIFACT_CONTRACT_VERSION,
+)
 from demand_forecast_kit.forecast_artifacts import (
     deserialize_forecast_artifact,
     serialize_forecast_artifact,
