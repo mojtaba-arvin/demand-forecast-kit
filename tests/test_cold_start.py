@@ -171,7 +171,7 @@ def test_peer_snapshot_must_describe_the_target_series() -> None:
             horizon=7,
             feature_snapshot=snapshot,
             peer_population_count=10,
-        peer_population_available_at=_ORIGIN,
+            peer_population_available_at=_ORIGIN,
         )
 
 
