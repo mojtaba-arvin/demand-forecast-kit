@@ -46,7 +46,7 @@ def validate_semantics(artifact: dict[str, Any]) -> None:
     for step in range(horizon):
         if any(
             left[1][step] > right[1][step]
-            for left, right in zip(levels, levels[1:], strict=True)
+            for left, right in zip(levels, levels[1:])
         ):
             raise ValueError("quantile values cross at a forecast step")
 
