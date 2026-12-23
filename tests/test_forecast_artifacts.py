@@ -116,6 +116,7 @@ def test_fallback_and_partial_states_require_explanations(artifact: dict) -> Non
         validate_forecast_artifact(artifact)
 
     artifact["status"] = "partial"
+    artifact["limitations"] = []
     with pytest.raises(ValueError, match="at least one limitation"):
         validate_forecast_artifact(artifact)
 
