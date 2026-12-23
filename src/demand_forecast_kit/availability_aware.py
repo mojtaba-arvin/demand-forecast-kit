@@ -143,7 +143,7 @@ def estimate_availability_aware_demand(
                 "lower_bound": lower,
                 "upper_bound": upper,
                 "inferred_lost_demand": lost,
-                "estimate_status": "abstained" if estimate is None else "estimated",
+                "estimate_status": "abstained" if estimate is None else ("observed" if status == "in_stock" else "estimated"),
                 "abstention_reason": reason,
                 "history_count": len(prior),
                 "confidence": confidence,
@@ -207,7 +207,8 @@ def evaluate_availability_aware_demand(frame: pl.DataFrame) -> pl.DataFrame:
                 raise ValueError("evaluation values must be finite")
             if numeric[2] > numeric[3]:
                 raise ValueError("lower_bound must not exceed upper_bound")
-            evaluated.append(numeric)  # type: ignore[arg-type]
+            actual_value, estimate_value, lower_value, upper_value = numeric
+            evaluated.append((actual_value, estimate_value, lower_value, upper_value))
         count = len(evaluated)
         output.append(
             {
