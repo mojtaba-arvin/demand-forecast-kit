@@ -2,8 +2,6 @@
 # SPDX-License-Identifier: MIT
 """Synthetic tests for availability-aware demand estimation."""
 
-from datetime import date
-
 import polars as pl
 import pytest
 
@@ -173,7 +171,7 @@ def test_only_in_stock_rows_update_the_history() -> None:
 def test_in_stock_observation_is_not_relabelled_as_an_inference() -> None:
     result = _estimate(_source()).row(0, named=True)
 
-    assert result["estimate_status"] == "estimated"
+    assert result["estimate_status"] == "observed"
     assert result["estimated_demand"] == 10.0
     assert result["lower_bound"] == result["upper_bound"] == 10.0
     assert result["confidence"] == "observed"
