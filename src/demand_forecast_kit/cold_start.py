@@ -36,6 +36,7 @@ class ColdStartPolicy:
     min_nonzero_observations: int = 3
     max_intermittent_nonzero_rate: float = 0.2
     min_peer_population: int = 5
+    required_peer_feature_ids: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.version.strip():
@@ -52,6 +53,11 @@ class ColdStartPolicy:
             or not 0.0 < self.max_intermittent_nonzero_rate < 1.0
         ):
             raise ValueError("max_intermittent_nonzero_rate must be between zero and one")
+        if (
+            len(set(self.required_peer_feature_ids)) != len(self.required_peer_feature_ids)
+            or any(not item.strip() for item in self.required_peer_feature_ids)
+        ):
+            raise ValueError("required_peer_feature_ids must be unique non-blank feature IDs")
 
 
 @dataclass(frozen=True, slots=True)
@@ -185,11 +191,20 @@ class ColdStartRouter:
                     "feature snapshot contains information unavailable at forecast_origin"
                 )
             snapshot_id = feature_snapshot.snapshot_id
-            peer_features_available = bool(feature_snapshot.observations) and all(
-                observation.value_status in {"observed", "known_future"}
-                and observation.value is not None
+            if any(
+                observation.series_id != series_id
                 for observation in feature_snapshot.observations
-            )
+            ):
+                raise ValueError("peer feature snapshot must describe the target series")
+            usable_feature_ids = {
+                observation.feature_id
+                for observation in feature_snapshot.observations
+                if observation.value_status in {"observed", "known_future"}
+                and observation.value is not None
+            }
+            peer_features_available = bool(self.policy.required_peer_feature_ids) and set(
+                self.policy.required_peer_feature_ids
+            ).issubset(usable_feature_ids)
 
         peer_transfer_eligible = (
             peer_features_available
