@@ -4,7 +4,9 @@
 # Retail dataset candidate register
 
 **Related:** #173, #120, #75  
-**Assessed:** 2026-12-22
+**Assessed:** 2026-12-23  
+
+**Owner-directed sourcing boundary — 2026-12-23:** The repository owner has directed that this project proceed without SourceX. All SourceX/Cin7/Lightspeed commercial acquisition routes are excluded from active work; do not contact the vendor, submit a request, seek a quote, purchase, or transfer data. Child Issue [#523](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/523) is closed as `not_planned`. This exclusion does not change the #120 evidence gate; continue public, rights-aware discovery only. Historical SourceX screens below are retained for audit history, not as actionable recommendations.
 
 ## Qualification rule
 
