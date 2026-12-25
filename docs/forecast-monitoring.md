@@ -47,8 +47,9 @@ Signals are kept distinct:
 
 Confidence is a low/moderate/high sample-size heuristic, not a p-value or
 statistical confidence interval. Alerts include the threshold version,
-baseline/evaluation counts and values, evidence forecast IDs, severity, and
-limitations.
+baseline/evaluation counts and values, evidence forecast IDs and actual-source
+IDs, model identity, severity, and limitations. Missing-actual alerts naturally
+have no actual-source ID until a source record arrives.
 
 ## Alert lifecycle
 
