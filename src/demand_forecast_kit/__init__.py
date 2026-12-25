@@ -80,15 +80,6 @@ from demand_forecast_kit.model_registry import (
     ModelArtifactRecord,
     ModelArtifactRegistry,
 )
-from demand_forecast_kit.monitoring import (
-    ActualObservation,
-    ForecastObservation,
-    MonitoringAlert,
-    MonitoringPolicy,
-    MonitoringReport,
-    acknowledge_monitoring_alert,
-    monitor_forecasts,
-)
 from demand_forecast_kit.models import (
     AutoARIMAAdapter,
     AutoETSAdapter,
@@ -97,6 +88,15 @@ from demand_forecast_kit.models import (
     SeasonalNaiveAdapter,
     ThetaAdapter,
     TSBAdapter,
+)
+from demand_forecast_kit.monitoring import (
+    ActualObservation,
+    ForecastObservation,
+    MonitoringAlert,
+    MonitoringPolicy,
+    MonitoringReport,
+    acknowledge_monitoring_alert,
+    monitor_forecasts,
 )
 from demand_forecast_kit.policy_comparison import (
     InventoryPolicy,
