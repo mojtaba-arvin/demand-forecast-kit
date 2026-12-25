@@ -99,6 +99,7 @@ def test_monitor_detects_error_bias_regime_and_interval_coverage_drift() -> None
     }
     assert all(alert.threshold_version == "test-v1" for alert in report.alerts)
     assert all(alert.evidence_forecast_ids for alert in report.alerts)
+    assert all(alert.evidence_source_ids == ("actuals-v1",) for alert in report.alerts)
     assert report.matched_count == 9
     assert report.limitations
 
