@@ -161,6 +161,19 @@ class MonitoringAlert:
     status: str
     first_detected_at: datetime
     last_updated_at: datetime
+    acknowledged_at: datetime | None = None
+
+
+def acknowledge_monitoring_alert(
+    alert: MonitoringAlert, *, acknowledged_at: datetime
+) -> MonitoringAlert:
+    """Return an acknowledged copy of an active alert without mutating its history."""
+    _timestamp(acknowledged_at, "acknowledged_at")
+    if alert.status != "active":
+        raise ValueError("only active alerts can be acknowledged")
+    if acknowledged_at < alert.first_detected_at:
+        raise ValueError("acknowledged_at cannot precede first_detected_at")
+    return replace(alert, acknowledged_at=acknowledged_at)
 
 
 @dataclass(frozen=True, slots=True)
@@ -362,6 +375,7 @@ def monitor_forecasts(
             status="active",
             first_detected_at=prior.first_detected_at if prior is not None else as_of,
             last_updated_at=as_of,
+            acknowledged_at=prior.acknowledged_at if prior is not None else None,
         )
         active[key] = alert
 
@@ -511,24 +525,22 @@ def monitor_forecasts(
             )
 
     recovered: list[str] = []
+    alerts = list(active.values())
     for key, prior in previous_by_key.items():
         if key in active:
             continue
         group = (key[1], key[2], key[3], key[4], key[5], key[6])
-        if group not in evaluated_groups:
+        if prior.alert_type in {"missing_actuals", "late_actuals"}:
+            can_recover = group in due_groups
+        else:
+            can_recover = group in evaluated_groups
+        if not can_recover:
             # Insufficient new evidence is not evidence of recovery.
+            alerts.append(prior)
             active[key] = prior
             continue
         recovered.append(prior.alert_id)
-    alerts = list(active.values())
-    for key, prior in previous_by_key.items():
-        if key in active or key not in previous_by_key:
-            continue
-        if key in active:
-            continue
-        group = (key[1], key[2], key[3], key[4], key[5], key[6])
-        if group in evaluated_groups:
-            alerts.append(replace(prior, status="recovered", last_updated_at=as_of))
+        alerts.append(replace(prior, status="recovered", last_updated_at=as_of))
     alerts.sort(key=lambda item: (item.alert_type, item.series_id, item.model_id, item.horizon_step))
     return MonitoringReport(
         matched_count=len(matched),
