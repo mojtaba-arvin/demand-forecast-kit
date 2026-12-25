@@ -6,7 +6,7 @@
 **Related:** #173, #120, #75  
 **Assessed:** 2026-12-23  
 
-**Owner-directed sourcing boundary — 2026-12-23:** Commercial single-holder acquisition routes are excluded from active work. No external contact, request, quote, purchase, or data transfer is authorized; no commercial sample was acquired or accepted. Child Issue [#523](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/523) is closed as `not_planned`. This exclusion does not change the #120 evidence gate; continue public, rights-aware discovery only.
+**Sourcing boundary:** No commercial or private dataset is treated as available evidence unless the source, access rights, permitted use, retention terms, and row-level provenance are independently established. The current evidence gate is unchanged; public, rights-aware discovery does not imply access or acceptance.
 
 ## Qualification rule
 
@@ -223,9 +223,9 @@ A commercial single-holder route was considered as a possible way to obtain link
 Authorized first-party ERP/POS/WMS/MES exports remain the preferred route for independent operational evidence. M5, Favorita, and Rossmann are forecasting benchmarks only; they do not supply the required observed inventory, purchase-order, physical-receipt, supplier, and realized-lead-time chain. Separate pilot data is not available to this repository without owner authorization, schema evidence, rights, and access validation.
 
 
-### Single-account commercial export review — 2026-12-19
+### Commercial-source qualification boundary
 
-A single-account export model was screened for whether one holder could provide linked sales, purchase, stock-movement, and receipt records. This was not an acquired or accepted dataset. Availability, historical stock reconstruction, independently evidenced physical arrival, complete purchase-order/receipt linkage, source-specific rights, and eligible chronology remain unproven. No contact, request, purchase, or budget commitment occurred. The route remains excluded from active work.
+A potential single-holder export is not an acquired or accepted dataset. Availability, historical stock reconstruction, independently evidenced physical arrival, purchase-order/receipt linkage, source-specific rights, and eligible chronology have not been established. It is not active evidence and does not change either independent acceptance gate.
 
 
 ### LemeBase test-shop source screen — 2026-12-19 (candidate #27)
