@@ -744,7 +744,7 @@ def _metric_set(
         items = [
             (forecast, outcome)
             for forecast, outcome, _, _ in scored
-            if lower <= float(forecast.probability) < upper
+            if lower <= cast(float, forecast.probability) < upper
             or (index == 4 and float(forecast.probability) == 1.0)
         ]
         if items:
