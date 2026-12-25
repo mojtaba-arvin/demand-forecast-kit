@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import hashlib
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from math import fsum, isfinite
-from typing import Iterable
 
 
 def _timestamp(value: datetime, field: str) -> None:
@@ -39,7 +39,14 @@ class ForecastObservation:
     seasonal_bucket: str = "all"
 
     def __post_init__(self) -> None:
-        for name in ("forecast_id", "series_id", "unit", "model_id", "model_version", "seasonal_bucket"):
+        for name in (
+            "forecast_id",
+            "series_id",
+            "unit",
+            "model_id",
+            "model_version",
+            "seasonal_bucket",
+        ):
             _identity(getattr(self, name), name)
         for name in ("forecast_origin", "target_start", "target_end"):
             _timestamp(getattr(self, name), name)
@@ -305,7 +312,10 @@ def monitor_forecasts(
             late.append(forecast.forecast_id)
             due_by_id[forecast.forecast_id] = forecast
 
-    grouped: dict[tuple[str, str, str, str, int, str], list[tuple[ForecastObservation, ActualObservation]]] = defaultdict(list)
+    grouped: dict[
+        tuple[str, str, str, str, int, str],
+        list[tuple[ForecastObservation, ActualObservation]],
+    ] = defaultdict(list)
     for forecast, actual in matched:
         grouped[_group_key(forecast)].append((forecast, actual))
 
@@ -330,7 +340,8 @@ def monitor_forecasts(
         "Monitoring is advisory and does not retrain models or activate replenishment policies.",
         "Confidence labels are sample-size heuristics, not statistical confidence intervals.",
         "Seasonal adjustment depends on caller-supplied seasonal_bucket semantics.",
-        "Only the latest forecast per target period and horizon step is used in each comparison group.",
+        "Only the latest forecast per target period and horizon step is used "
+        "in each comparison group.",
     )
 
     def add_alert(
@@ -382,14 +393,19 @@ def monitor_forecasts(
     for group, values in grouped.items():
         # Overlapping forecast origins may reference the same realized target.
         # Keep the latest origin for each target period within a horizon bucket.
-        by_target: dict[tuple[datetime, datetime], tuple[ForecastObservation, ActualObservation]] = {}
+        by_target: dict[
+            tuple[datetime, datetime], tuple[ForecastObservation, ActualObservation]
+        ] = {}
         for pair in values:
             forecast, _ = pair
             target_key = (forecast.target_start, forecast.target_end)
             current = by_target.get(target_key)
             if current is None or forecast.forecast_origin > current[0].forecast_origin:
                 by_target[target_key] = pair
-        ordered = sorted(by_target.values(), key=lambda pair: (pair[0].target_end, pair[0].forecast_origin))
+        ordered = sorted(
+            by_target.values(),
+            key=lambda pair: (pair[0].target_end, pair[0].forecast_origin),
+        )
         required = policy.baseline_window_size + policy.evaluation_window_size
         if len(ordered) < required:
             continue
@@ -465,7 +481,9 @@ def monitor_forecasts(
                 evaluation_value=recent_demand,
                 threshold_value=demand_threshold,
                 evidence=evidence_ids,
-                alert_limitations=("Regime-change signal is descriptive, not a causal explanation.",),
+                alert_limitations=(
+                    "Regime-change signal is descriptive, not a causal explanation.",
+                ),
             )
 
         interval_pairs = [
@@ -495,7 +513,9 @@ def monitor_forecasts(
                     evidence=tuple(forecast.forecast_id for forecast, _ in interval_pairs),
                 )
 
-    due_groups: dict[tuple[str, str, str, str, int, str], list[ForecastObservation]] = defaultdict(list)
+    due_groups: dict[
+        tuple[str, str, str, str, int, str], list[ForecastObservation]
+    ] = defaultdict(list)
     for forecast in (due_by_id[item] for item in (*missing, *late)):
         due_groups[_group_key(forecast)].append(forecast)
     for group, values in due_groups.items():
@@ -521,7 +541,9 @@ def monitor_forecasts(
                 evaluation_value=float(len(selected)),
                 threshold_value=float(policy.minimum_samples),
                 evidence=tuple(item.forecast_id for item in ordered_due),
-                alert_limitations=("Actual completeness is evaluated against target_end plus max_actual_delay.",),
+                alert_limitations=(
+                    "Actual completeness is evaluated against target_end plus max_actual_delay.",
+                ),
             )
 
     recovered: list[str] = []
@@ -541,7 +563,9 @@ def monitor_forecasts(
             continue
         recovered.append(prior.alert_id)
         alerts.append(replace(prior, status="recovered", last_updated_at=as_of))
-    alerts.sort(key=lambda item: (item.alert_type, item.series_id, item.model_id, item.horizon_step))
+    alerts.sort(
+        key=lambda item: (item.alert_type, item.series_id, item.model_id, item.horizon_step)
+    )
     return MonitoringReport(
         matched_count=len(matched),
         pending_actual_forecast_ids=tuple(sorted(pending)),
