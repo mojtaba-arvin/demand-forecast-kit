@@ -83,9 +83,7 @@ def _scenario_payload(scenario: InventoryScenario) -> dict[str, Any]:
     realized_protection = scenario.realized_protection_period_demand
     return {
         "scenario_id": scenario.scenario_id,
-        "lead_time_demand_quantiles": _quantile_payload(
-            scenario.lead_time_demand_quantiles
-        ),
+        "lead_time_demand_quantiles": _quantile_payload(scenario.lead_time_demand_quantiles),
         "realized_lead_time_demand": float(scenario.realized_lead_time_demand),
         "inventory_position": float(scenario.inventory_position),
         "lead_time_days": scenario.lead_time_days,
@@ -236,9 +234,7 @@ def compare_replenishment_scenarios(
         try:
             realized_demand = float(scenario.realized_lead_time_demand)
         except (TypeError, ValueError) as error:
-            raise ValueError(
-                "realized lead-time demand must be finite and non-negative"
-            ) from error
+            raise ValueError("realized lead-time demand must be finite and non-negative") from error
         if (
             isinstance(scenario.realized_lead_time_demand, bool)
             or not isfinite(realized_demand)
@@ -257,8 +253,7 @@ def compare_replenishment_scenarios(
             lead_time_counts.get(scenario.lead_time_days, 0) + 1
         )
     lead_time_distribution = {
-        days: count / len(ordered_scenarios)
-        for days, count in sorted(lead_time_counts.items())
+        days: count / len(ordered_scenarios) for days, count in sorted(lead_time_counts.items())
     }
 
     input_payload = {
@@ -269,9 +264,7 @@ def compare_replenishment_scenarios(
         "seed": seed,
         "bootstrap_samples": bootstrap_samples,
         "scenarios": [_scenario_payload(item) for item in ordered_scenarios],
-        "policies": {
-            name: _policy_payload(policies[name]) for name in sorted(policies)
-        },
+        "policies": {name: _policy_payload(policies[name]) for name in sorted(policies)},
     }
     input_fingerprint = hashlib.sha256(_canonical_json(input_payload).encode()).hexdigest()
     reports = compare_inventory_policies(ordered_scenarios, policies)
@@ -305,9 +298,7 @@ def compare_replenishment_scenarios(
                 "report": asdict(evaluation.report),
                 "average_cost_interval": asdict(evaluation.average_cost_interval),
                 "fill_rate_interval": asdict(evaluation.fill_rate_interval),
-                "cycle_service_level_interval": asdict(
-                    evaluation.cycle_service_level_interval
-                ),
+                "cycle_service_level_interval": asdict(evaluation.cycle_service_level_interval),
             }
             for name, evaluation in sorted(evaluations.items())
         },
@@ -326,9 +317,7 @@ def compare_replenishment_scenarios(
         scenario_count=len(ordered_scenarios),
         lead_time_days_distribution=lead_time_distribution,
         scenario_manifest=tuple(_scenario_payload(item) for item in ordered_scenarios),
-        policy_definitions={
-            name: _policy_payload(policies[name]) for name in sorted(policies)
-        },
+        policy_definitions={name: _policy_payload(policies[name]) for name in sorted(policies)},
         ranking=ranking,
         policies=evaluations,
     )
