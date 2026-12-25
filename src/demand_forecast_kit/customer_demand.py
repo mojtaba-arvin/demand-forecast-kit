@@ -402,9 +402,7 @@ def _order_ledgers(events: Sequence[B2BOrderEvent]) -> tuple[OrderLineLedger, ..
                 quantity = float(event.quantity or 0.0)
                 if quantity > delivered - returned + 1e-9:
                     raise ValueError("return quantity exceeds previously delivered quantity")
-                if event.status == "returned" and abs(
-                    quantity - (delivered - returned)
-                ) > 1e-9:
+                if event.status == "returned" and abs(quantity - (delivered - returned)) > 1e-9:
                     raise ValueError("returned status must return all previously delivered units")
                 if event.status == "partial" and quantity >= delivered - returned - 1e-9:
                     raise ValueError("partial return must leave a positive net delivered quantity")
@@ -481,9 +479,7 @@ def effective_events_as_of(
     """Return only records known by origin; late-arriving events and corrections stay out."""
     origin = _parse_origin(forecast_origin)
     visible = tuple(
-        event
-        for event in events
-        if event.event_time <= origin and event.ingested_at <= origin
+        event for event in events if event.event_time <= origin and event.ingested_at <= origin
     )
     return validate_event_stream(visible)
 
@@ -658,9 +654,7 @@ def forecast_customer_product_demand(
     elif customer_order_count >= min_history_orders and product_mix_share:
         customer_order_times = [order_time for _, order_time in customer_dates]
         intervals = _intervals(customer_order_times)
-        age_days = max(
-            0.0, (origin - customer_order_times[-1]).total_seconds() / 86400.0
-        )
+        age_days = max(0.0, (origin - customer_order_times[-1]).total_seconds() / 86400.0)
         customer_probability = _conditional_probability(intervals, age_days, horizon_days)
         expected_next = _expected_next_time(origin, intervals, age_days)
         if customer_probability is not None:
@@ -771,16 +765,12 @@ def _metric_set(
         else None
     )
     timing_errors = [
-        abs(
-            (forecast_time - actual_time).total_seconds() / 86400.0
-        )
+        abs((forecast_time - actual_time).total_seconds() / 86400.0)
         for forecast, outcome, _, actual_time in forecasts
-        if outcome == 1
-        and forecast.expected_next_order_at is not None
-        and actual_time is not None
-        for forecast_time in [datetime.fromisoformat(
-            forecast.expected_next_order_at.replace("Z", "+00:00")
-        )]
+        if outcome == 1 and forecast.expected_next_order_at is not None and actual_time is not None
+        for forecast_time in [
+            datetime.fromisoformat(forecast.expected_next_order_at.replace("Z", "+00:00"))
+        ]
     ]
     volume_scored = [
         (forecast, volume)
@@ -788,8 +778,7 @@ def _metric_set(
         if outcome == 1 and forecast.expected_quantity is not None
     ]
     volume_errors = [
-        abs(float(forecast.expected_quantity) - volume)
-        for forecast, volume in volume_scored
+        abs(float(forecast.expected_quantity) - volume) for forecast, volume in volume_scored
     ]
     actual_volume = fsum(volume for _, volume in volume_scored)
     volume_wape = (
@@ -853,9 +842,7 @@ def evaluate_b2b_forecasts(
                 for item in _confirmed_order_records(label_events, customer_id, product_id)
                 if origin < item.order_time <= evaluation_end
             )
-            actual_time = min(
-                (item.order_time for item in future_orders), default=None
-            )
+            actual_time = min((item.order_time for item in future_orders), default=None)
             actual_volume = fsum(item.quantity for item in future_orders)
             outcome = int(bool(future_orders))
             sample = (forecast, outcome, actual_volume, actual_time)
