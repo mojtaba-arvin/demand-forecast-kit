@@ -57,9 +57,7 @@ def event(
         unit=unit,
         order_id=order_id,
         quote_expires_at=(
-            BASE + timedelta(days=quote_expires_day)
-            if quote_expires_day is not None
-            else None
+            BASE + timedelta(days=quote_expires_day) if quote_expires_day is not None else None
         ),
         correction_of_event_id=correction_of_event_id,
         replacement_event_type=replacement_event_type,
