@@ -160,6 +160,53 @@ def test_pending_missing_and_late_actuals_are_distinguished() -> None:
     assert any(alert.alert_type == "missing_actuals" for alert in report.alerts)
 
 
+
+def test_missing_actual_can_be_recovered_when_the_late_record_arrives() -> None:
+    forecasts, actuals = _observations(count=1, include_intervals=False)
+    forecast = forecasts[0]
+    policy = MonitoringPolicy(
+        baseline_window_size=3,
+        evaluation_window_size=3,
+        minimum_samples=3,
+        max_actual_delay=timedelta(days=2),
+    )
+    due_time = forecast.target_end + timedelta(days=2)
+    missing = monitor_forecasts(
+        forecasts,
+        (),
+        policy=policy,
+        as_of=due_time + timedelta(hours=1),
+    )
+    assert missing.missing_actual_forecast_ids == (forecast.forecast_id,)
+    resolved = monitor_forecasts(
+        forecasts,
+        actuals,
+        policy=policy,
+        as_of=due_time + timedelta(hours=2),
+        previous_alerts=missing.alerts,
+    )
+    assert resolved.recovered_alert_ids == tuple(item.alert_id for item in missing.alerts)
+    assert all(item.status == "recovered" for item in resolved.alerts)
+
+
+def test_actuals_remain_pending_inside_the_grace_period() -> None:
+    forecasts, _ = _observations(count=1, include_intervals=False)
+    forecast = forecasts[0]
+    report = monitor_forecasts(
+        forecasts,
+        (),
+        policy=MonitoringPolicy(
+            baseline_window_size=3,
+            evaluation_window_size=3,
+            minimum_samples=3,
+            max_actual_delay=timedelta(days=2),
+        ),
+        as_of=forecast.target_end + timedelta(days=1),
+    )
+    assert report.pending_actual_forecast_ids == (forecast.forecast_id,)
+    assert report.missing_actual_forecast_ids == ()
+    assert report.alerts == ()
+
 def test_late_actual_is_reported_separately_from_missing_actual() -> None:
     forecasts, actuals = _observations(count=3, include_intervals=False)
     late_actual = replace(
