@@ -521,7 +521,9 @@ def monitor_forecasts(
                     evaluation_value=coverage,
                     threshold_value=minimum_coverage,
                     evidence=tuple(forecast.forecast_id for forecast, _ in interval_pairs),
-                    evidence_source_ids=tuple(sorted({actual.source_id for _, actual in interval_pairs})),
+                    evidence_source_ids=tuple(
+                        sorted({actual.source_id for _, actual in interval_pairs})
+                    ),
                 )
 
     due_groups: dict[
