@@ -241,6 +241,7 @@ python -m pip install ".[dev]"
 - [Incremental and hierarchical data](docs/hierarchical-data.md)
 - [Inventory simulation](docs/inventory-simulation.md)
 - [Replenishment scenario comparison](docs/inventory-policy-comparison.md)
+- [B2B customer order forecasting](docs/b2b-customer-order-forecasting.md)
 - [End-to-end forecast-to-decision smoke, including UCI real-demand run](docs/end-to-end-smoke.md)
 - [Benchmarking protocol](docs/benchmarking-protocol.md)
 - [Statistical and operational limitations](docs/limitations.md)
