@@ -292,7 +292,6 @@ def test_supplier_constraints_reject_missing_terms_unknown_supplier_and_incomple
         )
 
 
-
 def test_order_capacity_limits_recommendation_and_reports_binding_constraint() -> None:
     scenario = InventoryScenario(
         scenario_id="capacity-limited",
