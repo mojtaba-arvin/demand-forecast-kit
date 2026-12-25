@@ -48,6 +48,35 @@ benchmark reports, and release notes.
 - Dataset licensing, attribution, source hashes, and preprocessing rules must
   accompany public benchmark artifacts.
 
+## Optional LightGBM security boundary
+
+LightGBM versions through 4.7.0 are affected by CVE-2026-92786. The issue is
+triggered when a crafted LightGBM text model is parsed and SHAP/feature-
+contribution prediction is performed; it is not the ordinary in-memory
+training and Booster.predict() path used by DFK's current optional adapter.
+That narrower call path is not a general security guarantee for downstream
+applications using LightGBM.
+
+Until a fixed, published LightGBM release is verified:
+
+- Treat externally supplied LightGBM text model files as untrusted input.
+  Do not load them in a process that uses an affected LightGBM version.
+- Do not call SHAP or feature-contribution prediction on untrusted models.
+- Do not assume that a development/nightly build or an upstream source commit
+  is a released, auditable fix.
+- Keep the DFK LightGBM extra optional. Core forecasting does not require it.
+- Recheck the upstream fix commit, published package artifact, and dependency
+  audit before raising the minimum supported version. Do not suppress the
+  vulnerability audit to make CI pass.
+
+The DFK adapter currently trains an in-memory Booster and performs ordinary
+prediction; it does not deserialize external text model files or request SHAP
+contributions. Consumers remain responsible for their own model-loading and
+trust boundaries.
+
+Tracking: [Issue #588](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/588).
+Advisory: [CVE-2026-92786](https://osv.dev/vulnerability/CVE-2026-92786).
+
 ## Claims policy
 
 Synthetic CI runs prove execution and serialization only. They do not prove
