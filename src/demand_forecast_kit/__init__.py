@@ -40,6 +40,12 @@ from demand_forecast_kit.forecast_artifacts import (
     serialize_forecast_artifact,
     validate_forecast_artifact,
 )
+from demand_forecast_kit.inventory import (
+    InventoryEvaluationReport,
+    InventoryScenario,
+    ScenarioDecision,
+    evaluate_inventory_policy,
+)
 from demand_forecast_kit.policy_comparison import (
     InventoryPolicy,
     MetricInterval,
@@ -47,12 +53,6 @@ from demand_forecast_kit.policy_comparison import (
     ReplenishmentScenarioComparison,
     compare_inventory_policies,
     compare_replenishment_scenarios,
-)
-from demand_forecast_kit.inventory import (
-    InventoryEvaluationReport,
-    InventoryScenario,
-    ScenarioDecision,
-    evaluate_inventory_policy,
 )
 from demand_forecast_kit.lead_time import (
     LeadTimeCalibrationBacktest,
