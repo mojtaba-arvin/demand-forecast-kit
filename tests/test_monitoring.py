@@ -67,14 +67,17 @@ def _observations(
     return tuple(forecasts), tuple(actuals)
 
 
-def _policy(**kwargs: object) -> MonitoringPolicy:
-    version = str(kwargs.pop("version", "test-v1"))
+def _policy(
+    *,
+    version: str = "test-v1",
+    max_actual_delay: timedelta = timedelta(days=2),
+) -> MonitoringPolicy:
     return MonitoringPolicy(
         version=version,
         baseline_window_size=6,
         evaluation_window_size=3,
         minimum_samples=3,
-        **kwargs,
+        max_actual_delay=max_actual_delay,
     )
 
 
