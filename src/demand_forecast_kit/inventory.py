@@ -204,9 +204,7 @@ def evaluate_inventory_policy(
             ):
                 raise ValueError("observed capacity requires capacity_evidence_reference")
             effective_pack_size = lcm(pack_size, supplier_pack_size)
-            feasible_capacity = (
-                capacity_limit_units // effective_pack_size
-            ) * effective_pack_size
+            feasible_capacity = (capacity_limit_units // effective_pack_size) * effective_pack_size
             if recommendation.quantity > 0 and feasible_capacity < minimum_order_quantity:
                 raise ValueError(
                     f"scenario {scenario.scenario_id} capacity cannot satisfy "
