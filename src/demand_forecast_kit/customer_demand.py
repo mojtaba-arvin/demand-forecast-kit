@@ -13,7 +13,7 @@ from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime, timedelta
 from math import fsum, isfinite
 from statistics import median
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 B2B_EVENT_SCHEMA_VERSION = "1.0"
 B2B_FORECAST_SCHEMA_VERSION = "1.0"
@@ -115,12 +115,13 @@ class B2BOrderEvent:
         object.__setattr__(self, "ingested_at", ingested_at)
 
         if self.quantity is not None:
-            if (
-                isinstance(self.quantity, bool)
-                or not isfinite(float(self.quantity))
-                or self.quantity <= 0.0
-            ):
+            try:
+                quantity = float(self.quantity)
+            except (TypeError, ValueError) as error:
+                raise ValueError("quantity must be finite and positive when supplied") from error
+            if isinstance(self.quantity, bool) or not isfinite(quantity) or quantity <= 0.0:
                 raise ValueError("quantity must be finite and positive when supplied")
+            object.__setattr__(self, "quantity", quantity)
             if self.unit is None:
                 raise ValueError("quantity requires an explicit unit")
         if self.unit is not None:
@@ -135,6 +136,10 @@ class B2BOrderEvent:
             if self.quote_expires_at is not None:
                 expiry = _timestamp(self.quote_expires_at, "quote_expires_at")
                 object.__setattr__(self, "quote_expires_at", expiry)
+                if self.status == "expired" and expiry > event_time:
+                    raise ValueError("expired quotation must expire at or before event_time")
+            elif self.status == "expired":
+                raise ValueError("expired quotation requires quote_expires_at")
         elif self.quote_expires_at is not None:
             raise ValueError("quote_expires_at is only valid for quotation events")
 
@@ -288,10 +293,10 @@ def _apply_corrections(events: Sequence[B2BOrderEvent]) -> tuple[B2BOrderEvent, 
         replacement = replace(
             target,
             event_id=correction.event_id,
-            event_type=correction.replacement_event_type,
+            event_type=cast(B2BEventType, correction.replacement_event_type),
             event_time=target.event_time,
             ingested_at=correction.ingested_at,
-            status=correction.replacement_status,
+            status=cast(str, correction.replacement_status),
             quantity=correction.quantity if correction.quantity is not None else target.quantity,
             unit=correction.unit if correction.unit is not None else target.unit,
             order_id=correction.order_id if correction.order_id is not None else target.order_id,
@@ -344,22 +349,38 @@ def _order_ledgers(events: Sequence[B2BOrderEvent]) -> tuple[OrderLineLedger, ..
         for event in events_for_order[1:]:
             if event.event_time < order.event_time:
                 raise ValueError("order lifecycle event cannot precede confirmed_order")
+            if event.unit != order.unit:
+                raise ValueError("order lifecycle quantities must use the confirmed-order unit")
             if event.event_type == "cancellation":
                 quantity = remaining if event.quantity is None else float(event.quantity)
                 if quantity > remaining + 1e-9:
                     raise ValueError("cancellation quantity exceeds unfulfilled order quantity")
+                if event.status == "cancelled" and abs(quantity - remaining) > 1e-9:
+                    raise ValueError("cancelled status must cancel the full remaining quantity")
+                if event.status == "partial" and quantity >= remaining - 1e-9:
+                    raise ValueError("partial cancellation must leave a positive remaining quantity")
                 remaining -= quantity
                 cancelled += quantity
             elif event.event_type == "delivery":
                 quantity = float(event.quantity or 0.0)
                 if quantity > remaining + 1e-9:
                     raise ValueError("delivery quantity exceeds remaining order quantity")
+                if event.status == "delivered" and abs(quantity - remaining) > 1e-9:
+                    raise ValueError("delivered status must fulfill the full remaining quantity")
+                if event.status == "partial" and quantity >= remaining - 1e-9:
+                    raise ValueError("partial delivery must leave a positive remaining quantity")
                 remaining -= quantity
                 delivered += quantity
             elif event.event_type == "return":
                 quantity = float(event.quantity or 0.0)
                 if quantity > delivered - returned + 1e-9:
                     raise ValueError("return quantity exceeds previously delivered quantity")
+                if event.status == "returned" and abs(
+                    quantity - (delivered - returned)
+                ) > 1e-9:
+                    raise ValueError("returned status must return all previously delivered units")
+                if event.status == "partial" and quantity >= delivered - returned - 1e-9:
+                    raise ValueError("partial return must leave a positive net delivered quantity")
                 returned += quantity
         if not isfinite(remaining) or remaining < -1e-9:
             raise ValueError("order lifecycle produced an invalid remaining quantity")
@@ -395,6 +416,19 @@ def validate_event_stream(events: Sequence[B2BOrderEvent]) -> tuple[B2BOrderEven
     if len(set(ids)) != len(ids):
         raise ValueError("event_id values must be unique")
     by_id = {event.event_id: event for event in events}
+    quotes: dict[tuple[str, str], list[B2BOrderEvent]] = defaultdict(list)
+    for event in sorted(events, key=lambda item: (item.event_time, item.ingested_at, item.event_id)):
+        if event.event_type == "quotation":
+            quotes[(event.customer_id, event.product_id)].append(event)
+        elif event.event_type == "negotiation":
+            eligible_quotes = [
+                quote
+                for quote in quotes[(event.customer_id, event.product_id)]
+                if quote.status in {"open", "accepted"}
+                and (quote.quote_expires_at is None or quote.quote_expires_at > event.event_time)
+            ]
+            if not eligible_quotes:
+                raise ValueError("negotiation requires a non-expired prior quotation")
     for event in events:
         if event.event_type == "correction":
             assert event.correction_of_event_id is not None
@@ -417,15 +451,12 @@ def effective_events_as_of(
 ) -> tuple[B2BOrderEvent, ...]:
     """Return only records known by origin; late-arriving events and corrections stay out."""
     origin = _parse_origin(forecast_origin)
-    validate_event_stream(events)
     visible = tuple(
         event
         for event in events
         if event.event_time <= origin and event.ingested_at <= origin
     )
-    effective = _apply_corrections(visible)
-    _order_ledgers(effective)
-    return effective
+    return validate_event_stream(visible)
 
 
 def summarize_order_lines(events: Sequence[B2BOrderEvent]) -> tuple[OrderLineLedger, ...]:
@@ -473,12 +504,11 @@ def _customer_order_dates(
     events: Sequence[B2BOrderEvent], customer_id: str
 ) -> tuple[tuple[str, datetime], ...]:
     by_order: dict[str, datetime] = {}
-    for event in events:
-        if event.customer_id == customer_id and event.event_type == "confirmed_order":
-            assert event.order_id is not None
-            current = by_order.get(event.order_id)
-            if current is None or event.event_time < current:
-                by_order[event.order_id] = event.event_time
+    for ledger in _order_ledgers(events):
+        if ledger.customer_id == customer_id and ledger.net_order_quantity > 0.0:
+            current = by_order.get(ledger.order_id)
+            if current is None or ledger.order_time < current:
+                by_order[ledger.order_id] = ledger.order_time
     return tuple(sorted(by_order.items(), key=lambda item: (item[1], item[0])))
 
 
@@ -591,6 +621,11 @@ def forecast_customer_product_demand(
         if probability is not None:
             abstained = False
             reason = "customer/product renewal history supports an empirical baseline"
+        else:
+            reason = (
+                "no comparable historical intervals remain at risk at forecast_origin; "
+                "abstain from next-order probability"
+            )
     elif customer_order_count >= min_history_orders and product_mix_share:
         customer_order_times = [order_time for _, order_time in customer_dates]
         intervals = _intervals(customer_order_times)
@@ -718,14 +753,16 @@ def _metric_set(
             forecast.expected_next_order_at.replace("Z", "+00:00")
         )]
     ]
-    volume_errors = [
-        abs(float(forecast.expected_quantity) - volume)
+    volume_scored = [
+        (forecast, volume)
         for forecast, outcome, volume, _ in forecasts
         if outcome == 1 and forecast.expected_quantity is not None
     ]
-    actual_volume = fsum(
-        volume for forecast, outcome, volume, _ in forecasts if outcome == 1
-    )
+    volume_errors = [
+        abs(float(forecast.expected_quantity) - volume)
+        for forecast, volume in volume_scored
+    ]
+    actual_volume = fsum(volume for _, volume in volume_scored)
     volume_wape = (
         fsum(volume_errors) / actual_volume if actual_volume > 0.0 and volume_errors else None
     )
@@ -757,7 +794,6 @@ def evaluate_b2b_forecasts(
     origins = tuple(sorted({_parse_origin(item) for item in forecast_origins}))
     if not origins:
         raise ValueError("at least one forecast origin is required")
-    validate_event_stream(events)
     samples: list[tuple[B2BCustomerForecast, int, float, datetime | None]] = []
     by_cohort: dict[str, list[tuple[B2BCustomerForecast, int, float, datetime | None]]] = (
         defaultdict(list)
