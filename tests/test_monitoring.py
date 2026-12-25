@@ -81,7 +81,6 @@ def _policy(
     )
 
 
-
 def test_forecast_and_actual_contracts_reject_invalid_values() -> None:
     forecasts, actuals = _observations(count=1)
     forecast = forecasts[0]
@@ -214,6 +213,7 @@ def test_medium_and_high_confidence_levels_are_exposed() -> None:
         as_of=datetime(2026, 2, 1, tzinfo=UTC),
     )
     assert any(alert.confidence == "high" for alert in high.alerts)
+
 
 def test_monitor_detects_error_bias_regime_and_interval_coverage_drift() -> None:
     forecasts, actuals = _observations()
