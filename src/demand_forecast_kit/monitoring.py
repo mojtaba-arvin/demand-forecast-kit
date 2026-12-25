@@ -294,12 +294,15 @@ def monitor_forecasts(
 
     pending: list[str] = []
     missing: list[str] = []
+    completeness_evaluated_groups: set[tuple[str, str, str, str, int, str]] = set()
     late: list[str] = []
     matched: list[tuple[ForecastObservation, ActualObservation]] = []
     due_by_id: dict[str, ForecastObservation] = {}
     for forecast in forecast_items:
         actual = actual_by_id.get(forecast.forecast_id)
         due_at = forecast.target_end + policy.max_actual_delay
+        if as_of >= due_at:
+            completeness_evaluated_groups.add(_group_key(forecast))
         if actual is None:
             if as_of < due_at:
                 pending.append(forecast.forecast_id)
@@ -553,7 +556,7 @@ def monitor_forecasts(
             continue
         group = (key[1], key[2], key[3], key[4], key[5], key[6])
         if prior.alert_type in {"missing_actuals", "late_actuals"}:
-            can_recover = group in due_groups
+            can_recover = group in completeness_evaluated_groups
         else:
             can_recover = group in evaluated_groups
         if not can_recover:
