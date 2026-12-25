@@ -526,8 +526,8 @@ def monitor_forecasts(
                     ),
                 )
 
-    due_groups: dict[tuple[str, str, str, str, int, str], list[ForecastObservation]] = (
-        defaultdict(list)
+    due_groups: dict[tuple[str, str, str, str, int, str], list[ForecastObservation]] = defaultdict(
+        list
     )
     for forecast in (due_by_id[item] for item in (*missing, *late)):
         due_groups[_group_key(forecast)].append(forecast)
