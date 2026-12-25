@@ -558,7 +558,7 @@ def monitor_forecasts(
         if prior.alert_type in {"missing_actuals", "late_actuals"}:
             can_recover = group in completeness_evaluated_groups
         else:
-            can_recover = group in evaluated_groups
+            can_recover = group in evaluated_groups and group not in due_groups
         if not can_recover:
             # Insufficient new evidence is not evidence of recovery.
             alerts.append(prior)
