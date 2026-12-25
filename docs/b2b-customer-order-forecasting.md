@@ -47,7 +47,7 @@ This is a deterministic baseline, not a claim of production calibration. Use chr
 
 `evaluate_b2b_forecasts` runs rolling-origin holdouts. For each origin, features are built only from records available by that origin; future confirmed orders are used only as labels within the evaluation horizon. The evaluator asserts that referenced feature event IDs were visible at the origin.
 
-Probability calibration, timing MAE, and volume MAE/WAPE are reported separately, overall and by history cohort. Abstention rate and calibration bins are also reported. Product-history cohorts are `established`, `short_history`, and `zero_history`.
+Probability calibration, timing MAE, and next-confirmed-order quantity MAE/WAPE are reported separately, overall and by history cohort. The volume target is the first net confirmed order in the horizon, not the sum of all orders in the horizon. Abstention rate and calibration bins are also reported. Product-history cohorts are `established`, `short_history`, and `zero_history`.
 
 ## Example
 
