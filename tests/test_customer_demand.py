@@ -276,7 +276,7 @@ def test_short_product_history_uses_customer_cadence_and_product_mix_fallback() 
             product_id="product-002",
             quantity=5.0,
             unit="cases",
-            order_id="b-1",
+            order_id="a-3",
         ),
     ]
     forecast = forecast_customer_product_demand(
@@ -333,7 +333,7 @@ def test_rolling_origin_evaluation_reports_probability_timing_and_volume_separat
     assert report.overall.brier_score is not None
     assert report.overall.expected_calibration_error is not None
     assert report.overall.timing_mae_days is not None
-    assert report.overall.volume_mae is not None
+    assert report.overall.volume_mae == pytest.approx(2.75)
     assert report.overall.volume_wape is not None
     assert "established" in report.by_cohort
     assert report.by_cohort["established"].sample_count == 2
