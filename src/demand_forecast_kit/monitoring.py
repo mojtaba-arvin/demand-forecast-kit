@@ -429,6 +429,7 @@ def monitor_forecasts(
             baseline_mae + policy.absolute_error_floor,
         )
         evidence_ids = tuple(forecast.forecast_id for forecast, _ in recent)
+        recent_source_ids = tuple(sorted({actual.source_id for _, actual in recent}))
         window_start = recent[0][0].target_start
         window_end = recent[-1][0].target_end
         confidence = _confidence(len(recent), policy.minimum_samples)
@@ -446,7 +447,7 @@ def monitor_forecasts(
                 evaluation_value=recent_mae,
                 threshold_value=error_threshold,
                 evidence=evidence_ids,
-                evidence_source_ids=tuple(sorted({actual.source_id for _, actual in recent})),
+                evidence_source_ids=recent_source_ids,
             )
 
         baseline_bias = _mean(actual.value - forecast.median for forecast, actual in baseline)
@@ -466,6 +467,7 @@ def monitor_forecasts(
                 evaluation_value=recent_bias,
                 threshold_value=bias_threshold,
                 evidence=evidence_ids,
+                evidence_source_ids=recent_source_ids,
             )
 
         baseline_demand = _mean(actual.value for _, actual in baseline)
@@ -488,6 +490,7 @@ def monitor_forecasts(
                 evaluation_value=recent_demand,
                 threshold_value=demand_threshold,
                 evidence=evidence_ids,
+                evidence_source_ids=recent_source_ids,
                 alert_limitations=(
                     "Regime-change signal is descriptive, not a causal explanation.",
                 ),
