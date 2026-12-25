@@ -346,10 +346,14 @@ def _order_ledgers(events: Sequence[B2BOrderEvent]) -> tuple[OrderLineLedger, ..
         delivered = 0.0
         cancelled = 0.0
         returned = 0.0
-        for event in events_for_order[1:]:
+        lifecycle_events = sorted(
+            (item for item in events_for_order if item.event_type != "confirmed_order"),
+            key=lambda item: (item.event_time, item.ingested_at, item.event_id),
+        )
+        for event in lifecycle_events:
             if event.event_time < order.event_time:
                 raise ValueError("order lifecycle event cannot precede confirmed_order")
-            if event.unit != order.unit:
+            if event.quantity is not None and event.unit != order.unit:
                 raise ValueError("order lifecycle quantities must use the confirmed-order unit")
             if event.event_type == "cancellation":
                 quantity = remaining if event.quantity is None else float(event.quantity)
@@ -416,19 +420,6 @@ def validate_event_stream(events: Sequence[B2BOrderEvent]) -> tuple[B2BOrderEven
     if len(set(ids)) != len(ids):
         raise ValueError("event_id values must be unique")
     by_id = {event.event_id: event for event in events}
-    quotes: dict[tuple[str, str], list[B2BOrderEvent]] = defaultdict(list)
-    for event in sorted(events, key=lambda item: (item.event_time, item.ingested_at, item.event_id)):
-        if event.event_type == "quotation":
-            quotes[(event.customer_id, event.product_id)].append(event)
-        elif event.event_type == "negotiation":
-            eligible_quotes = [
-                quote
-                for quote in quotes[(event.customer_id, event.product_id)]
-                if quote.status in {"open", "accepted"}
-                and (quote.quote_expires_at is None or quote.quote_expires_at > event.event_time)
-            ]
-            if not eligible_quotes:
-                raise ValueError("negotiation requires a non-expired prior quotation")
     for event in events:
         if event.event_type == "correction":
             assert event.correction_of_event_id is not None
@@ -442,6 +433,19 @@ def validate_event_stream(events: Sequence[B2BOrderEvent]) -> tuple[B2BOrderEven
             if target.customer_id != event.customer_id or target.product_id != event.product_id:
                 raise ValueError("correction cannot change customer_id or product_id")
     effective = _apply_corrections(events)
+    quotes: dict[tuple[str, str], list[B2BOrderEvent]] = defaultdict(list)
+    for event in effective:
+        if event.event_type == "quotation":
+            quotes[(event.customer_id, event.product_id)].append(event)
+        elif event.event_type == "negotiation":
+            eligible_quotes = [
+                quote
+                for quote in quotes[(event.customer_id, event.product_id)]
+                if quote.status in {"open", "accepted"}
+                and (quote.quote_expires_at is None or quote.quote_expires_at > event.event_time)
+            ]
+            if not eligible_quotes:
+                raise ValueError("negotiation requires a non-expired prior quotation")
     _order_ledgers(effective)
     return effective
 
