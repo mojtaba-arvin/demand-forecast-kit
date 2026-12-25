@@ -1,9 +1,10 @@
 > **Capability execution specification:** The canonical architecture, capability inventory, phased delivery plan, and acceptance contract for new forecasting/planning work are maintained in [docs/EXECUTION-SPECIFICATION.md](EXECUTION-SPECIFICATION.md). Derive new milestones and Issues from that specification; preserve the independent NO-GO evidence gates #75 and #120.
 
-# Verified live reconciliation — 2026-12-24
+# Verified live reconciliation — 2026-12-25
 
-- **FND-05 / Issue #578 — COMPLETE.** PR [#589](https://github.com/mojtaba-arvin/demand-forecast-kit/pull/589) merged at `7b9b07007fac747acb7d18d87ca7f51c9ea5d2a4`. The point-in-time feature snapshot contract, deterministic serialization, leakage checks, and public exports are on `main`. Exact-head CI, strict type checking, coverage tests, packaging, security audit, Restic integration, reproducible benchmark, and external acceptance image passed before merge. The issue is closed as completed and the PR branch was automatically deleted and independently confirmed absent.
-- **FND-04 / Issue #577 — IN PROGRESS.** PR [#590](https://github.com/mojtaba-arvin/demand-forecast-kit/pull/590) adds versioned cold-start cohort qualification, explicit seasonal-naive and Croston/TSB fallback selection, uncertainty limitations, abstention for unsupported zero-history/out-of-domain series, and point-in-time peer-eligibility gating. See [the cold-start fallback policy](cold-start-fallbacks.md). It is not complete until exact-head CI and post-merge validation pass.
+- **FND-05 / Issue #578 — COMPLETE.** PR [#589](https://github.com/mojtaba-arvin/demand-forecast-kit/pull/589) is merged. The point-in-time feature snapshot contract, deterministic serialization, leakage checks, and public exports are on `main`; the issue is closed.
+- **FND-04 / Issue #577 — COMPLETE.** PR [#590](https://github.com/mojtaba-arvin/demand-forecast-kit/pull/590) merged at `d384b9144f6ee4536cfd6eaa661a55235133d917`. Versioned cold-start cohort qualification, explicit seasonal-naive and Croston/TSB fallback selection, uncertainty limitations, abstention for unsupported zero-history/out-of-domain series, and point-in-time peer-eligibility gating are on `main`; the issue is closed.
+- **Current open implementation follow-ups:** [#576 B2B customer order forecasting](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/576), [#579 forecast drift and actual deviations](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/579), [#580 lead-time replenishment scenarios](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/580), and [#588 upstream model parser security fix](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/588).
 - Independent evidence gates [#75](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/75) and [#120](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/120) remain OPEN / NO-GO. Synthetic software tests do not satisfy either gate, and no global calibration correction or production policy activation is authorized.
 
 # Current execution state — 2026-12-23
@@ -531,17 +532,24 @@ The current remaining work is independent review and external data/owner evidenc
 - Next actions remain evidence/authority-bound: obtain an independent maintainer review for #31; pursue only genuinely new public rights-cleared evidence for #120/#75; and leave #73 optional until the site owner supplies its documented inputs. Do not self-approve, invent external evidence, or relax acceptance gates.
 
 
-## RFS research and shared-project alignment — 2026-12-15
+## Shared-product boundaries and research context — 2026-12-25
 
-The original five-stage execution plan was governed by [Issue #369](https://github.com/mojtaba-arvin/demand-forecast-kit/issues/369), now closed after its scope and boundary decisions were recorded. The seven independently testable workstreams are #371 (MLForecast), #372 (MinT conformance), #373 (OR-Tools allocation), #374 (Stockpyl safety stock), #375 (Data-to-Decision fit), #376 (ERP/WMS/MES contracts), and #377 (promotion causality). Stage 1 freezes baselines; Stage 5 integrates accepted results and verifies release evidence. Each child Issue carries its own scope, exclusions, acceptance criteria, verification method, dependencies, and completion boundary.
+Demand Forecast Kit remains a distinct forecasting and inventory-planning library. Its product scope covers forecast execution, evaluation, calibration, forecast-artifact generation, and forecast-centric replenishment scenarios.
 
+Adjacent workflows remain separate because their data semantics, labels, evaluation protocols, and decision authority differ:
 
-- Issue #369 records the relevant RFS-008 and #013 findings and the shared-project boundary decisions derived from internal research. The detailed implementation boundary, dataset evidence, open-source candidates and reuse decisions are in [RFS research and shared-project alignment](architecture/rfs-shared-project-alignment.md).
-- RFS-008 is the direct product match. RFS-013 is a separate customer-level next-order intelligence problem; its customer-event labels must not be mixed into SKU/location demand series.
-- The research confirms that StatsForecast adapters, rolling-origin evaluation, hierarchy construction/MinT reconciliation and FreshRetailNet-50K work are already present. Do not duplicate them. Evaluate optional MLForecast against the current stack and compare MinT with HierarchicalForecast before any replacement.
-- Shared-project decision: maintain two independent products. Demand Forecast Kit owns forecast execution, evaluation, calibration and forecast-centric replenishment scenarios. Data-to-Decision Copilot owns bounded read-only analytics, generic business metrics, evidence and decision traces; its public Engine API is not a forecasting or lead-time planning API. Integration remains optional and contract-gated: DFK FND-01 specifies a planned forecast-artifact contract, while D2D's forecast-artifact interchange remains an open decision; no published compatible transport, runtime dependency, or shared service is claimed. The separately proposed Integration & Connector and Optimization & Simulation product lines remain distinct from the capabilities now planned inside DFK; Experimentation & Incrementality remains a separate future fit for causal promotion analysis.
-- No dataset rights, source-independence, chronology, physical-receipt or realized-lead-time gate is relaxed. #75 remains NO-GO and #120 remains open.
+- General analytics, business metrics, and evidence/reporting.
+- Inventory allocation and inter-warehouse transfer optimization.
+- Industrial customer next-order and order-volume prediction.
+- Promotion incrementality and causal analysis.
 
+Do not mix customer-event labels, transfer decisions, or causal promotion outcomes into SKU/location demand series without an explicit semantic contract and a separately accepted evaluation method.
+
+The current implementation and documentation already cover statistical adapters, rolling-origin evaluation, hierarchy reconciliation, and public stockout-annotation research. Do not duplicate those capabilities. Any optional library or adapter must be evaluated against the existing roadmap and acceptance criteria rather than introduced by this context note.
+
+Interoperability remains optional and contract-gated. A versioned forecast artifact may be consumed by another system when its schema, provenance, time semantics, compatibility, and acceptance evidence are explicit. This summary does not establish a mandatory shared runtime, published transport, external service dependency, or new architecture decision.
+
+The independent retail and full-chain evidence gates remain unchanged. #75 remains NO-GO; #120 remains OPEN / NO-GO.
 
 ## Live roadmap and branch-lifecycle checkpoint — 2026-12-16 (post PR #447)
 
@@ -618,13 +626,11 @@ At this historical checkpoint the randomized complete-randomization ITT estimato
 
 
  
-## Cin7 single-account sourcing refinement — 2026-12-19
+## Single-account commercial-source review — 2026-12-19
 
-- A new SourceX route was screened: [Cin7 inventory and order datasets](https://sourcex.si/datasets/cin7). Unlike the separate POS + inventory-ledger + PO route, this describes one seller's Cin7 account with sales stages, purchases/stock received, products, stock documents, transfers, stocktakes, assemblies and location-level availability. It is now candidate #26 in the candidate register and is linked to child #523.
-- This improves the *potential join architecture*, not evidence status. SourceX explicitly says availability is a current snapshot; historical on-hand must be reconstructed from complete stock documents and reconciled to the extract snapshot. Core and Omni are separate schemas; sale/purchase stage records do not preserve full edit history; older periods may be opening balances only.
-- Full-chain acceptance still requires original PO creation/authorization timestamps, stable SKU/location/supplier/PO-line keys, complete stock movement history, and independently evidenced physical arrival plus received quantities. ERP stock-received/posting dates and illustrative batch-origin dates are not by themselves proof of physical arrival.
-- No dataset, partner, sample, dataset-specific licence, eligible chronology or quote is verified. No contact or purchase was made. #120 remains OPEN / NO-GO and #75 remains NO-GO; no thresholds or evidence rules changed.
+A single-account export model was screened as a possible way to obtain linked sales, purchase, stock-movement, and receipt records from one holder. It was not acquired or accepted. No sample, contact, request, quote, purchase, budget commitment, or data transfer occurred.
 
+The route did not establish historical on-hand reconstruction, independently evidenced physical arrival, complete purchase-order/receipt linkage, source-specific rights, or eligible chronology. It remains excluded from active work and does not change the independent evidence gates. Continue public, rights-aware dataset discovery only.
 
 ## LemeBase real-shop weekly history screen — 2026-12-19
 
