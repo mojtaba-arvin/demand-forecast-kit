@@ -168,14 +168,15 @@ def test_overlapping_origins_for_one_target_are_counted_once() -> None:
         evaluation_window_size=3,
         minimum_samples=3,
     )
-    report = monitor_forecasts(
-        (later, earlier),
-        (later_actual, earlier_actual),
-        policy=policy,
-        as_of=earlier.target_end + timedelta(days=3),
-    )
-    assert report.matched_count == 2
-    assert report.alerts == ()
+    for ordered in ((later, earlier), (earlier, later)):
+        report = monitor_forecasts(
+            ordered,
+            (later_actual, earlier_actual),
+            policy=policy,
+            as_of=earlier.target_end + timedelta(days=3),
+        )
+        assert report.matched_count == 2
+        assert report.alerts == ()
 
 
 def test_medium_and_high_confidence_levels_are_exposed() -> None:
@@ -187,6 +188,19 @@ def test_medium_and_high_confidence_levels_are_exposed() -> None:
         as_of=datetime(2026, 2, 1, tzinfo=UTC),
     )
     assert any(alert.severity == "medium" for alert in medium.alerts)
+
+    moderate_forecasts, moderate_actuals = _observations(count=12)
+    moderate = monitor_forecasts(
+        moderate_forecasts,
+        moderate_actuals,
+        policy=MonitoringPolicy(
+            baseline_window_size=6,
+            evaluation_window_size=6,
+            minimum_samples=3,
+        ),
+        as_of=datetime(2026, 2, 1, tzinfo=UTC),
+    )
+    assert any(alert.confidence == "moderate" for alert in moderate.alerts)
 
     high_forecasts, high_actuals = _observations(count=18)
     high = monitor_forecasts(
@@ -200,7 +214,6 @@ def test_medium_and_high_confidence_levels_are_exposed() -> None:
         as_of=datetime(2026, 2, 1, tzinfo=UTC),
     )
     assert any(alert.confidence == "high" for alert in high.alerts)
-    assert any(alert.confidence == "moderate" for alert in medium.alerts)
 
 def test_monitor_detects_error_bias_regime_and_interval_coverage_drift() -> None:
     forecasts, actuals = _observations()
