@@ -369,6 +369,11 @@ def test_repeated_alerts_are_deduplicated_and_acknowledgement_is_preserved() -> 
     now = datetime(2026, 2, 1, tzinfo=UTC)
     first = monitor_forecasts(forecasts, actuals, policy=_policy(), as_of=now)
     alert = first.alerts[0]
+    with pytest.raises(ValueError, match="cannot precede"):
+        acknowledge_monitoring_alert(
+            alert,
+            acknowledged_at=alert.first_detected_at - timedelta(seconds=1),
+        )
     acknowledged = acknowledge_monitoring_alert(alert, acknowledged_at=now + timedelta(minutes=1))
     repeated = monitor_forecasts(
         forecasts,
