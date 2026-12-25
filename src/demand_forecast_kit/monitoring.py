@@ -495,10 +495,13 @@ def monitor_forecasts(
             if forecast.lower is not None and forecast.upper is not None
         ]
         if len(interval_pairs) >= policy.minimum_samples:
-            coverage = _mean(
-                1.0 if forecast.lower <= actual.value <= forecast.upper else 0.0
-                for forecast, actual in interval_pairs
-            )
+            coverage_values: list[float] = []
+            for forecast, actual in interval_pairs:
+                lower = forecast.lower
+                upper = forecast.upper
+                assert lower is not None and upper is not None
+                coverage_values.append(1.0 if lower <= actual.value <= upper else 0.0)
+            coverage = _mean(coverage_values)
             minimum_coverage = policy.expected_interval_coverage - policy.coverage_tolerance
             if coverage < minimum_coverage:
                 add_alert(
