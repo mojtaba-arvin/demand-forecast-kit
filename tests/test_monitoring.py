@@ -161,7 +161,6 @@ def test_pending_missing_and_late_actuals_are_distinguished() -> None:
     assert any(alert.alert_type == "missing_actuals" for alert in report.alerts)
 
 
-
 def test_missing_actual_can_be_recovered_when_the_late_record_arrives() -> None:
     forecasts, actuals = _observations(count=1, include_intervals=False)
     forecast = forecasts[0]
@@ -207,6 +206,7 @@ def test_actuals_remain_pending_inside_the_grace_period() -> None:
     assert report.pending_actual_forecast_ids == (forecast.forecast_id,)
     assert report.missing_actual_forecast_ids == ()
     assert report.alerts == ()
+
 
 def test_late_actual_is_reported_separately_from_missing_actual() -> None:
     forecasts, actuals = _observations(count=3, include_intervals=False)
@@ -254,9 +254,7 @@ def test_repeated_alerts_are_deduplicated_and_acknowledgement_is_preserved() -> 
 def test_recovery_is_recorded_only_after_a_fully_evaluated_clean_window() -> None:
     shifted_forecasts, shifted_actuals = _observations()
     now = datetime(2026, 2, 1, tzinfo=UTC)
-    shifted = monitor_forecasts(
-        shifted_forecasts, shifted_actuals, policy=_policy(), as_of=now
-    )
+    shifted = monitor_forecasts(shifted_forecasts, shifted_actuals, policy=_policy(), as_of=now)
     normal_forecasts, normal_actuals = _observations(recent_actual=10.0)
     recovered = monitor_forecasts(
         normal_forecasts,
@@ -282,9 +280,7 @@ def test_insufficient_evidence_does_not_clear_an_existing_alert() -> None:
         as_of=now + timedelta(days=1),
         previous_alerts=first.alerts,
     )
-    assert {item.alert_id for item in second.alerts} == {
-        item.alert_id for item in first.alerts
-    }
+    assert {item.alert_id for item in second.alerts} == {item.alert_id for item in first.alerts}
     assert all(item.status == "active" for item in second.alerts)
     assert second.recovered_alert_ids == ()
 
