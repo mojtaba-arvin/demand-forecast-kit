@@ -63,6 +63,8 @@ class ReplenishmentScenarioComparison:
     source_assumptions: tuple[str, ...]
     evidence_reference: str | None
     scenario_count: int
+    scenario_manifest: tuple[Mapping[str, Any], ...]
+    policy_definitions: Mapping[str, Mapping[str, Any]]
     ranking: tuple[str, ...]
     policies: Mapping[str, PolicyScenarioEvaluation]
 
@@ -309,6 +311,10 @@ def compare_replenishment_scenarios(
         source_assumptions=assumptions,
         evidence_reference=evidence_reference,
         scenario_count=len(ordered_scenarios),
+        scenario_manifest=tuple(_scenario_payload(item) for item in ordered_scenarios),
+        policy_definitions={
+            name: _policy_payload(policies[name]) for name in sorted(policies)
+        },
         ranking=ranking,
         policies=evaluations,
     )
