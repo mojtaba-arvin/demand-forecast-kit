@@ -40,6 +40,14 @@ from demand_forecast_kit.forecast_artifacts import (
     serialize_forecast_artifact,
     validate_forecast_artifact,
 )
+from demand_forecast_kit.policy_comparison import (
+    InventoryPolicy,
+    MetricInterval,
+    PolicyScenarioEvaluation,
+    ReplenishmentScenarioComparison,
+    compare_inventory_policies,
+    compare_replenishment_scenarios,
+)
 from demand_forecast_kit.inventory import (
     InventoryEvaluationReport,
     InventoryScenario,
@@ -100,7 +108,9 @@ __all__ = [
     "FEATURE_SNAPSHOT_CONTRACT_VERSION",
     "FoldEvaluation",
     "InventoryEvaluationReport",
+    "InventoryPolicy",
     "InventoryScenario",
+    "MetricInterval",
     "LeadTimeCalibrationBacktest",
     "LeadTimeDemandDistribution",
     "ModelActivation",
@@ -109,6 +119,8 @@ __all__ = [
     "ModelRouter",
     "ModelSummary",
     "OrderRecommendation",
+    "PolicyScenarioEvaluation",
+    "ReplenishmentScenarioComparison",
     "QuantileForecast",
     "FORECAST_ARTIFACT_CONTRACT_VERSION",
     "build_feature_snapshot",
@@ -126,6 +138,8 @@ __all__ = [
     "TSBAdapter",
     "ThetaAdapter",
     "evaluate_inventory_policy",
+    "compare_inventory_policies",
+    "compare_replenishment_scenarios",
     "backtest_lead_time_calibration",
     "calibrate_lead_time_demand",
     "to_inventory_scenario",
