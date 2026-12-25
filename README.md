@@ -229,6 +229,7 @@ python -m pip install ".[dev]"
 
 ## Further documentation
 
+- [Product, market, naming, and discovery context](docs/README.md)
 - [Quick start: local BYOD forecasting and backtesting](docs/quickstart.md)
 - [Versioned forecast artifact contract and independent consumer validation](docs/forecast-artifact-contract.md)
 - [Data capability and evidence matrix](docs/data-capability-matrix.md)
