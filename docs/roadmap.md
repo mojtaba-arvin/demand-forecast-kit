@@ -534,6 +534,8 @@ The current remaining work is independent review and external data/owner evidenc
 
 ## Shared-product boundaries and research context — 2026-12-25
 
+See the [shared product-boundary summary](product/shared-product-boundaries.md) for the non-normative ownership context.
+
 Demand Forecast Kit remains a distinct forecasting and inventory-planning library. Its product scope covers forecast execution, evaluation, calibration, forecast-artifact generation, and forecast-centric replenishment scenarios.
 
 Adjacent workflows remain separate because their data semantics, labels, evaluation protocols, and decision authority differ:
