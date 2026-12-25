@@ -559,7 +559,7 @@ def monitor_forecasts(
             continue
         group = (key[1], key[2], key[3], key[4], key[5], key[6])
         if prior.alert_type in {"missing_actuals", "late_actuals"}:
-            can_recover = group in completeness_evaluated_groups
+            can_recover = group in completeness_evaluated_groups and group not in due_groups
         else:
             can_recover = group in evaluated_groups and group not in due_groups
         if not can_recover:
