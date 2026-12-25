@@ -193,13 +193,13 @@ def evaluate_inventory_policy(
                 raise ValueError("max_order_quantity must be a non-negative integer")
             if scenario.capacity_source_kind not in {"observed", "simulated"}:
                 raise ValueError("capacity_source_kind must be observed or simulated")
-            if scenario.capacity_evidence_reference is not None and (
-                not isinstance(scenario.capacity_evidence_reference, str)
-                or not scenario.capacity_evidence_reference.strip()
+            if (
+                scenario.capacity_evidence_reference is not None
+                and not scenario.capacity_evidence_reference.strip()
             ):
                 raise ValueError("capacity_evidence_reference must be a non-blank string")
             if scenario.capacity_source_kind == "observed" and (
-                not isinstance(scenario.capacity_evidence_reference, str)
+                scenario.capacity_evidence_reference is None
                 or not scenario.capacity_evidence_reference.strip()
             ):
                 raise ValueError("observed capacity requires capacity_evidence_reference")
