@@ -124,7 +124,13 @@ def test_forecast_actual_alignment_rejects_origin_horizon_and_unit_mismatch() ->
     with pytest.raises(ValueError, match="not aligned"):
         monitor_forecasts(
             forecasts,
-            (replace(actuals[0], forecast_origin=actuals[0].forecast_origin + timedelta(hours=1)), *actuals[1:]),
+            (
+                replace(
+                    actuals[0],
+                    forecast_origin=actuals[0].forecast_origin + timedelta(hours=1),
+                ),
+                *actuals[1:],
+            ),
             policy=policy,
             as_of=datetime(2026, 2, 1, tzinfo=UTC),
         )
