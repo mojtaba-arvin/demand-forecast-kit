@@ -84,6 +84,10 @@ def test_scenario_comparison_is_versioned_reproducible_and_reports_uncertainty()
     assert first.output_fingerprint == second.output_fingerprint
     assert first.ranking == second.ranking
     assert first.scenario_count == len(scenarios)
+    assert tuple(item["scenario_id"] for item in first.scenario_manifest) == tuple(
+        item.scenario_id for item in sorted(scenarios, key=lambda item: item.scenario_id)
+    )
+    assert first.policy_definitions["high-service"]["pack_size"] == 2
     assert first.source_kind == "simulated"
     assert first.policies["baseline"].report.scenario_count == len(scenarios)
     assert (
