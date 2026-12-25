@@ -290,3 +290,78 @@ def test_supplier_constraints_reject_missing_terms_unknown_supplier_and_incomple
                 }
             },
         )
+
+
+
+def test_order_capacity_limits_recommendation_and_reports_binding_constraint() -> None:
+    scenario = InventoryScenario(
+        scenario_id="capacity-limited",
+        lead_time_demand_quantiles={0.1: 2.0, 0.5: 5.0, 0.9: 10.0},
+        realized_lead_time_demand=8.0,
+        inventory_position=0.0,
+        max_order_quantity=4,
+        capacity_source_kind="simulated",
+    )
+    report = evaluate_inventory_policy(
+        [scenario],
+        underage_cost=9.0,
+        overage_cost=1.0,
+        holding_cost_per_unit=1.0,
+        shortage_cost_per_unit=5.0,
+        pack_size=2,
+    )
+
+    decision = report.scenarios[0]
+    assert decision.recommendation.quantity == 4
+    assert decision.capacity_limited is True
+    assert decision.capacity_limit_units == 4
+    assert decision.shortage_units == 4.0
+    assert report.capacity_limited_scenario_count == 1
+
+
+def test_observed_capacity_requires_traceable_evidence() -> None:
+    scenario = InventoryScenario(
+        scenario_id="unproven-capacity",
+        lead_time_demand_quantiles={0.1: 2.0, 0.5: 5.0, 0.9: 10.0},
+        realized_lead_time_demand=8.0,
+        inventory_position=0.0,
+        max_order_quantity=4,
+        capacity_source_kind="observed",
+    )
+    with pytest.raises(ValueError, match="capacity_evidence_reference"):
+        evaluate_inventory_policy(
+            [scenario],
+            underage_cost=9.0,
+            overage_cost=1.0,
+            holding_cost_per_unit=1.0,
+            shortage_cost_per_unit=5.0,
+        )
+
+
+def test_order_capacity_must_respect_supplier_minimum_and_pack_multiple() -> None:
+    scenario = InventoryScenario(
+        scenario_id="capacity-below-moq",
+        lead_time_demand_quantiles={0.1: 2.0, 0.5: 5.0, 0.9: 10.0},
+        realized_lead_time_demand=8.0,
+        inventory_position=0.0,
+        supplier_id="supplier-a",
+        max_order_quantity=10,
+        capacity_source_kind="observed",
+        capacity_evidence_reference="capacity://supplier-a/v1",
+    )
+    with pytest.raises(ValueError, match="capacity cannot satisfy supplier minimum"):
+        evaluate_inventory_policy(
+            [scenario],
+            underage_cost=9.0,
+            overage_cost=1.0,
+            holding_cost_per_unit=1.0,
+            shortage_cost_per_unit=5.0,
+            pack_size=6,
+            supplier_constraints={
+                "supplier-a": {
+                    "minimum_order_quantity": 12,
+                    "pack_size": 4,
+                    "evidence_reference": "contract://supplier-a/terms-v1",
+                }
+            },
+        )
