@@ -8,7 +8,7 @@ This index brings together product context, market research, current identity, d
 - [Competitive Landscape](competitive-landscape.md) — adjacent Python forecasting and data-workflow tools.
 - [Naming and Brand](naming-and-brand.md) — current public identity and naming limitations.
 - [Discovery and Validation](discovery-and-validation.md) — candidate users, open questions, and independent evidence gates.
-- [Shared Product Boundaries](architecture/shared-project-alignment.md) — non-normative summary of product ownership boundaries.
+- [Shared Product Boundaries](product/shared-product-boundaries.md) — non-normative summary of product ownership boundaries.
 
 ## Technical and delivery records
 
