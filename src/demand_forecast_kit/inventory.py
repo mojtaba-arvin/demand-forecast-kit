@@ -195,8 +195,6 @@ def evaluate_inventory_policy(
                 or not scenario.capacity_evidence_reference.strip()
             ):
                 raise ValueError("observed capacity requires capacity_evidence_reference")
-            if scenario.capacity_source_kind == "simulated" and scenario.capacity_evidence_reference:
-                scenario.capacity_evidence_reference = scenario.capacity_evidence_reference.strip()
             effective_pack_size = lcm(pack_size, supplier_pack_size)
             feasible_capacity = (
                 capacity_limit_units // effective_pack_size
