@@ -183,7 +183,10 @@ def evaluate_inventory_policy(
         capacity_limited = False
         capacity_limit_units = scenario.max_order_quantity
         if capacity_limit_units is None:
-            if scenario.capacity_source_kind is not None or scenario.capacity_evidence_reference is not None:
+            if (
+                scenario.capacity_source_kind is not None
+                or scenario.capacity_evidence_reference is not None
+            ):
                 raise ValueError("capacity metadata requires max_order_quantity")
         else:
             if type(capacity_limit_units) is not int or capacity_limit_units < 0:
@@ -206,7 +209,8 @@ def evaluate_inventory_policy(
             ) * effective_pack_size
             if recommendation.quantity > 0 and feasible_capacity < minimum_order_quantity:
                 raise ValueError(
-                    f"scenario {scenario.scenario_id} capacity cannot satisfy supplier minimum order"
+                    f"scenario {scenario.scenario_id} capacity cannot satisfy "
+                    "supplier minimum order"
                 )
             if recommendation.quantity > feasible_capacity:
                 recommendation = replace(recommendation, quantity=feasible_capacity)
