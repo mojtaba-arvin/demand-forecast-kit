@@ -46,10 +46,14 @@ def _dated_scenarios(count: int = 30) -> list[InventoryScenario]:
     return [
         InventoryScenario(
             scenario_id=f"sku-1-origin-{index:03d}",
-            lead_time_demand_quantiles={0.1: 2.0, 0.5: 5.0, 0.9: 10.0},
+            lead_time_demand_quantiles={
+                0.1: 2.0 * (1 + index % 4),
+                0.5: 5.0 * (1 + index % 4),
+                0.9: 10.0 * (1 + index % 4),
+            },
             realized_lead_time_demand=float(4 + index % 8),
             inventory_position=2.0,
-            lead_time_days=3,
+            lead_time_days=1 + index % 4,
         )
         for index in range(count)
     ]
@@ -84,6 +88,8 @@ def test_scenario_comparison_is_versioned_reproducible_and_reports_uncertainty()
     assert first.output_fingerprint == second.output_fingerprint
     assert first.ranking == second.ranking
     assert first.scenario_count == len(scenarios)
+    assert set(first.lead_time_days_distribution) == {1, 2, 3, 4}
+    assert sum(first.lead_time_days_distribution.values()) == pytest.approx(1.0)
     assert tuple(item["scenario_id"] for item in first.scenario_manifest) == tuple(
         item.scenario_id for item in sorted(scenarios, key=lambda item: item.scenario_id)
     )
