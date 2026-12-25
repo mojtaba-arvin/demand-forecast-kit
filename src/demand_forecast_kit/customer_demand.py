@@ -45,7 +45,7 @@ _ORDER_STATUSES = {
 
 
 def _timestamp(value: datetime, field: str) -> datetime:
-    if not isinstance(value, datetime) or value.tzinfo is None or value.utcoffset() is None:
+    if value.tzinfo is None or value.utcoffset() is None:
         raise ValueError(f"{field} must be a timezone-aware datetime")
     return value.astimezone(UTC)
 
@@ -53,7 +53,7 @@ def _timestamp(value: datetime, field: str) -> datetime:
 def _parse_origin(value: datetime | str) -> datetime:
     if isinstance(value, datetime):
         return _timestamp(value, "forecast_origin")
-    if not isinstance(value, str) or not value.strip():
+    if not value.strip():
         raise ValueError("forecast_origin must be a timezone-aware ISO-8601 timestamp")
     try:
         parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
@@ -730,7 +730,7 @@ def _metric_set(
         if forecast.probability is not None
     ]
     brier = (
-        fsum((float(forecast.probability) - outcome) ** 2 for forecast, outcome, _, _ in scored)
+        fsum((cast(float, forecast.probability) - outcome) ** 2 for forecast, outcome, _, _ in scored)
         / len(scored)
         if scored
         else None
@@ -751,7 +751,7 @@ def _metric_set(
                     lower_bound=lower,
                     upper_bound=upper,
                     count=len(items),
-                    mean_probability=fsum(float(item[0].probability) for item in items)
+                    mean_probability=fsum(cast(float, item[0].probability) for item in items)
                     / len(items),
                     observed_rate=sum(item[1] for item in items) / len(items),
                 )
@@ -778,7 +778,7 @@ def _metric_set(
         if outcome == 1 and forecast.expected_quantity is not None
     ]
     volume_errors = [
-        abs(float(forecast.expected_quantity) - volume) for forecast, volume in volume_scored
+        abs(cast(float, forecast.expected_quantity) - volume) for forecast, volume in volume_scored
     ]
     actual_volume = fsum(volume for _, volume in volume_scored)
     volume_wape = (
