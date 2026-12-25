@@ -80,6 +80,15 @@ from demand_forecast_kit.model_registry import (
     ModelArtifactRecord,
     ModelArtifactRegistry,
 )
+from demand_forecast_kit.monitoring import (
+    ActualObservation,
+    ForecastObservation,
+    MonitoringAlert,
+    MonitoringPolicy,
+    MonitoringReport,
+    acknowledge_monitoring_alert,
+    monitor_forecasts,
+)
 from demand_forecast_kit.models import (
     AutoARIMAAdapter,
     AutoETSAdapter,
@@ -107,6 +116,7 @@ from demand_forecast_kit.routing import (
 __version__ = "0.1.0"
 
 __all__ = [
+    "ActualObservation",
     "ArtifactMetadata",
     "AutoARIMAAdapter",
     "AutoETSAdapter",
@@ -127,6 +137,7 @@ __all__ = [
     "ColdStartRouter",
     "CrostonAdapter",
     "ForecastAdapter",
+    "ForecastObservation",
     "FeatureObservation",
     "FeatureSnapshot",
     "FEATURE_SNAPSHOT_CONTRACT_VERSION",
@@ -141,12 +152,16 @@ __all__ = [
     "ModelArtifactRecord",
     "ModelArtifactRegistry",
     "ModelRouter",
+    "MonitoringAlert",
+    "MonitoringPolicy",
+    "MonitoringReport",
     "ModelSummary",
     "OrderRecommendation",
     "PolicyScenarioEvaluation",
     "ReplenishmentScenarioComparison",
     "QuantileForecast",
     "FORECAST_ARTIFACT_CONTRACT_VERSION",
+    "acknowledge_monitoring_alert",
     "build_feature_snapshot",
     "deserialize_feature_snapshot",
     "deserialize_forecast_artifact",
@@ -175,6 +190,7 @@ __all__ = [
     "to_inventory_scenario",
     "interval_coverage",
     "mean_absolute_scaled_error",
+    "monitor_forecasts",
     "newsvendor_order",
     "pinball_loss",
     "qualify_backtest_history",
