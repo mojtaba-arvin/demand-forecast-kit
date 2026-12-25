@@ -842,9 +842,14 @@ def evaluate_b2b_forecasts(
                 for item in _confirmed_order_records(label_events, customer_id, product_id)
                 if origin < item.order_time <= evaluation_end
             )
-            actual_time = min((item.order_time for item in future_orders), default=None)
-            actual_volume = fsum(item.quantity for item in future_orders)
-            outcome = int(bool(future_orders))
+            next_order = min(
+                future_orders,
+                key=lambda item: (item.order_time, item.order_id),
+                default=None,
+            )
+            actual_time = next_order.order_time if next_order is not None else None
+            actual_volume = next_order.quantity if next_order is not None else 0.0
+            outcome = int(next_order is not None)
             sample = (forecast, outcome, actual_volume, actual_time)
             samples.append(sample)
             by_cohort[forecast.cohort].append(sample)
