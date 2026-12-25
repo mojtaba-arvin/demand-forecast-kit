@@ -4,7 +4,7 @@ Use `compare_replenishment_scenarios` to compare at least two named replenishmen
 
 ## Versioning and reproducibility
 
-The result carries schema version, deterministic comparison ID, input fingerprint, output fingerprint, random seed, bootstrap sample count, source kind, assumptions, and optional evidence reference. Identical inputs and settings produce identical fingerprints, ranking, and uncertainty intervals. No wall-clock timestamp is included in the fingerprinted result.
+The result carries schema version, deterministic comparison ID, input fingerprint, output fingerprint, the complete scenario manifest, the exact policy definitions, random seed, bootstrap sample count, source kind, assumptions, and optional evidence reference. Identical inputs and settings produce identical fingerprints, ranking, and uncertainty intervals. No wall-clock timestamp is included in the fingerprinted result.
 
 Observed scenario sets require a non-blank evidence reference. Simulated scenarios must be labelled `source_kind="simulated"` and include their generating assumptions. Scenario-level capacity constraints separately identify whether the capacity limit is observed or simulated; observed capacity requires its own evidence reference.
 
