@@ -1,0 +1,298 @@
+from __future__ import annotations
+
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from demand_forecast_kit import (
+    ActualObservation,
+    ForecastObservation,
+    MonitoringPolicy,
+    acknowledge_monitoring_alert,
+    monitor_forecasts,
+)
+
+
+def _observations(
+    *,
+    count: int = 9,
+    recent_actual: float = 20.0,
+    include_intervals: bool = True,
+    seasonal: bool = False,
+) -> tuple[tuple[ForecastObservation, ...], tuple[ActualObservation, ...]]:
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    forecasts: list[ForecastObservation] = []
+    actuals: list[ActualObservation] = []
+    for index in range(count):
+        target_start = start + timedelta(days=index)
+        target_end = target_start + timedelta(days=1)
+        forecast_origin = target_start - timedelta(days=1)
+        actual_value = 10.0 if index < count - 3 else recent_actual
+        if seasonal:
+            actual_value = 10.0 if index % 2 == 0 else 100.0
+        forecast_value = 10.0 if not seasonal else actual_value
+        forecast_id = f"forecast-{index}"
+        bucket = f"weekday-{target_start.weekday()}" if seasonal else "all"
+        forecast = ForecastObservation(
+            forecast_id=forecast_id,
+            series_id="sku-1",
+            forecast_origin=forecast_origin,
+            target_start=target_start,
+            target_end=target_end,
+            horizon_step=1,
+            unit="each",
+            model_id="seasonal-naive",
+            model_version="1.0",
+            median=forecast_value,
+            lower=8.0 if include_intervals else None,
+            upper=12.0 if include_intervals else None,
+            seasonal_bucket=bucket,
+        )
+        forecasts.append(forecast)
+        actuals.append(
+            ActualObservation(
+                forecast_id=forecast_id,
+                series_id=forecast.series_id,
+                forecast_origin=forecast.forecast_origin,
+                target_start=forecast.target_start,
+                target_end=forecast.target_end,
+                horizon_step=forecast.horizon_step,
+                unit=forecast.unit,
+                value=actual_value,
+                observed_at=target_end + timedelta(hours=1),
+                source_id="actuals-v1",
+            )
+        )
+    return tuple(forecasts), tuple(actuals)
+
+
+def _policy(**kwargs: object) -> MonitoringPolicy:
+    return MonitoringPolicy(
+        version="test-v1",
+        baseline_window_size=6,
+        evaluation_window_size=3,
+        minimum_samples=3,
+        **kwargs,
+    )
+
+
+def test_monitor_detects_error_bias_regime_and_interval_coverage_drift() -> None:
+    forecasts, actuals = _observations()
+    report = monitor_forecasts(
+        forecasts,
+        actuals,
+        policy=_policy(),
+        as_of=datetime(2026, 2, 1, tzinfo=UTC),
+    )
+
+    kinds = {alert.alert_type for alert in report.alerts}
+    assert kinds == {
+        "forecast_error_drift",
+        "residual_bias_drift",
+        "demand_regime_change",
+        "interval_coverage_drift",
+    }
+    assert all(alert.threshold_version == "test-v1" for alert in report.alerts)
+    assert all(alert.evidence_forecast_ids for alert in report.alerts)
+    assert report.matched_count == 9
+    assert report.limitations
+
+
+def test_forecast_actual_alignment_rejects_origin_horizon_and_unit_mismatch() -> None:
+    forecasts, actuals = _observations()
+    policy = _policy()
+
+    with pytest.raises(ValueError, match="not aligned"):
+        monitor_forecasts(
+            forecasts,
+            (replace(actuals[0], horizon_step=2), *actuals[1:]),
+            policy=policy,
+            as_of=datetime(2026, 2, 1, tzinfo=UTC),
+        )
+    with pytest.raises(ValueError, match="not aligned"):
+        monitor_forecasts(
+            forecasts,
+            (replace(actuals[0], unit="kg"), *actuals[1:]),
+            policy=policy,
+            as_of=datetime(2026, 2, 1, tzinfo=UTC),
+        )
+    with pytest.raises(ValueError, match="not aligned"):
+        monitor_forecasts(
+            forecasts,
+            (replace(actuals[0], forecast_origin=actuals[0].forecast_origin + timedelta(hours=1)), *actuals[1:]),
+            policy=policy,
+            as_of=datetime(2026, 2, 1, tzinfo=UTC),
+        )
+
+
+def test_pending_missing_and_late_actuals_are_distinguished() -> None:
+    forecasts, actuals = _observations(count=3, include_intervals=False)
+    first, second, third = forecasts
+    first_actual = actuals[0]
+    timely_actual = replace(actuals[2], observed_at=third.target_end + timedelta(hours=1))
+    report = monitor_forecasts(
+        forecasts,
+        (first_actual, timely_actual),
+        policy=MonitoringPolicy(
+            baseline_window_size=3,
+            evaluation_window_size=3,
+            minimum_samples=3,
+            max_actual_delay=timedelta(days=2),
+        ),
+        as_of=third.target_end + timedelta(days=5),
+    )
+
+    assert report.matched_count == 2
+    assert report.missing_actual_forecast_ids == (second.forecast_id,)
+    assert report.pending_actual_forecast_ids == ()
+    assert report.late_actual_forecast_ids == ()
+    assert any(alert.alert_type == "missing_actuals" for alert in report.alerts)
+
+
+def test_late_actual_is_reported_separately_from_missing_actual() -> None:
+    forecasts, actuals = _observations(count=3, include_intervals=False)
+    late_actual = replace(
+        actuals[0],
+        observed_at=forecasts[0].target_end + timedelta(days=4),
+    )
+    report = monitor_forecasts(
+        forecasts,
+        (late_actual, actuals[1], actuals[2]),
+        policy=MonitoringPolicy(
+            baseline_window_size=3,
+            evaluation_window_size=3,
+            minimum_samples=3,
+            max_actual_delay=timedelta(days=2),
+        ),
+        as_of=forecasts[-1].target_end + timedelta(days=5),
+    )
+    assert report.late_actual_forecast_ids == (forecasts[0].forecast_id,)
+    assert report.missing_actual_forecast_ids == ()
+    assert any(alert.alert_type == "late_actuals" for alert in report.alerts)
+
+
+def test_repeated_alerts_are_deduplicated_and_acknowledgement_is_preserved() -> None:
+    forecasts, actuals = _observations()
+    now = datetime(2026, 2, 1, tzinfo=UTC)
+    first = monitor_forecasts(forecasts, actuals, policy=_policy(), as_of=now)
+    alert = first.alerts[0]
+    acknowledged = acknowledge_monitoring_alert(alert, acknowledged_at=now + timedelta(minutes=1))
+    repeated = monitor_forecasts(
+        forecasts,
+        actuals,
+        policy=_policy(version="test-v2"),
+        as_of=now + timedelta(days=1),
+        previous_alerts=(acknowledged,),
+    )
+    same_type = [item for item in repeated.alerts if item.alert_type == alert.alert_type]
+    assert len(same_type) == 1
+    assert same_type[0].alert_id == alert.alert_id
+    assert same_type[0].first_detected_at == alert.first_detected_at
+    assert same_type[0].acknowledged_at == acknowledged.acknowledged_at
+    assert same_type[0].threshold_version == "test-v2"
+
+
+def test_recovery_is_recorded_only_after_a_fully_evaluated_clean_window() -> None:
+    shifted_forecasts, shifted_actuals = _observations()
+    now = datetime(2026, 2, 1, tzinfo=UTC)
+    shifted = monitor_forecasts(
+        shifted_forecasts, shifted_actuals, policy=_policy(), as_of=now
+    )
+    normal_forecasts, normal_actuals = _observations(recent_actual=10.0)
+    recovered = monitor_forecasts(
+        normal_forecasts,
+        normal_actuals,
+        policy=_policy(),
+        as_of=now + timedelta(days=1),
+        previous_alerts=shifted.alerts,
+    )
+
+    assert set(recovered.recovered_alert_ids) == {item.alert_id for item in shifted.alerts}
+    assert all(item.status == "recovered" for item in recovered.alerts)
+
+
+def test_insufficient_evidence_does_not_clear_an_existing_alert() -> None:
+    forecasts, actuals = _observations()
+    now = datetime(2026, 2, 1, tzinfo=UTC)
+    first = monitor_forecasts(forecasts, actuals, policy=_policy(), as_of=now)
+    short_forecasts, short_actuals = _observations(count=4, recent_actual=10.0)
+    second = monitor_forecasts(
+        short_forecasts,
+        short_actuals,
+        policy=_policy(),
+        as_of=now + timedelta(days=1),
+        previous_alerts=first.alerts,
+    )
+    assert {item.alert_id for item in second.alerts} == {
+        item.alert_id for item in first.alerts
+    }
+    assert all(item.status == "active" for item in second.alerts)
+    assert second.recovered_alert_ids == ()
+
+
+def test_seasonal_buckets_prevent_normal_weekly_pattern_from_being_misread_as_drift() -> None:
+    forecasts, actuals = _observations(count=21, include_intervals=False, seasonal=True)
+    report = monitor_forecasts(
+        forecasts,
+        actuals,
+        policy=MonitoringPolicy(
+            baseline_window_size=6,
+            evaluation_window_size=3,
+            minimum_samples=3,
+        ),
+        as_of=datetime(2026, 3, 1, tzinfo=UTC),
+    )
+    assert report.alerts == ()
+
+
+def test_duplicate_forecasts_and_actuals_are_rejected() -> None:
+    forecasts, actuals = _observations()
+    with pytest.raises(ValueError, match="forecast_id values must be unique"):
+        monitor_forecasts(
+            (*forecasts, forecasts[0]),
+            actuals,
+            policy=_policy(),
+            as_of=datetime(2026, 2, 1, tzinfo=UTC),
+        )
+    with pytest.raises(ValueError, match="duplicate actual"):
+        monitor_forecasts(
+            forecasts,
+            (*actuals, actuals[0]),
+            policy=_policy(),
+            as_of=datetime(2026, 2, 1, tzinfo=UTC),
+        )
+
+
+def test_orphan_actual_and_future_observation_are_rejected() -> None:
+    forecasts, actuals = _observations()
+    with pytest.raises(ValueError, match="unknown forecast_id"):
+        monitor_forecasts(
+            forecasts,
+            (replace(actuals[0], forecast_id="unknown"), *actuals[1:]),
+            policy=_policy(),
+            as_of=datetime(2026, 2, 1, tzinfo=UTC),
+        )
+    with pytest.raises(ValueError, match="later than as_of"):
+        monitor_forecasts(
+            forecasts,
+            (replace(actuals[0], observed_at=datetime(2026, 3, 1, tzinfo=UTC)), *actuals[1:]),
+            policy=_policy(),
+            as_of=datetime(2026, 2, 1, tzinfo=UTC),
+        )
+
+
+def test_only_active_alerts_can_be_acknowledged() -> None:
+    forecasts, actuals = _observations()
+    report = monitor_forecasts(
+        forecasts,
+        actuals,
+        policy=_policy(),
+        as_of=datetime(2026, 2, 1, tzinfo=UTC),
+    )
+    alert = replace(report.alerts[0], status="recovered")
+    with pytest.raises(ValueError, match="only active alerts"):
+        acknowledge_monitoring_alert(
+            alert,
+            acknowledged_at=datetime(2026, 2, 2, tzinfo=UTC),
+        )
