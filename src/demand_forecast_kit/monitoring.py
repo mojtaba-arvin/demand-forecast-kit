@@ -164,6 +164,7 @@ class MonitoringAlert:
     evaluation_value: float | None
     threshold_value: float | None
     evidence_forecast_ids: tuple[str, ...]
+    evidence_source_ids: tuple[str, ...]
     limitations: tuple[str, ...]
     status: str
     first_detected_at: datetime
@@ -361,6 +362,7 @@ def monitor_forecasts(
         evaluation_value: float | None,
         threshold_value: float | None,
         evidence: tuple[str, ...],
+        evidence_source_ids: tuple[str, ...] = (),
         alert_limitations: tuple[str, ...] = (),
     ) -> None:
         key = _alert_key(alert_type, group)
@@ -385,6 +387,7 @@ def monitor_forecasts(
             evaluation_value=evaluation_value,
             threshold_value=threshold_value,
             evidence_forecast_ids=evidence,
+            evidence_source_ids=evidence_source_ids,
             limitations=limitations + alert_limitations,
             status="active",
             first_detected_at=prior.first_detected_at if prior is not None else as_of,
@@ -443,6 +446,7 @@ def monitor_forecasts(
                 evaluation_value=recent_mae,
                 threshold_value=error_threshold,
                 evidence=evidence_ids,
+                evidence_source_ids=tuple(sorted({actual.source_id for _, actual in recent})),
             )
 
         baseline_bias = _mean(actual.value - forecast.median for forecast, actual in baseline)
@@ -517,6 +521,7 @@ def monitor_forecasts(
                     evaluation_value=coverage,
                     threshold_value=minimum_coverage,
                     evidence=tuple(forecast.forecast_id for forecast, _ in interval_pairs),
+                    evidence_source_ids=tuple(sorted({actual.source_id for _, actual in interval_pairs})),
                 )
 
     due_groups: dict[
@@ -547,6 +552,15 @@ def monitor_forecasts(
                 evaluation_value=float(len(selected)),
                 threshold_value=float(policy.minimum_samples),
                 evidence=tuple(item.forecast_id for item in ordered_due),
+                evidence_source_ids=tuple(
+                    sorted(
+                        {
+                            actual_by_id[item.forecast_id].source_id
+                            for item in ordered_due
+                            if item.forecast_id in actual_by_id
+                        }
+                    )
+                ),
                 alert_limitations=(
                     "Actual completeness is evaluated against target_end plus max_actual_delay.",
                 ),
