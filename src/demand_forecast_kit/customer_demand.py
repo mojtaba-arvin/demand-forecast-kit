@@ -730,7 +730,10 @@ def _metric_set(
         if forecast.probability is not None
     ]
     brier = (
-        fsum((cast(float, forecast.probability) - outcome) ** 2 for forecast, outcome, _, _ in scored)
+        fsum(
+            (cast(float, forecast.probability) - outcome) ** 2
+            for forecast, outcome, _, _ in scored
+        )
         / len(scored)
         if scored
         else None
