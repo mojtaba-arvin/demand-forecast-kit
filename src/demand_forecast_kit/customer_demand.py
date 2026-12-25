@@ -102,7 +102,7 @@ class B2BOrderEvent:
             "source_version",
             "status",
         ):
-            _nonblank(getattr(self, field), field)
+            object.__setattr__(self, field, _nonblank(getattr(self, field), field))
         if self.event_type not in _EVENT_TYPES:
             raise ValueError(f"unsupported B2B event type: {self.event_type!r}")
         if self.status not in _ORDER_STATUSES[self.event_type]:
@@ -125,11 +125,11 @@ class B2BOrderEvent:
             if self.unit is None:
                 raise ValueError("quantity requires an explicit unit")
         if self.unit is not None:
-            _nonblank(self.unit, "unit")
+            object.__setattr__(self, "unit", _nonblank(self.unit, "unit"))
         if self.event_type in _ORDER_TYPES and not self.order_id:
             raise ValueError(f"{self.event_type} requires order_id")
         if self.order_id is not None:
-            _nonblank(self.order_id, "order_id")
+            object.__setattr__(self, "order_id", _nonblank(self.order_id, "order_id"))
         if self.event_type in {"confirmed_order", "delivery", "return"} and self.quantity is None:
             raise ValueError(f"{self.event_type} requires a positive quantity")
         if self.event_type == "quotation":
@@ -138,13 +138,31 @@ class B2BOrderEvent:
                 object.__setattr__(self, "quote_expires_at", expiry)
                 if self.status == "expired" and expiry > event_time:
                     raise ValueError("expired quotation must expire at or before event_time")
+                if self.status in {"open", "accepted"} and expiry <= event_time:
+                    raise ValueError("open quotation must expire after event_time")
             elif self.status == "expired":
                 raise ValueError("expired quotation requires quote_expires_at")
         elif self.quote_expires_at is not None:
             raise ValueError("quote_expires_at is only valid for quotation events")
 
         if self.event_type == "correction":
-            _nonblank(self.correction_of_event_id, "correction_of_event_id")
+            object.__setattr__(
+                self,
+                "correction_of_event_id",
+                _nonblank(self.correction_of_event_id, "correction_of_event_id"),
+            )
+            if self.replacement_event_type is not None:
+                object.__setattr__(
+                    self,
+                    "replacement_event_type",
+                    _nonblank(self.replacement_event_type, "replacement_event_type"),
+                )
+            if self.replacement_status is not None:
+                object.__setattr__(
+                    self,
+                    "replacement_status",
+                    _nonblank(self.replacement_status, "replacement_status"),
+                )
             if self.replacement_event_type not in (_EVENT_TYPES - {"correction"}):
                 raise ValueError("correction requires a valid replacement_event_type")
             allowed = _ORDER_STATUSES[self.replacement_event_type]
