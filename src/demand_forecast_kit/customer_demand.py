@@ -9,11 +9,11 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass, replace
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from math import fsum, isfinite
 from statistics import median
-from typing import Any, Literal, cast
+from typing import Literal, cast
 
 B2B_EVENT_SCHEMA_VERSION = "1.0"
 B2B_FORECAST_SCHEMA_VERSION = "1.0"
@@ -286,7 +286,10 @@ def _apply_corrections(events: Sequence[B2BOrderEvent]) -> tuple[B2BOrderEvent, 
             raise ValueError(
                 f"correction {correction.event_id} references an unavailable target event"
             )
-        if target.customer_id != correction.customer_id or target.product_id != correction.product_id:
+        if (
+            target.customer_id != correction.customer_id
+            or target.product_id != correction.product_id
+        ):
             raise ValueError("correction cannot change customer_id or product_id")
         if target.event_time != correction.event_time:
             raise ValueError("correction event_time must preserve the original event_time")
@@ -362,7 +365,9 @@ def _order_ledgers(events: Sequence[B2BOrderEvent]) -> tuple[OrderLineLedger, ..
                 if event.status == "cancelled" and abs(quantity - remaining) > 1e-9:
                     raise ValueError("cancelled status must cancel the full remaining quantity")
                 if event.status == "partial" and quantity >= remaining - 1e-9:
-                    raise ValueError("partial cancellation must leave a positive remaining quantity")
+                    raise ValueError(
+                        "partial cancellation must leave a positive remaining quantity"
+                    )
                 remaining -= quantity
                 cancelled += quantity
             elif event.event_type == "delivery":
@@ -409,7 +414,9 @@ def _order_ledgers(events: Sequence[B2BOrderEvent]) -> tuple[OrderLineLedger, ..
             key = (event.customer_id, event.product_id, str(event.order_id))
             if key not in confirmed:
                 raise ValueError(f"{event.event_type} requires a prior confirmed_order")
-    return tuple(sorted(ledgers, key=lambda item: (item.order_time, item.order_id, item.product_id)))
+    return tuple(
+        sorted(ledgers, key=lambda item: (item.order_time, item.order_id, item.product_id))
+    )
 
 
 def validate_event_stream(events: Sequence[B2BOrderEvent]) -> tuple[B2BOrderEvent, ...]:
