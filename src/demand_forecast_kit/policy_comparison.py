@@ -63,6 +63,7 @@ class ReplenishmentScenarioComparison:
     source_assumptions: tuple[str, ...]
     evidence_reference: str | None
     scenario_count: int
+    lead_time_days_distribution: Mapping[int, float]
     scenario_manifest: tuple[Mapping[str, Any], ...]
     policy_definitions: Mapping[str, Mapping[str, Any]]
     ranking: tuple[str, ...]
@@ -249,6 +250,17 @@ def compare_replenishment_scenarios(
     if len({item.scenario_id for item in ordered_scenarios}) != len(ordered_scenarios):
         raise ValueError("scenario identifiers must be unique")
 
+    lead_time_counts: dict[int, int] = {}
+    for scenario in ordered_scenarios:
+        assert scenario.lead_time_days is not None
+        lead_time_counts[scenario.lead_time_days] = (
+            lead_time_counts.get(scenario.lead_time_days, 0) + 1
+        )
+    lead_time_distribution = {
+        days: count / len(ordered_scenarios)
+        for days, count in sorted(lead_time_counts.items())
+    }
+
     input_payload = {
         "schema_version": "1.0",
         "source_kind": source_kind,
@@ -287,6 +299,7 @@ def compare_replenishment_scenarios(
     output_payload = {
         "input_fingerprint": input_fingerprint,
         "ranking": ranking,
+        "lead_time_days_distribution": lead_time_distribution,
         "policies": {
             name: {
                 "report": asdict(evaluation.report),
@@ -311,6 +324,7 @@ def compare_replenishment_scenarios(
         source_assumptions=assumptions,
         evidence_reference=evidence_reference,
         scenario_count=len(ordered_scenarios),
+        lead_time_days_distribution=lead_time_distribution,
         scenario_manifest=tuple(_scenario_payload(item) for item in ordered_scenarios),
         policy_definitions={
             name: _policy_payload(policies[name]) for name in sorted(policies)
