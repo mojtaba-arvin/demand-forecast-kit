@@ -1,6 +1,6 @@
 # Replenishment scenario comparison
 
-Use `compare_replenishment_scenarios` to compare at least two named replenishment policies against the exact same lead-time scenario set. Every scenario declares cumulative lead-time demand quantiles, realized lead-time demand, inventory position, and a positive lead-time duration. Periodic-review policies additionally require protection-period quantiles and realized demand for the full lead-time-plus-review horizon.
+Use `compare_replenishment_scenarios` to compare at least two named replenishment policies against the exact same lead-time scenario set. Every scenario declares cumulative lead-time demand quantiles, realized lead-time demand, inventory position, and a positive lead-time duration. The result also reports the empirical lead-time-duration distribution across scenario origins, so variable lead times remain explicit rather than being collapsed into a single average. Periodic-review policies additionally require protection-period quantiles and realized demand for the full lead-time-plus-review horizon.
 
 ## Versioning and reproducibility
 
