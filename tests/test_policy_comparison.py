@@ -41,7 +41,6 @@ def test_policy_comparison_requires_two_named_policies() -> None:
         )
 
 
-
 def _dated_scenarios(count: int = 30) -> list[InventoryScenario]:
     return [
         InventoryScenario(
