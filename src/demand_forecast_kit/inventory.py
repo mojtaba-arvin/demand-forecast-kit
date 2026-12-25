@@ -5,8 +5,8 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
-from math import fsum, isfinite
+from dataclasses import dataclass, replace
+from math import fsum, isfinite, lcm
 
 from demand_forecast_kit.decisions import OrderRecommendation, newsvendor_order
 
@@ -27,6 +27,9 @@ class InventoryScenario:
     protection_period_demand_quantiles: Mapping[int, Mapping[float, float]] | None = None
     realized_protection_period_demand: Mapping[int, float] | None = None
     supplier_id: str | None = None
+    max_order_quantity: int | None = None
+    capacity_source_kind: str | None = None
+    capacity_evidence_reference: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,6 +47,8 @@ class ScenarioDecision:
     shortage_cost: float
     total_cost: float
     cycle_service: bool
+    capacity_limited: bool = False
+    capacity_limit_units: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,6 +68,7 @@ class InventoryEvaluationReport:
     fill_rate: float
     cycle_service_level: float
     average_cost_per_scenario: float
+    capacity_limited_scenario_count: int = 0
 
 
 def evaluate_inventory_policy(
@@ -174,6 +180,39 @@ def evaluate_inventory_policy(
             minimum_order_quantity=minimum_order_quantity,
             supplier_pack_size=supplier_pack_size,
         )
+        capacity_limited = False
+        capacity_limit_units = scenario.max_order_quantity
+        if capacity_limit_units is None:
+            if (
+                scenario.capacity_source_kind is not None
+                or scenario.capacity_evidence_reference is not None
+            ):
+                raise ValueError("capacity metadata requires max_order_quantity")
+        else:
+            if type(capacity_limit_units) is not int or capacity_limit_units < 0:
+                raise ValueError("max_order_quantity must be a non-negative integer")
+            if scenario.capacity_source_kind not in {"observed", "simulated"}:
+                raise ValueError("capacity_source_kind must be observed or simulated")
+            if (
+                scenario.capacity_evidence_reference is not None
+                and not scenario.capacity_evidence_reference.strip()
+            ):
+                raise ValueError("capacity_evidence_reference must be a non-blank string")
+            if scenario.capacity_source_kind == "observed" and (
+                scenario.capacity_evidence_reference is None
+                or not scenario.capacity_evidence_reference.strip()
+            ):
+                raise ValueError("observed capacity requires capacity_evidence_reference")
+            effective_pack_size = lcm(pack_size, supplier_pack_size)
+            feasible_capacity = (capacity_limit_units // effective_pack_size) * effective_pack_size
+            if recommendation.quantity > 0 and feasible_capacity < minimum_order_quantity:
+                raise ValueError(
+                    f"scenario {scenario.scenario_id} capacity cannot satisfy "
+                    "supplier minimum order"
+                )
+            if recommendation.quantity > feasible_capacity:
+                recommendation = replace(recommendation, quantity=feasible_capacity)
+                capacity_limited = True
         available_supply = scenario.inventory_position + recommendation.quantity
         fulfilled = min(realized_demand, max(0.0, available_supply))
         shortage = max(0.0, realized_demand - available_supply)
@@ -193,6 +232,8 @@ def evaluate_inventory_policy(
                 shortage_cost=shortage_cost,
                 total_cost=holding_cost + shortage_cost,
                 cycle_service=shortage == 0.0,
+                capacity_limited=capacity_limited,
+                capacity_limit_units=capacity_limit_units,
             )
         )
 
@@ -217,4 +258,5 @@ def evaluate_inventory_policy(
         fill_rate=1.0 if total_demand == 0.0 else total_fulfilled / total_demand,
         cycle_service_level=sum(item.cycle_service for item in outcomes) / count,
         average_cost_per_scenario=(total_holding + total_shortage_cost) / count,
+        capacity_limited_scenario_count=sum(item.capacity_limited for item in outcomes),
     )
