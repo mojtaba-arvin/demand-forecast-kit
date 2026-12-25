@@ -229,13 +229,19 @@ def compare_replenishment_scenarios(
         for scenario in scenarios
     ):
         raise ValueError("every scenario must declare a positive lead_time_days")
-    if any(
-        isinstance(scenario.realized_lead_time_demand, bool)
-        or not isfinite(float(scenario.realized_lead_time_demand))
-        or scenario.realized_lead_time_demand < 0
-        for scenario in scenarios
-    ):
-        raise ValueError("realized lead-time demand must be finite and non-negative")
+    for scenario in scenarios:
+        try:
+            realized_demand = float(scenario.realized_lead_time_demand)
+        except (TypeError, ValueError) as error:
+            raise ValueError(
+                "realized lead-time demand must be finite and non-negative"
+            ) from error
+        if (
+            isinstance(scenario.realized_lead_time_demand, bool)
+            or not isfinite(realized_demand)
+            or realized_demand < 0
+        ):
+            raise ValueError("realized lead-time demand must be finite and non-negative")
 
     ordered_scenarios = tuple(sorted(scenarios, key=lambda item: item.scenario_id))
     if len({item.scenario_id for item in ordered_scenarios}) != len(ordered_scenarios):
