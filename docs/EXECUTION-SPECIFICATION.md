@@ -152,9 +152,9 @@ Provide forecast-versus-actual monitoring, residual and calibration drift indica
 ### FND-07 — Forecast-to-inventory scenario comparison
 **Class:** Extension to existing replenishment foundations.
 
-Extend existing inventory policy evaluation to compare declared forecast quantiles, lead-time distributions, service targets, MOQ/pack size, order cadence, holding/shortage costs, and capacity constraints. Return trade-offs and assumptions; do not turn an evaluated candidate into an active policy automatically.
+Extend existing inventory policy evaluation to compare declared cumulative forecast quantiles, lead-time distributions, service targets, MOQ/pack size, order cadence, holding/shortage costs, and per-scenario order-capacity constraints. Persist deterministic input/output fingerprints, explicit source assumptions, and bootstrap uncertainty intervals; do not turn an evaluated candidate into an active policy automatically.
 
-**Acceptance:** same source/configuration/version produces reproducible scenarios; outputs include service, shortage, ending inventory, cost components, and uncertainty; observed inputs are distinguished from simulated assumptions; policy activation remains explicit and separately authorized.
+**Acceptance:** same source/configuration/version produces identical scenario fingerprints and reports; outputs include service, fill, shortage, ending inventory, order/cost components, capacity-limited counts, and deterministic uncertainty intervals; observed inputs and capacity evidence are distinguished from simulated assumptions; infeasible supplier MOQ/pack/capacity combinations fail closed; policy activation remains explicit and separately authorized.
 
 ### FND-08 — Forecast hierarchy and probabilistic conformance
 **Class:** Verification/targeted extension only where gaps are demonstrated.
