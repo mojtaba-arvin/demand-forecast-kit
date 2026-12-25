@@ -46,14 +46,6 @@ from demand_forecast_kit.inventory import (
     ScenarioDecision,
     evaluate_inventory_policy,
 )
-from demand_forecast_kit.policy_comparison import (
-    InventoryPolicy,
-    MetricInterval,
-    PolicyScenarioEvaluation,
-    ReplenishmentScenarioComparison,
-    compare_inventory_policies,
-    compare_replenishment_scenarios,
-)
 from demand_forecast_kit.lead_time import (
     LeadTimeCalibrationBacktest,
     LeadTimeDemandDistribution,
@@ -80,6 +72,14 @@ from demand_forecast_kit.models import (
     SeasonalNaiveAdapter,
     ThetaAdapter,
     TSBAdapter,
+)
+from demand_forecast_kit.policy_comparison import (
+    InventoryPolicy,
+    MetricInterval,
+    PolicyScenarioEvaluation,
+    ReplenishmentScenarioComparison,
+    compare_inventory_policies,
+    compare_replenishment_scenarios,
 )
 from demand_forecast_kit.routing import (
     CandidateScore,
