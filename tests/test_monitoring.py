@@ -295,7 +295,7 @@ def test_seasonal_buckets_prevent_normal_weekly_pattern_from_being_misread_as_dr
             evaluation_window_size=3,
             minimum_samples=3,
         ),
-        as_of=datetime(2026, 3, 1, tzinfo=UTC),
+        as_of=datetime(2026, 4, 1, tzinfo=UTC),
     )
     assert report.alerts == ()
 
