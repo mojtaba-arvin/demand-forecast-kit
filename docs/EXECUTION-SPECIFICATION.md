@@ -124,9 +124,9 @@ Do not silently impute stockout periods, infer availability from a sales gap, or
 ### FND-03 — B2B customer-level order forecasting
 **Class:** Extension; domain contract first.
 
-Define a versioned event model for inquiry, quotation, negotiation, confirmed order, cancellation, delivery, return, and correction. Preserve event timestamp, ingestion timestamp, event status, quantity/unit, customer/product identity, and provenance. Estimate next-order probability, timing, product mix, and volume only where the historical event process supports it.
+Define a versioned event model for inquiry, quotation, negotiation, confirmed order, cancellation, delivery, return, and correction. Preserve event time, ingestion time, event status, quantity/unit, order/customer/product identity, source provenance, quote expiry, and correction lineage. Keep pipeline signals separate from confirmed demand. Estimate next-order probability, timing, product mix, and volume only where the point-in-time event history supports those estimates; otherwise use a declared customer-history fallback or abstain.
 
-**Acceptance:** temporal holdout tests prevent future-event leakage; probability calibration and timing/volume errors are reported separately; missing customer history produces a documented fallback/abstention; private customer events do not enter public fixtures.
+**Acceptance:** event schema and lifecycle transitions are versioned and validated; late-arriving/corrected events cannot leak across forecast origins; cancellation, quote expiry, partial delivery, returns, and duplicate corrections have deterministic semantics; chronological holdouts report Brier/ECE, timing MAE, and volume MAE/WAPE separately by customer-history cohort; low-history customers receive an explicit fallback or abstention; public fixtures contain synthetic IDs only.
 
 ### FND-04 — Cold-start and sparse-series strategy
 **Class:** Extension.
