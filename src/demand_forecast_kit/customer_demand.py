@@ -731,8 +731,7 @@ def _metric_set(
     ]
     brier = (
         fsum(
-            (cast(float, forecast.probability) - outcome) ** 2
-            for forecast, outcome, _, _ in scored
+            (cast(float, forecast.probability) - outcome) ** 2 for forecast, outcome, _, _ in scored
         )
         / len(scored)
         if scored
