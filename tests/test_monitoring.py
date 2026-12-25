@@ -30,7 +30,7 @@ def _observations(
         forecast_origin = target_start - timedelta(days=1)
         actual_value = 10.0 if index < count - 3 else recent_actual
         if seasonal:
-            actual_value = 10.0 if index % 2 == 0 else 100.0
+            actual_value = 10.0 if target_start.weekday() % 2 == 0 else 100.0
         forecast_value = 10.0 if not seasonal else actual_value
         forecast_id = f"forecast-{index}"
         bucket = f"weekday-{target_start.weekday()}" if seasonal else "all"
@@ -68,8 +68,9 @@ def _observations(
 
 
 def _policy(**kwargs: object) -> MonitoringPolicy:
+    version = str(kwargs.pop("version", "test-v1"))
     return MonitoringPolicy(
-        version="test-v1",
+        version=version,
         baseline_window_size=6,
         evaluation_window_size=3,
         minimum_samples=3,
@@ -232,7 +233,7 @@ def test_insufficient_evidence_does_not_clear_an_existing_alert() -> None:
 
 
 def test_seasonal_buckets_prevent_normal_weekly_pattern_from_being_misread_as_drift() -> None:
-    forecasts, actuals = _observations(count=21, include_intervals=False, seasonal=True)
+    forecasts, actuals = _observations(count=63, include_intervals=False, seasonal=True)
     report = monitor_forecasts(
         forecasts,
         actuals,
