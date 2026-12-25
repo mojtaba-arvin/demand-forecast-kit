@@ -81,6 +81,127 @@ def _policy(
     )
 
 
+
+def test_forecast_and_actual_contracts_reject_invalid_values() -> None:
+    forecasts, actuals = _observations(count=1)
+    forecast = forecasts[0]
+    actual = actuals[0]
+
+    with pytest.raises(ValueError, match="timezone information"):
+        replace(forecast, forecast_origin=datetime(2026, 1, 1))
+    with pytest.raises(ValueError, match="must not be blank"):
+        replace(forecast, series_id=" ")
+    with pytest.raises(ValueError, match="must not follow"):
+        replace(forecast, forecast_origin=forecast.target_start + timedelta(hours=1))
+    with pytest.raises(ValueError, match="earlier than target_end"):
+        replace(forecast, target_start=forecast.target_end)
+    with pytest.raises(ValueError, match="positive integer"):
+        replace(forecast, horizon_step=0)
+    with pytest.raises(ValueError, match="finite and non-negative"):
+        replace(forecast, median=float("nan"))
+    with pytest.raises(ValueError, match="supplied together"):
+        replace(forecast, lower=None)
+    with pytest.raises(ValueError, match="finite and non-negative"):
+        replace(forecast, lower=-1.0)
+    with pytest.raises(ValueError, match="contain the median"):
+        replace(forecast, lower=11.0, upper=12.0)
+
+    with pytest.raises(ValueError, match="valid forecast target"):
+        replace(actual, target_start=actual.target_end)
+    with pytest.raises(ValueError, match="before the target period ends"):
+        replace(actual, observed_at=actual.target_end - timedelta(hours=1))
+    with pytest.raises(ValueError, match="positive integer"):
+        replace(actual, horizon_step=0)
+    with pytest.raises(ValueError, match="finite and non-negative"):
+        replace(actual, value=-1.0)
+
+
+def test_monitoring_policy_rejects_invalid_windows_and_thresholds() -> None:
+    with pytest.raises(ValueError, match="must not be blank"):
+        MonitoringPolicy(version=" ")
+    with pytest.raises(ValueError, match="positive integer"):
+        MonitoringPolicy(baseline_window_size=0)
+    with pytest.raises(ValueError, match="baseline_window_size"):
+        MonitoringPolicy(baseline_window_size=2, minimum_samples=3)
+    with pytest.raises(ValueError, match="evaluation_window_size"):
+        MonitoringPolicy(evaluation_window_size=2, minimum_samples=3)
+    with pytest.raises(ValueError, match="greater than 1"):
+        MonitoringPolicy(degradation_ratio=1.0)
+    with pytest.raises(ValueError, match="non-negative"):
+        MonitoringPolicy(absolute_error_floor=-1.0)
+    with pytest.raises(ValueError, match="demand_shift_ratio"):
+        MonitoringPolicy(demand_shift_ratio=0.0)
+    with pytest.raises(ValueError, match="expected_interval_coverage"):
+        MonitoringPolicy(expected_interval_coverage=1.0)
+    with pytest.raises(ValueError, match="coverage_tolerance"):
+        MonitoringPolicy(coverage_tolerance=1.0)
+    with pytest.raises(ValueError, match="max_actual_delay"):
+        MonitoringPolicy(max_actual_delay=timedelta(days=-1))
+
+
+def test_monitoring_rejects_naive_as_of_timestamp() -> None:
+    with pytest.raises(ValueError, match="timezone information"):
+        monitor_forecasts(
+            (),
+            (),
+            policy=MonitoringPolicy(),
+            as_of=datetime(2026, 1, 1),
+        )
+
+
+def test_overlapping_origins_for_one_target_are_counted_once() -> None:
+    forecasts, actuals = _observations(count=1, include_intervals=False)
+    earlier = forecasts[0]
+    later = replace(
+        earlier,
+        forecast_id="forecast-later-origin",
+        forecast_origin=earlier.target_start - timedelta(hours=12),
+    )
+    earlier_actual = actuals[0]
+    later_actual = replace(
+        earlier_actual,
+        forecast_id=later.forecast_id,
+        forecast_origin=later.forecast_origin,
+    )
+    policy = MonitoringPolicy(
+        baseline_window_size=3,
+        evaluation_window_size=3,
+        minimum_samples=3,
+    )
+    report = monitor_forecasts(
+        (later, earlier),
+        (later_actual, earlier_actual),
+        policy=policy,
+        as_of=earlier.target_end + timedelta(days=3),
+    )
+    assert report.matched_count == 2
+    assert report.alerts == ()
+
+
+def test_medium_and_high_confidence_levels_are_exposed() -> None:
+    medium_forecasts, medium_actuals = _observations(recent_actual=11.5)
+    medium = monitor_forecasts(
+        medium_forecasts,
+        medium_actuals,
+        policy=_policy(),
+        as_of=datetime(2026, 2, 1, tzinfo=UTC),
+    )
+    assert any(alert.severity == "medium" for alert in medium.alerts)
+
+    high_forecasts, high_actuals = _observations(count=18)
+    high = monitor_forecasts(
+        high_forecasts,
+        high_actuals,
+        policy=MonitoringPolicy(
+            baseline_window_size=6,
+            evaluation_window_size=12,
+            minimum_samples=3,
+        ),
+        as_of=datetime(2026, 2, 1, tzinfo=UTC),
+    )
+    assert any(alert.confidence == "high" for alert in high.alerts)
+    assert any(alert.confidence == "moderate" for alert in medium.alerts)
+
 def test_monitor_detects_error_bias_regime_and_interval_coverage_drift() -> None:
     forecasts, actuals = _observations()
     report = monitor_forecasts(
