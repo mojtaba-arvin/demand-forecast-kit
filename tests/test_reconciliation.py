@@ -27,6 +27,28 @@ def test_mint_reconciles_known_identity_weight_case() -> None:
     assert actual[2] == pytest.approx(7.3333333, rel=1e-6)
 
 
+def test_mint_randomized_samples_preserve_path_coherence_and_idempotence() -> None:
+    rng = random.Random(20261226)
+    reconciler = make_reconciler().fit(
+        ((1, 0, 0), (-1, 0, 0), (0, 1, -1), (0, -1, 1))
+    )
+    base_samples = tuple(
+        (rng.uniform(-100.0, 100.0), rng.uniform(-100.0, 100.0), rng.uniform(-100.0, 100.0))
+        for _ in range(256)
+    )
+
+    reconciled = reconciler.reconcile_samples(base_samples)
+    repeated = reconciler.reconcile_samples(reconciled)
+
+    assert len(reconciled) == len(base_samples)
+    for row, repeated_row in zip(reconciled, repeated, strict=True):
+        total, sku_a, sku_b = row
+        assert all(math.isfinite(value) for value in row)
+        assert all(value >= 0.0 for value in row)
+        assert total == pytest.approx(sku_a + sku_b, rel=1e-10, abs=1e-10)
+        assert repeated_row == pytest.approx(row, rel=1e-9, abs=1e-9)
+
+
 def test_mint_handles_singular_residual_covariance_with_shrinkage_and_ridge() -> None:
     reconciler = make_reconciler().fit(((1, 1, 1), (1, 1, 1), (1, 1, 1)))
     result = reconciler.reconcile_samples(((8, -2, 3), (10, 4, 6)))
