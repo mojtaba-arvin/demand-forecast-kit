@@ -31,9 +31,7 @@ def test_mint_reconciles_known_identity_weight_case() -> None:
 
 def test_mint_randomized_samples_preserve_path_coherence_and_idempotence() -> None:
     rng = random.Random(20261226)
-    reconciler = make_reconciler().fit(
-        ((1, 0, 0), (-1, 0, 0), (0, 1, -1), (0, -1, 1))
-    )
+    reconciler = make_reconciler().fit(((1, 0, 0), (-1, 0, 0), (0, 1, -1), (0, -1, 1)))
     base_samples = tuple(
         (rng.uniform(-100.0, 100.0), rng.uniform(-100.0, 100.0), rng.uniform(-100.0, 100.0))
         for _ in range(256)
