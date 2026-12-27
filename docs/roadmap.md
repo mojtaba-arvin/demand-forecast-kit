@@ -1,3 +1,16 @@
+# Verified live reconciliation — 2026-12-27
+
+- **Default branch:** protected `main` remains at `df41b1f546baef575f194d8f140cdb8c48b84c74`; no direct default-branch write was made.
+- **Bootstrap update #600 / PR #601:** closed without merge / not planned for this source revision. Exact-head CI failed the target branch-name validator and Ruff lint (81 findings). The reproducible performance benchmark and other independent checks passed, but they do not override the required branch-name and lint failures.
+- **Preservation:** PR #601's exact head `7cc445e70e4a217004a10c4730b067fa44293b1b` is preserved by annotated tag [`archive/demand-forecast-kit/issue-600-template-update`](https://github.com/mojtaba-arvin/demand-forecast-kit/tree/archive/demand-forecast-kit/issue-600-template-update), whose tag object SHA is `dc7eea0f8f87ce1a6cf2870b9709071dd6eeac55`. The tag was created and read back through Gateway GH-007. Of the 27 changed paths, 26 blobs match immutable Bootstrap source commit `944e2a687ca46dd47eab3f801056e1f9c04024bc`; the remaining target-specific generated `bootstrap-manifest.json` is preserved by the archive tag. The source template update must be regenerated only after the upstream branch-name and Ruff defects are corrected.
+- **Branch retirement:** Gateway GH-005 request [#17933](https://github.com/mojtaba-arvin/github-agent-gateway/issues/17933) is processing the guarded retirement of `chore/issue-600` at its exact archived head. Record its terminal result and independent 404 read-back in this checkpoint before merge.
+- **Security:** Issue #588 remains OPEN; LightGBM upstream PR #7366 remains open/unmerged and the latest published release remains v4.7.0. Keep the optional dependency, do not suppress pip-audit, and retain the untrusted-model/SHAP warning.
+- **Independent evidence:** Issues #75 and #120 remain OPEN / NO-GO under the frozen rights, chronology, cohort, inventory, and physical-receipt criteria. No synthetic, sales-only, assumed-lead-time, or rights-unverified data is promoted to empirical evidence; global retail calibration correction remains disabled.
+- **Optional live ERPNext:** Issue #73 remains OPEN / OPTIONAL / NON-BLOCKING. The repository-owned disposable integration is complete; live-site validation still requires owner-provided disposable synthetic-only scope and protected-channel credentials.
+- No dataset rights, external acceptance, production readiness, calibration correction, or owner authorization is inferred. No acceptance threshold, holdout, required CI check, or security control was weakened.
+
+---
+
 > **Capability execution specification:** The canonical architecture, capability inventory, phased delivery plan, and acceptance contract for new forecasting/planning work are maintained in [docs/EXECUTION-SPECIFICATION.md](EXECUTION-SPECIFICATION.md). Derive new milestones and Issues from that specification; preserve the independent NO-GO evidence gates #75 and #120.
 
 # Verified live reconciliation — 2026-12-25
